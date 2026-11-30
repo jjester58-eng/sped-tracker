@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import styles from "./master-grid.module.css";
 
 type Lock = { id: string; kind: string; day: "Both" | "A Day" | "B Day"; period: string; details: string };
@@ -129,7 +129,7 @@ export default function MasterGridPage() {
     setMessage("");
   }
 
-  function handleCellKeyDown(event: React.KeyboardEvent<HTMLInputElement>, rowIndex: number, slotId: string) {
+  function handleCellKeyDown(event: KeyboardEvent<HTMLInputElement>, rowIndex: number, slotId: string) {
     if (event.key === "Enter") {
       event.preventDefault();
       const next = visibleRows[rowIndex + 1];
