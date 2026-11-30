@@ -72,7 +72,6 @@ export default function ClassCount() {
     a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
     a.download = "class-count.csv"; a.click(); URL.revokeObjectURL(a.href);
   };
-  const departments = Array.from(new Set(rows.map(r => r.department).filter(Boolean)));
   return <main className="count-page">
     <header><div><small>MASTER SCHEDULING · ENROLLMENT &amp; SECTION PLANNING</small><h1>Class Count</h1><p>Compare student requests and inclusion counts with section capacity, block availability, and class-size targets.</p></div>
       <div className="actions"><button onClick={() => setRows(v => [...v, blank()])}>＋ Add Course</button><button className="alt" onClick={csv}>Export CSV</button></div>
@@ -80,7 +79,7 @@ export default function ClassCount() {
     <div className="rule">Calculations: Total = Request + Inclusion · Total/Div. = Total ÷ Class Size · Blocks Needed = rounded-up section count, unless Anticipated Sections is higher · Inclusion Sections Needed = Inclusion ÷ 8, rounded up.</div>
     <div className="tools"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search department or course…"/><span>{shown.length} of {rows.length} course counts</span></div>
     <div className="table-wrap"><table><thead>
-      <tr><th></th><th colSpan={2}>COURSE / ENROLLMENT</th><th colSpan={4}>CLASS COUNT</th><th colSpan={4}>SECTION CAPACITY</th><th rowSpan={2}>Notes / Auto Suggestions</th><th rowSpan={2}></th></tr>
+      <tr><th></th><th colSpan={2}>COURSE / ENROLLMENT</th><th colSpan={4}>CLASS COUNT</th><th colSpan={5}>SECTION CAPACITY</th><th rowSpan={2}>Notes / Auto Suggestions</th><th rowSpan={2}></th></tr>
       <tr><th>Department</th><th>Course</th><th>Request</th><th>Inclusion</th><th>Total</th><th>Class Size</th><th>Total/Div.</th><th>Anticipated Sections</th><th>Blocks Needed</th><th>Blocks Have</th><th>Inclusion Sections Needed (max 8)</th><th>Block Diff</th></tr>
     </thead><tbody>
       {shown.map(r => { const c = calculate(r); return <tr key={r.id}>
