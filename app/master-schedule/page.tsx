@@ -57,7 +57,7 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(\`\${DEMAND_STORAGE_KEY}-\${year}\`);
+      const saved = window.localStorage.getItem(`${DEMAND_STORAGE_KEY}-${year}`);
       setRows(saved ? JSON.parse(saved) as DemandRow[] : []);
     } catch {
       setRows([]);
@@ -66,7 +66,7 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
   }, [year]);
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem(\`\${DEMAND_STORAGE_KEY}-\${year}\`, JSON.stringify(rows));
+    if (ready) window.localStorage.setItem(`${DEMAND_STORAGE_KEY}-${year}`, JSON.stringify(rows));
   }, [rows, ready, year]);
 
   function updateRow(id: string, field: keyof DemandRow, value: string) {
@@ -122,7 +122,7 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
               <td><input aria-label="Max Sections (6-of-8 Load)" type="number" min="1" value={row.maxSections} onChange={e => updateRow(row.id, "maxSections", e.target.value)} /></td>
               <td className={styles.calculatedCell}>{fte.toFixed(2)}</td>
               <td><input aria-label="Campus, travel, or lunch notes" value={row.campusNotes} onChange={e => updateRow(row.id, "campusNotes", e.target.value)} placeholder="Campus / constraints" /></td>
-              <td><button className={styles.remove} type="button" aria-label={\`Remove \${row.item || "course"}\`} onClick={() => setRows(current => current.filter(item => item.id !== row.id))}>Remove</button></td>
+              <td><button className={styles.remove} type="button" aria-label={`Remove ${row.item || "course"}`} onClick={() => setRows(current => current.filter(item => item.id !== row.id))}>Remove</button></td>
             </tr>;
           })}
           {!rows.length && <tr><td colSpan={14} className={styles.empty}>No planning rows yet. Select “Add course / role” to start building the schedule.</td></tr>}
