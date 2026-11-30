@@ -120,6 +120,8 @@ export default function MasterGridPage() {
     const sourceRow = rows.find(row => row.id === source.rowId);
     const destinationRow = rows.find(row => row.id === destination.rowId);
     if (!sourceRow || !destinationRow) return;
+    if (source.rowId === destination.rowId && source.slotId === destination.slotId) return;
+    if (destinationRow.cells[destination.slotId]) { setMessage("Move blocked: the destination already contains an assignment."); return; }
     if (lockedValue(destinationRow, destination.slotId)) { setMessage("Move blocked: the destination is a locked period."); return; }
     const value = sourceRow.cells[source.slotId] || "";
     if (!value) return;
@@ -153,6 +155,7 @@ export default function MasterGridPage() {
     if (!selected || !clipboard) return;
     const destinationRow = rows.find(item => item.id === selected.rowId);
     if (!destinationRow || lockedValue(destinationRow, selected.slotId)) { setMessage("Paste blocked: the destination is locked."); return; }
+    if (clipboard.cut && clipboard.source?.rowId === selected.rowId && clipboard.source?.slotId === selected.slotId) return;
     if (destinationRow.cells[selected.slotId] && !(clipboard.cut && clipboard.source?.rowId === selected.rowId && clipboard.source?.slotId === selected.slotId)) {
       setMessage("Paste blocked: the destination already contains an assignment.");
       return;
