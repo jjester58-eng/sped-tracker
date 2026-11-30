@@ -38,7 +38,7 @@ export default function TeacherAssignmentsPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(`${ASSIGNMENT_KEY}-${year}`);
-      setRows(saved ? JSON.parse(saved) as Assignment[] : []);
+      setRows(saved ? (JSON.parse(saved) as Assignment[]).map(row => ({ ...row, lockedInfo: row.lockedInfo || [] })) : []);
       const demand = localStorage.getItem(`${DEMAND_KEY}-${year}`);
       const parsed = demand ? JSON.parse(demand) as DemandRow[] : [];
       setCourses(Array.from(new Set(parsed.map(row => row.item?.trim()).filter((v): v is string => Boolean(v)))).sort());
