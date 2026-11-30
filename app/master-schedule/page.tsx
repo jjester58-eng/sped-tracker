@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSupabase } from "@/lib/useSupabase";
 import styles from "./schedule.module.css";
+import CsvDataTools from "../components/CsvDataTools";
 
 type Teacher = { id: string; name: string | null; email: string | null };
 type Period = { id: string; name: string; sort_order: number | null; start_time: string | null; end_time: string | null };
@@ -69,6 +70,12 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
     if (ready) window.localStorage.setItem(`${DEMAND_STORAGE_KEY}-${year}`, JSON.stringify(rows));
   }, [rows, ready, year]);
 
+  const demandCsvHeaders = ["Section","Item / Course / Role","A Day Slot","B Day Slot","Start Time","End Time","Student Requests","Target Class Size","Max Sections (6-of-8 Load)","Campus / Travel / Lunch Notes"];
+  function importDemandCsv(records:Record<string,string>[],mode:"append"|"replace"){
+    const imported=records.map(record=>({id:`demand-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,section:record["Section"]||"",item:record["Item / Course / Role"]||"",aDay:record["A Day Slot"]||"",bDay:record["B Day Slot"]||"",startTime:record["Start Time"]||"",endTime:record["End Time"]||"",studentRequests:record["Student Requests"]||"",targetSize:record["Target Class Size"]||"25",maxSections:record["Max Sections (6-of-8 Load)"]||"6",campusNotes:record["Campus / Travel / Lunch Notes"]||""})).filter(row=>row.item.trim()||row.section.trim());
+    setRows(current=>mode==="append"?[...current,...imported]:imported);
+  }
+
   function updateRow(id: string, field: keyof DemandRow, value: string) {
     setRows(current => current.map(row => row.id === id ? { ...row, [field]: value } : row));
   }
@@ -87,7 +94,7 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
   return <section className={styles.panel}>
     <div className={styles.panelHeading}>
       <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
-      <button className={styles.addDemandButton} type="button" onClick={() => setRows(current => [...current, makeDemandRow()])}>＋ Add course / role</button>
+      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => setRows(current => [...current, makeDemandRow()])}>＋ Add course / role</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
     </div>
     <div className={styles.demandNotice}>This is a planning workspace. Your entries are saved in this browser for the selected school year and do not change the live Master Schedule.</div>
     <div className={styles.demandMetrics}>
