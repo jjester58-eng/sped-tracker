@@ -10,8 +10,10 @@ type Assignment = {
   prepCourses: [string, string, string, string];
   prepSections: [string, string, string, string];
   targetLoad: string;
-  notes: string;
+  lockedInfo: LockedInfo[];
 };
+
+type LockedInfo = { id: string; kind: "Coaching" | "PLC" | "Conference" | "Travel" | "Other"; day: "Both" | "A Day" | "B Day"; period: string; details: string };
 
 type DemandRow = { item?: string; section?: string; studentRequests?: string; targetSize?: string; maxSections?: string };
 const DEMAND_KEY = "spedtracker-master-schedule-demand";
@@ -23,7 +25,7 @@ function newAssignment(): Assignment {
     departments: "", teacher: "",
     prepCourses: ["", "", "", ""],
     prepSections: ["", "", "", ""],
-    targetLoad: "6", notes: "",
+    targetLoad: "6", lockedInfo: [],
   };
 }
 
@@ -64,6 +66,18 @@ export default function TeacherAssignmentsPage() {
     setRows(current => current.map(row => row.id === id ? { ...row, ...patch } : row));
   }
 
+  function addLockedInfo(id: string) {
+    setRows(current => current.map(row => row.id === id ? { ...row, lockedInfo: [...row.lockedInfo, { id: `lock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind: "Other", day: "Both", period: "P1", details: "" }] } : row));
+  }
+
+  function updateLockedInfo(id: string, lockId: string, patch: Partial<LockedInfo>) {
+    setRows(current => current.map(row => row.id === id ? { ...row, lockedInfo: row.lockedInfo.map(lock => lock.id === lockId ? { ...lock, ...patch } : lock) } : row));
+  }
+
+  function removeLockedInfo(id: string, lockId: string) {
+    setRows(current => current.map(row => row.id === id ? { ...row, lockedInfo: row.lockedInfo.filter(lock => lock.id !== lockId) } : row));
+  }
+
   function updatePrep(id: string, index: number, field: "prepCourses" | "prepSections", value: string) {
     setRows(current => current.map(row => {
       if (row.id !== id) return row;
@@ -92,7 +106,7 @@ export default function TeacherAssignmentsPage() {
         <div className={styles.tableWrap}>
           <table>
             <thead>
-              <tr><th rowSpan={2}>Department(s)</th><th rowSpan={2}>Teacher Name</th><th colSpan={2}>Prep 1</th><th colSpan={2}>Prep 2</th><th colSpan={2}>Prep 3</th><th colSpan={2}>Prep 4</th><th rowSpan={2}>Total Assigned Sections</th><th rowSpan={2}>Target Load (Roster)</th><th rowSpan={2}>Remaining Open</th><th rowSpan={2}>Notes / Locked Info</th><th rowSpan={2}></th></tr>
+              <tr><th rowSpan={2}>Department(s)</th><th rowSpan={2}>Teacher Name</th><th colSpan={2}>Prep 1</th><th colSpan={2}>Prep 2</th><th colSpan={2}>Prep 3</th><th colSpan={2}>Prep 4</th><th rowSpan={2}>Total Assigned Sections</th><th rowSpan={2}>Target Load (Roster)</th><th rowSpan={2}>Remaining Open</th><th rowSpan={2}>Locked Constraints</th><th rowSpan={2}></th></tr>
               <tr><th>Course</th><th>Sections</th><th>Course</th><th>Sections</th><th>Course</th><th>Sections</th><th>Course</th><th>Sections</th></tr>
             </thead>
             <tbody>
@@ -106,7 +120,24 @@ export default function TeacherAssignmentsPage() {
                   <td className={styles.calculated}>{assigned}</td>
                   <td><input aria-label="Target Load (Roster)" type="number" min="0" value={row.targetLoad} onChange={event => updateRow(row.id, { targetLoad: event.target.value })} /></td>
                   <td className={styles.calculated}>{target - assigned}</td>
-                  <td><input aria-label="Notes / Locked Info" value={row.notes} onChange={event => updateRow(row.id, { notes: event.target.value })} placeholder="Locked courses, room, etc." /></td>
+                  <td className={styles.lockCell}>
+                    <div className={styles.lockList}>
+                      {row.lockedInfo.map(lock => <div className={styles.lockItem} key={lock.id}>
+                        <select aria-label="Restriction type" value={lock.kind} onChange={event => updateLockedInfo(row.id, lock.id, { kind: event.target.value as LockedInfo["kind"] })}>
+                          {["Coaching", "PLC", "Conference", "Travel", "Other"].map(kind => <option key={kind}>{kind}</option>)}
+                        </select>
+                        <select aria-label="Restriction day" value={lock.day} onChange={event => updateLockedInfo(row.id, lock.id, { day: event.target.value as LockedInfo["day"] })}>
+                          {["Both", "A Day", "B Day"].map(day => <option key={day}>{day}</option>)}
+                        </select>
+                        <select aria-label="Locked period" value={lock.period} onChange={event => updateLockedInfo(row.id, lock.id, { period: event.target.value })}>
+                          {Array.from({ length: 8 }, (_, index) => `P${index + 1}`).map(period => <option key={period}>{period}</option>)}
+                        </select>
+                        <input aria-label="Restriction details" value={lock.details} onChange={event => updateLockedInfo(row.id, lock.id, { details: event.target.value })} placeholder="e.g. Head football coach" />
+                        <button type="button" className={styles.remove} aria-label="Remove locked constraint" onClick={() => removeLockedInfo(row.id, lock.id)}>×</button>
+                      </div>)}
+                      <button type="button" className={styles.addLock} onClick={() => addLockedInfo(row.id)}>＋ Add locked constraint</button>
+                    </div>
+                  </td>
                   <td><button className={styles.remove} type="button" onClick={() => setRows(current => current.filter(item => item.id !== row.id))}>Remove</button></td>
                 </tr>;
               })}
