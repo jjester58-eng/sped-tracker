@@ -30,15 +30,15 @@ function makeRow(): GridRow {
   return { id: "grid-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), departments: "", teacher: "", room: "", campus: "WHS", lunchWave: "", targetLoad: 6, locks: [], cells: {} };
 }
 
-function slotForLock(lock: Lock): string | null {
+function slotsForLock(lock: Lock): string[] {
   const period = Number(String(lock.period || "").replace(/[^0-9]/g, ""));
-  if (!period) return null;
-  if (period === 1 || period === 8) return "p" + period;
-  if (period === 2) return lock.day === "B Day" ? "p3" : "p2";
-  if (period === 4) return lock.day === "B Day" ? "p5" : "p4";
-  if (period === 6) return lock.day === "B Day" ? "p7" : "p6";
-  if (period === 3 || period === 5 || period === 7) return "p" + period;
-  return null;
+  if (!period) return [];
+  if (period === 1 || period === 8) return ["p" + period];
+  if (period === 2) return lock.day === "Both" ? ["p2", "p3"] : [lock.day === "B Day" ? "p3" : "p2"];
+  if (period === 4) return lock.day === "Both" ? ["p4", "p5"] : [lock.day === "B Day" ? "p5" : "p4"];
+  if (period === 6) return lock.day === "Both" ? ["p6", "p7"] : [lock.day === "B Day" ? "p7" : "p6"];
+  if (period === 3 || period === 5 || period === 7) return ["p" + period];
+  return [];
 }
 
 function fromAssignments(year: string): GridRow[] {
@@ -108,17 +108,25 @@ export default function MasterGridPage() {
     if (!editing) return;
     const row = rows.find(item => item.id === editing.rowId);
     if (row && lockedValue(row, editing.slotId)) { setMessage("This period is locked and cannot be edited."); setEditing(null); return; }
+    if (/^athletics\s*\(/i.test(editValue.trim()) && !["p1", "p8"].includes(editing.slotId)) {
+      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
+      return;
+    }
     updateRow(editing.rowId, { cells: { ...(row?.cells || {}), [editing.slotId]: editValue.trim() } });
     setEditing(null);
   }
 
-  function valueForCell(row: GridRow, slotId: string) { return lockedValue(row, slotId) || row.cells[slotId] || ""; }\n\n  function moveValue(source: { rowId: string; slotId: string }, destination: { rowId: string; slotId: string }, cut = false) {
+  function moveValue(source: { rowId: string; slotId: string }, destination: { rowId: string; slotId: string }, cut = false) {
     const sourceRow = rows.find(row => row.id === source.rowId);
     const destinationRow = rows.find(row => row.id === destination.rowId);
     if (!sourceRow || !destinationRow) return;
-    if (lockedValue(destinationRow, destination.slotId)) { setMessage("Move blocked: the destination is a locked period."); return; }\n    if (/^athletics\\s*\\(/i.test(valueForCell(sourceRow, source.slotId)) && !["p1", "p8"].includes(destination.slotId)) { setMessage("Athletics assignments are restricted to Period 1 or Period 8."); return; }
+    if (lockedValue(destinationRow, destination.slotId)) { setMessage("Move blocked: the destination is a locked period."); return; }
     const value = sourceRow.cells[source.slotId] || "";
     if (!value) return;
+    if (/^athletics\s*\(/i.test(value) && !["p1", "p8"].includes(destination.slotId)) {
+      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
+      return;
+    }
     setRows(current => current.map(row => {
       if (row.id === source.rowId && row.id === destination.rowId) {
         const cells = { ...row.cells, [destination.slotId]: value };
@@ -143,14 +151,33 @@ export default function MasterGridPage() {
 
   function pasteSelected() {
     if (!selected || !clipboard) return;
-    const row = rows.find(item => item.id === selected.rowId);
-    if (!row || lockedValue(row, selected.slotId)) { setMessage("Paste blocked: the destination is locked."); return; }
-    updateRow(row.id, { cells: { ...row.cells, [selected.slotId]: clipboard.value } });
-    if (clipboard.cut) {
-      // The source is retained until a destination is chosen; cut is tracked as a copy buffer here.
-      setClipboard(null);
+    const destinationRow = rows.find(item => item.id === selected.rowId);
+    if (!destinationRow || lockedValue(destinationRow, selected.slotId)) { setMessage("Paste blocked: the destination is locked."); return; }
+    if (/^athletics\s*\(/i.test(clipboard.value) && !["p1", "p8"].includes(selected.slotId)) {
+      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
+      return;
     }
-    setMessage("Assignment pasted. Check the load totals before continuing.");
+    if (clipboard.cut && clipboard.source) {
+      const source = clipboard.source;
+      setRows(current => current.map(row => {
+        if (row.id === destinationRow.id && row.id === source.rowId) {
+          const cells = { ...row.cells, [selected.slotId]: clipboard.value };
+          delete cells[source.slotId];
+          return { ...row, cells };
+        }
+        if (row.id === source.rowId) {
+          const cells = { ...row.cells };
+          delete cells[source.slotId];
+          return { ...row, cells };
+        }
+        if (row.id === destinationRow.id) return { ...row, cells: { ...row.cells, [selected.slotId]: clipboard.value } };
+        return row;
+      }));
+      setClipboard(null);
+    } else {
+      updateRow(destinationRow.id, { cells: { ...destinationRow.cells, [selected.slotId]: clipboard.value } });
+    }
+    setMessage("Assignment pasted. Load totals have been recalculated.");
   }
 
   useEffect(() => {
@@ -178,7 +205,13 @@ export default function MasterGridPage() {
   }
 
   function loadCount(row: GridRow) {
-    return SLOTS.filter(slot => slot.load && (row.cells[slot.id] || lockedValue(row, slot.id))).length;
+    return SLOTS.filter(slot => {
+      if (!slot.load) return false;
+      const lock = row.locks.find(item => slotsForLock(item).includes(slot.id));
+      if (lock) return lock.kind === "Coaching";
+      const value = (row.cells[slot.id] || "").trim().toLowerCase();
+      return Boolean(value) && !["conf", "conference", "plc", "travel", "off", "off period", "coach"].includes(value);
+    }).length;
   }
 
   return <main className={styles.page}>
