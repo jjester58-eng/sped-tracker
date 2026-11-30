@@ -43,6 +43,7 @@ export default function Navigation() {
                 <Link href="/admin/login" className="nav-menu-item">Login</Link>
                 <Link href="/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
                 <Link href="/master-schedule" className="nav-menu-item">Master Schedule</Link>
+                <Link href="/master-grid" className="nav-menu-item">Master Grid (With Teachers)</Link>
                 <Link href="/teacher-assignments" className="nav-menu-item">Teacher Course Assignments</Link>
                 <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
               </div>
