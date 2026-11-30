@@ -40,7 +40,7 @@ type DemandRow = {
 const DEMAND_STORAGE_KEY = "spedtracker-master-schedule-demand";
 
 function makeDemandRow(): DemandRow {
-  return { id: \`demand-\${Date.now()}-\${Math.random().toString(36).slice(2, 8)}\`, section: "", item: "", aDay: "", bDay: "", startTime: "", endTime: "", studentRequests: "", targetSize: "25", maxSections: "6", campusNotes: "" };
+  return { id: `demand-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, section: "", item: "", aDay: "", bDay: "", startTime: "", endTime: "", studentRequests: "", targetSize: "25", maxSections: "6", campusNotes: "" };
 }
 
 function minutesBetween(start: string, end: string) {
