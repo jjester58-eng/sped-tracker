@@ -116,6 +116,28 @@ export default function MasterGridPage() {
     setEditing(null);
   }
 
+  function updateCell(rowId: string, slotId: string, value: string) {
+    const row = rows.find(item => item.id === rowId);
+    if (!row || lockedValue(row, slotId)) return;
+    if (/^athletics\\s*\\(/i.test(value.trim()) && !["p1", "p8"].includes(slotId)) {
+      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
+      return;
+    }
+    setRows(current => current.map(item => item.id === rowId
+      ? { ...item, cells: { ...item.cells, [slotId]: value } }
+      : item));
+    setMessage("");
+  }
+
+  function handleCellKeyDown(event: React.KeyboardEvent<HTMLInputElement>, rowIndex: number, slotId: string) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const next = visibleRows[rowIndex + 1];
+      if (next) document.querySelector<HTMLInputElement>(`[data-grid-cell="${next.id}|${slotId}"]`)?.focus();
+      else event.currentTarget.blur();
+    }
+  }
+
   function moveValue(source: { rowId: string; slotId: string }, destination: { rowId: string; slotId: string }, cut = false) {
     const sourceRow = rows.find(row => row.id === source.rowId);
     const destinationRow = rows.find(row => row.id === destination.rowId);
@@ -233,7 +255,7 @@ export default function MasterGridPage() {
         <button type="button" onClick={refreshTeachers}>↻ Refresh teacher assignments</button>
         <button type="button" onClick={() => setRows(current => [...current, makeRow()])}>＋ Add teacher row</button>
       </div>
-      <div className={styles.instructions}>Select a cell, then use <b>Ctrl+C</b> to copy, <b>Ctrl+X</b> to cut, and <b>Ctrl+V</b> to paste. Double-click a schedule cell to edit it. You can also drag a populated cell to another open period. Locked constraints cannot be overwritten.</div>
+      <div className={styles.instructions}>Click any open schedule cell and type directly. Press <b>Tab</b> to move across cells or <b>Enter</b> to move down the same period. Drag a populated cell to another open period. Use <b>Ctrl+C</b>, <b>Ctrl+X</b>, and <b>Ctrl+V</b> for copy, cut, and paste. Locked constraints cannot be overwritten.</div>
       {message && <div className={styles.message} role="status">{message}</div>}
       <div className={styles.tableWrap}>
         <table className={styles.grid}>
@@ -265,13 +287,37 @@ export default function MasterGridPage() {
                 {SLOTS.map(slot => {
                   const locked = lockedValue(row, slot.id);
                   const value = locked || row.cells[slot.id] || "";
-                  const isEditing = editing?.rowId === row.id && editing.slotId === slot.id;
                   const isSelected = selected?.rowId === row.id && selected.slotId === slot.id;
-                  return <td key={slot.id} className={locked ? styles.lockedCell : slot.id === "advisory" ? styles.advisoryCell : ""}>
-                    {isEditing ? <input autoFocus value={editValue} onChange={event => setEditValue(event.target.value)} onBlur={saveEdit} onKeyDown={event => { if (event.key === "Enter") saveEdit(); if (event.key === "Escape") setEditing(null); }} aria-label={slot.title + " assignment"} /> :
-                      <button type="button" className={isSelected ? styles.selectedCell : styles.cellButton} draggable={!locked && Boolean(value)} onClick={() => setSelected({ rowId: row.id, slotId: slot.id })} onDoubleClick={() => beginEdit(row, slot)} onDragStart={event => { event.dataTransfer.setData("text/plain", row.id + "|" + slot.id); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const [sourceRow, sourceSlot] = event.dataTransfer.getData("text/plain").split("|"); if (sourceRow && sourceSlot) moveValue({ rowId: sourceRow, slotId: sourceSlot }, { rowId: row.id, slotId: slot.id }, true); }} title={locked ? "Locked constraint: " + value : "Double-click to edit · drag to move"}>
-                        {value || <span className={styles.emptyCell}>＋</span>}
-                      </button>}
+                  return <td key={slot.id}
+                    className={locked ? styles.lockedCell : slot.id === "advisory" ? styles.advisoryCell : ""}
+                    draggable={!locked && Boolean(row.cells[slot.id])}
+                    onDragStart={event => {
+                      if (!row.cells[slot.id]) { event.preventDefault(); return; }
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", row.id + "|" + slot.id);
+                    }}
+                    onDragOver={event => { if (!locked) event.preventDefault(); }}
+                    onDrop={event => {
+                      event.preventDefault();
+                      const [sourceRow, sourceSlot] = event.dataTransfer.getData("text/plain").split("|");
+                      if (sourceRow && sourceSlot) moveValue(
+                        { rowId: sourceRow, slotId: sourceSlot },
+                        { rowId: row.id, slotId: slot.id },
+                        true
+                      );
+                    }}
+                    title={locked ? "Locked constraint: " + value : "Type directly · drag this assignment to move it"}>
+                    <input
+                      className={styles.scheduleInput}
+                      data-grid-cell={row.id + "|" + slot.id}
+                      aria-label={row.teacher + " " + slot.title + " assignment"}
+                      value={value}
+                      disabled={Boolean(locked)}
+                      placeholder={locked ? "" : "＋"}
+                      onFocus={() => setSelected({ rowId: row.id, slotId: slot.id })}
+                      onChange={event => updateCell(row.id, slot.id, event.target.value)}
+                      onKeyDown={event => handleCellKeyDown(event, visibleRows.findIndex(item => item.id === row.id), slot.id)}
+                    />
                   </td>;
                 })}
                 <td className={styles.numberCell}>{scheduled}</td>
