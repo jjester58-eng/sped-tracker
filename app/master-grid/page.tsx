@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import styles from "./master-grid.module.css";
+import CsvDataTools from "../components/CsvDataTools";
 
 type Lock = { id: string; kind: string; day: "Both" | "A Day" | "B Day"; period: string; details: string };
 type SourceTeacher = { id: string; departments?: string; teacher?: string; targetLoad?: string; lockedInfo?: Lock[] };
@@ -85,6 +86,23 @@ export default function MasterGridPage() {
     (campusFilter === "all" || row.campus === campusFilter) &&
     (!search.trim() || (row.teacher + " " + row.departments + " " + row.room).toLowerCase().includes(search.trim().toLowerCase()))
   ), [rows, search, campusFilter]);
+
+  const gridCsvHeaders = ["Department(s)","Teacher Name","Room","Campus","Lunch Wave","Target Load","Locked Constraints (JSON)",...SLOTS.map(slot=>slot.title)];
+  function importGridCsv(records:Record<string,string>[],mode:"append"|"replace"){
+    const imported=records.map(record=>{
+      const row=makeRow();
+      row.departments=record["Department(s)"]||"";
+      row.teacher=record["Teacher Name"]||"";
+      row.room=record["Room"]||"";
+      row.campus=record["Campus"]||"WHS";
+      row.lunchWave=record["Lunch Wave"]||"";
+      row.targetLoad=Math.max(0,Number(record["Target Load"])||6);
+      try{const locks=JSON.parse(record["Locked Constraints (JSON)"]||"[]");if(Array.isArray(locks))row.locks=locks.map((lock:any)=>({id:"lock-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),kind:lock.kind||"Other",day:lock.day||"A Day",period:lock.period||"P1",details:lock.details||""}));}catch{}
+      SLOTS.forEach(slot=>{const value=record[slot.title];if(value)row.cells[slot.id]=value;});
+      return row;
+    }).filter(row=>row.teacher.trim());
+    setRows(current=>mode==="append"?[...current,...imported]:imported);
+  }
 
   function updateRow(rowId: string, patch: Partial<GridRow>) {
     setRows(current => current.map(row => row.id === rowId ? { ...row, ...patch } : row));
