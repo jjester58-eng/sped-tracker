@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import styles from "./teacher-assignments.module.css";
+import CsvDataTools from "../components/CsvDataTools";
 
 type Assignment = {
   id: string;
@@ -62,6 +63,16 @@ export default function TeacherAssignmentsPage() {
     return sum;
   }, { assigned: 0, target: 0, remaining: 0 }), [rows]);
 
+  const csvHeaders = ["Department(s)","Teacher Name","Prep 1 Course","Prep 1 Sections","Prep 2 Course","Prep 2 Sections","Prep 3 Course","Prep 3 Sections","Prep 4 Course","Prep 4 Sections","Target Load","Locked Constraints (JSON)"];
+  function importRows(records:Record<string,string>[],mode:"append"|"replace"){
+    const imported=records.map(record=>{
+      let locks:LockedInfo[]=[];
+      try{const parsed=JSON.parse(record["Locked Constraints (JSON)"]||"[]");if(Array.isArray(parsed))locks=parsed.map((lock:any)=>({id:`lock-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,kind:lock.kind||"Other",day:lock.day||"A Day",period:lock.period||"P1",details:lock.details||""}));}catch{locks=[];}
+      return {id:`teacher-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,departments:record["Department(s)"]||"",teacher:record["Teacher Name"]||"",prepCourses:[record["Prep 1 Course"]||"",record["Prep 2 Course"]||"",record["Prep 3 Course"]||"",record["Prep 4 Course"]||""] as [string,string,string,string],prepSections:[record["Prep 1 Sections"]||"0",record["Prep 2 Sections"]||"0",record["Prep 3 Sections"]||"0",record["Prep 4 Sections"]||"0"] as [string,string,string,string],targetLoad:record["Target Load"]||"6",lockedInfo:locks};
+    }).filter(row=>row.teacher.trim());
+    setRows(current=>mode==="append"?[...current,...imported]:imported);
+  }
+
   function updateRow(id: string, patch: Partial<Assignment>) {
     setRows(current => current.map(row => row.id === id ? { ...row, ...patch } : row));
   }
@@ -102,7 +113,7 @@ export default function TeacherAssignmentsPage() {
         <div><strong>{totals.remaining}</strong><span>Remaining / open load</span></div>
       </div>
       <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><h2>Teacher Course Assignments</h2><p>Up to four prep courses per teacher. Enter the number of sections assigned for each prep.</p></div><button type="button" onClick={() => setRows(current => [...current, newAssignment()])}>＋ Add teacher</button></div>
+        <div className={styles.panelHeading}><div><h2>Teacher Course Assignments</h2><p>Up to four prep courses per teacher. Enter the number of sections assigned for each prep.</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><button type="button" onClick={() => setRows(current => [...current, newAssignment()])}>＋ Add teacher</button><CsvDataTools filename={"teacher-course-assignments-"+year} headers={csvHeaders} onImport={importRows}/></div></div>
         <div className={styles.tableWrap}>
           <table>
             <thead>
