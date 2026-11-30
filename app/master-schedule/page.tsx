@@ -30,6 +30,109 @@ function subjectFamily(subject: string | null, department: string | null) {
   return "other";
 }
 
+
+type DemandRow = {
+  id: string; section: string; item: string; aDay: string; bDay: string;
+  startTime: string; endTime: string; studentRequests: string; targetSize: string;
+  maxSections: string; campusNotes: string;
+};
+
+const DEMAND_STORAGE_KEY = "spedtracker-master-schedule-demand";
+
+function makeDemandRow(): DemandRow {
+  return { id: \`demand-\${Date.now()}-\${Math.random().toString(36).slice(2, 8)}\`, section: "", item: "", aDay: "", bDay: "", startTime: "", endTime: "", studentRequests: "", targetSize: "25", maxSections: "6", campusNotes: "" };
+}
+
+function minutesBetween(start: string, end: string) {
+  if (!start || !end) return 0;
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  const difference = (eh * 60 + em) - (sh * 60 + sm);
+  return difference > 0 ? difference : 0;
+}
+
+function BuildScheduleWorkspace({ year }: { year: string }) {
+  const [rows, setRows] = useState<DemandRow[]>([]);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(\`\${DEMAND_STORAGE_KEY}-\${year}\`);
+      setRows(saved ? JSON.parse(saved) as DemandRow[] : []);
+    } catch {
+      setRows([]);
+    }
+    setReady(true);
+  }, [year]);
+
+  useEffect(() => {
+    if (ready) window.localStorage.setItem(\`\${DEMAND_STORAGE_KEY}-\${year}\`, JSON.stringify(rows));
+  }, [rows, ready, year]);
+
+  function updateRow(id: string, field: keyof DemandRow, value: string) {
+    setRows(current => current.map(row => row.id === id ? { ...row, [field]: value } : row));
+  }
+
+  const totals = rows.reduce((result, row) => {
+    const requests = Math.max(0, Number(row.studentRequests) || 0);
+    const target = Math.max(0, Number(row.targetSize) || 0);
+    const max = Math.max(0, Number(row.maxSections) || 0);
+    const sections = target > 0 ? Math.ceil(requests / target) : 0;
+    result.requests += requests;
+    result.sections += sections;
+    result.fte += max > 0 ? sections / max : 0;
+    return result;
+  }, { requests: 0, sections: 0, fte: 0 });
+
+  return <section className={styles.panel}>
+    <div className={styles.panelHeading}>
+      <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
+      <button className={styles.addDemandButton} type="button" onClick={() => setRows(current => [...current, makeDemandRow()])}>＋ Add course / role</button>
+    </div>
+    <div className={styles.demandNotice}>This is a planning workspace. Your entries are saved in this browser for the selected school year and do not change the live Master Schedule.</div>
+    <div className={styles.demandMetrics}>
+      <div><strong>{rows.length}</strong><span>Courses / roles</span></div>
+      <div><strong>{totals.requests.toLocaleString()}</strong><span>Student requests</span></div>
+      <div><strong>{totals.sections}</strong><span>Sections needed</span></div>
+      <div><strong>{totals.fte.toFixed(2)}</strong><span>Staff FTE needed</span></div>
+    </div>
+    <div className={styles.demandTableWrap}>
+      <table className={styles.demandTable}>
+        <thead><tr>
+          <th>Section</th><th>Item / Course / Role</th><th>A Day Slot</th><th>B Day Slot</th><th>Start Time</th><th>End Time</th><th>Length (Min)</th><th>Student Requests</th><th>Target Class Size</th><th>Sections Needed</th><th>Max Sections (6-of-8 Load)</th><th>Staff FTE Needed</th><th>Campus / Travel / Lunch Notes</th><th></th>
+        </tr></thead>
+        <tbody>
+          {rows.map(row => {
+            const requests = Math.max(0, Number(row.studentRequests) || 0);
+            const target = Math.max(0, Number(row.targetSize) || 0);
+            const max = Math.max(0, Number(row.maxSections) || 0);
+            const sections = target > 0 ? Math.ceil(requests / target) : 0;
+            const fte = max > 0 ? sections / max : 0;
+            return <tr key={row.id}>
+              <td><input aria-label="Section" value={row.section} onChange={e => updateRow(row.id, "section", e.target.value)} placeholder="Math" /></td>
+              <td><input aria-label="Item, course, or role" value={row.item} onChange={e => updateRow(row.id, "item", e.target.value)} placeholder="Algebra I" /></td>
+              <td><input aria-label="A Day Slot" value={row.aDay} onChange={e => updateRow(row.id, "aDay", e.target.value)} placeholder="P1" /></td>
+              <td><input aria-label="B Day Slot" value={row.bDay} onChange={e => updateRow(row.id, "bDay", e.target.value)} placeholder="P1" /></td>
+              <td><input aria-label="Start Time" type="time" value={row.startTime} onChange={e => updateRow(row.id, "startTime", e.target.value)} /></td>
+              <td><input aria-label="End Time" type="time" value={row.endTime} onChange={e => updateRow(row.id, "endTime", e.target.value)} /></td>
+              <td className={styles.calculatedCell}>{minutesBetween(row.startTime, row.endTime) || "—"}</td>
+              <td><input aria-label="Student Requests" type="number" min="0" value={row.studentRequests} onChange={e => updateRow(row.id, "studentRequests", e.target.value)} placeholder="0" /></td>
+              <td><input aria-label="Target Class Size" type="number" min="1" value={row.targetSize} onChange={e => updateRow(row.id, "targetSize", e.target.value)} /></td>
+              <td className={styles.calculatedCell}>{sections}</td>
+              <td><input aria-label="Max Sections (6-of-8 Load)" type="number" min="1" value={row.maxSections} onChange={e => updateRow(row.id, "maxSections", e.target.value)} /></td>
+              <td className={styles.calculatedCell}>{fte.toFixed(2)}</td>
+              <td><input aria-label="Campus, travel, or lunch notes" value={row.campusNotes} onChange={e => updateRow(row.id, "campusNotes", e.target.value)} placeholder="Campus / constraints" /></td>
+              <td><button className={styles.remove} type="button" aria-label={\`Remove \${row.item || "course"}\`} onClick={() => setRows(current => current.filter(item => item.id !== row.id))}>Remove</button></td>
+            </tr>;
+          })}
+          {!rows.length && <tr><td colSpan={14} className={styles.empty}>No planning rows yet. Select “Add course / role” to start building the schedule.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+    <p className={styles.demandFootnote}>Sections Needed = Student Requests ÷ Target Class Size, rounded up. Staff FTE Needed = Sections Needed ÷ Max Sections. A zero or blank target prevents section calculations.</p>
+  </section>;
+}
+
 export default function MasterSchedulePage() {
   const supabase = useSupabase();
   const [authorized, setAuthorized] = useState(false);
@@ -43,7 +146,7 @@ export default function MasterSchedulePage() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [inclusions, setInclusions] = useState<Inclusion[]>([]);
   const [year, setYear] = useState("2026-27");
-  const [view, setView] = useState<"schedule" | "availability">("schedule");
+  const [view, setView] = useState<"schedule" | "availability" | "build">("schedule");
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
@@ -164,11 +267,11 @@ export default function MasterSchedulePage() {
 
   return <main className={styles.page}><div className={styles.shell}>
     <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Master Schedule</h1><p>One shared schedule for classroom teachers, availability, and inclusion coverage.</p></div><label className={styles.yearPicker}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{yearOptions.map(y=><option key={y}>{y}</option>)}</select></label></header>
-    <div className={styles.tabs}><button className={view==="schedule"?styles.active:""} onClick={()=>setView("schedule")}>Master schedule</button><button className={view==="availability"?styles.active:""} onClick={()=>setView("availability")}>Teacher availability</button><a href="/inclusion-support">Inclusion support →</a></div>
-    <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>
+    <div className={styles.tabs}><button className={view==="schedule"?styles.active:""} onClick={()=>setView("schedule")}>Master schedule</button><button className={view==="availability"?styles.active:""} onClick={()=>setView("availability")}>Teacher availability</button><button className={view==="build"?styles.active:""} onClick={()=>setView("build")}>Build Schedule</button><a href="/inclusion-support">Inclusion support →</a></div>
+    {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
-    <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{periods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>
-    {view==="schedule" ? <>
+    {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{periods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
+    {view==="build" ? <BuildScheduleWorkspace year={year}/> : view==="schedule" ? <>
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Add schedule entry</h2><p>Teaching, conference, PLC, and off-period records all live in the same schedule.</p></div></div>
         <form className={styles.entryForm} onSubmit={addEntry}>
           <label>Entry type<select value={entryType} onChange={e=>setEntryType(e.target.value as Entry["entry_type"])}><option value="teaching">Teaching</option><option value="conference">Conference</option><option value="plc">PLC</option><option value="off">Off period</option></select></label>
