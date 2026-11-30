@@ -328,7 +328,7 @@ export default function MasterGridPage() {
           </tbody>
         </table>
       </div>
-      <div className={styles.footerLinks}><a href="/teacher-assignments">Teacher Course Assignments</a><a href="/master-schedule">Course Demand / Build Schedule</a><a href="/inclusion-support">Inclusion Support</a></div>
+      
       <footer>SPED TRACKER · MASTER GRID (WITH TEACHERS) · {year}</footer>
     </div>
   </main>;
