@@ -79,15 +79,22 @@ export default function CsvDataTools({ filename, headers, onImport, className, s
     <button type="button" onClick={downloadTemplate}>Download CSV Template</button>
     <button type="button" onClick={() => inputRef.current?.click()}>Upload CSV</button>
     <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={event => { void readFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-    {pending && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-      <strong>{pending.length} rows ready</strong>
-      <select aria-label="Import behavior" value={mode} onChange={event => setMode(event.target.value as "append" | "replace")}>
-        <option value="append">Append to existing</option>
-        <option value="replace">Replace existing</option>
-      </select>
-      <button type="button" onClick={() => { onImport(pending, mode); setPending(null); setMessage("CSV import applied."); }}>Import CSV</button>
-      <button type="button" onClick={() => { setPending(null); setMessage("Import cancelled."); }}>Cancel</button>
-    </span>}
+    {pending && <div style={{ flexBasis: "100%", display: "grid", gap: 8, padding: 10, border: "1px solid #9b8caf", borderRadius: 8, background: "rgba(255,255,255,.06)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <strong>{pending.length} rows ready</strong>
+        <select aria-label="Import behavior" value={mode} onChange={event => setMode(event.target.value as "append" | "replace")}>
+          <option value="append">Append to existing</option>
+          <option value="replace">Replace existing</option>
+        </select>
+        <button type="button" onClick={() => { onImport(pending, mode); setPending(null); setMessage("CSV import applied."); }}>Import CSV</button>
+        <button type="button" onClick={() => { setPending(null); setMessage("Import cancelled."); }}>Cancel</button>
+      </div>
+      <span style={{ fontSize: 12 }}>Preview · first {Math.min(3, pending.length)} rows</span>
+      <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", fontSize: 12, minWidth: 480 }}>
+        <thead><tr>{headers.slice(0, 5).map(header => <th key={header} style={{ textAlign: "left", padding: 5, borderBottom: "1px solid #9b8caf" }}>{header}</th>)}</tr></thead>
+        <tbody>{pending.slice(0, 3).map((record, index) => <tr key={index}>{headers.slice(0, 5).map(header => <td key={header} style={{ padding: 5, borderBottom: "1px solid rgba(155,140,175,.35)" }}>{record[header] || "—"}</td>)}</tr>)}</tbody>
+      </table></div>
+    </div>}
     {message && <span role="status" style={{ fontSize: 12, flexBasis: "100%" }}>{message}</span>}
   </div>;
 }
