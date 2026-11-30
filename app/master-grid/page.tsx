@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styles from "./master-grid.module.css";
 
 type Lock = { id: string; kind: string; day: "Both" | "A Day" | "B Day"; period: string; details: string };
@@ -210,7 +210,7 @@ export default function MasterGridPage() {
   }
 
   useEffect(() => {
-    function handleKeys(event: KeyboardEvent) {
+    function handleKeys(event: globalThis.KeyboardEvent) {
       if ((event.target as HTMLElement)?.tagName === "INPUT" || (event.target as HTMLElement)?.tagName === "TEXTAREA") return;
       if (!(event.ctrlKey || event.metaKey)) return;
       if (event.key.toLowerCase() === "c") { event.preventDefault(); copySelected(false); }
