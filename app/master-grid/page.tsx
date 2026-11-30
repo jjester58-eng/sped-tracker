@@ -287,10 +287,8 @@ export default function MasterGridPage() {
                 {SLOTS.map(slot => {
                   const locked = lockedValue(row, slot.id);
                   const value = locked || row.cells[slot.id] || "";
-                  const isSelected = selected?.rowId === row.id && selected.slotId === slot.id;
                   return <td key={slot.id}
                     className={locked ? styles.lockedCell : slot.id === "advisory" ? styles.advisoryCell : ""}
-                    draggable={!locked && Boolean(row.cells[slot.id])}
                     onDragStart={event => {
                       if (!row.cells[slot.id]) { event.preventDefault(); return; }
                       event.dataTransfer.effectAllowed = "move";
@@ -309,12 +307,13 @@ export default function MasterGridPage() {
                     title={locked ? "Locked constraint: " + value : "Type directly · drag this assignment to move it"}>
                     <input
                       className={styles.scheduleInput}
+                      draggable={!locked && Boolean(row.cells[slot.id])}
                       data-grid-cell={row.id + "|" + slot.id}
                       aria-label={row.teacher + " " + slot.title + " assignment"}
                       value={value}
                       disabled={Boolean(locked)}
                       placeholder={locked ? "" : "＋"}
-                      onFocus={() => setSelected({ rowId: row.id, slotId: slot.id })}
+                      onFocus={event => { setSelected({ rowId: row.id, slotId: slot.id }); event.currentTarget.select(); }}
                       onChange={event => updateCell(row.id, slot.id, event.target.value)}
                       onKeyDown={event => handleCellKeyDown(event, visibleRows.findIndex(item => item.id === row.id), slot.id)}
                     />
