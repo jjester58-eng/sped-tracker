@@ -93,7 +93,7 @@ export default function TeacherAssignmentsPage() {
         <div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Teacher Course Assignments</h1><p>Assign the required course sections to specific teachers and track each teacher’s load.</p></div>
         <label className={styles.yearPicker}>School year<select value={year} onChange={event => setYear(event.target.value)}>{["2026-27", "2027-28", "2028-29"].map(value => <option key={value}>{value}</option>)}</select></label>
       </header>
-      <nav className={styles.tabs}><a href="/master-schedule">Master Schedule</a><a href="/master-schedule">Build Schedule</a><span>Teacher Assignments</span></nav>
+      
       <div className={styles.notice}>Course demand and teacher assignments are separate. Build Schedule records how many sections Biology needs; this page records which teacher is assigned to teach those sections. Course suggestions are read from Build Schedule for the same school year.</div>
       <div className={styles.metrics}>
         <div><strong>{rows.length}</strong><span>Teachers listed</span></div>
