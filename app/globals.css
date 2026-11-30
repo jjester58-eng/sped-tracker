@@ -400,6 +400,51 @@ main, main[style], main[style*="background"] {
   color: #5b4381 !important;
   outline: none;
 }
+
+/* Nested navigation groups: hover on desktop, click/tap and keyboard on all devices. */
+.nav-submenu { position: relative; }
+.nav-submenu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.nav-submenu-trigger::-webkit-details-marker { display: none; }
+.nav-submenu-panel {
+  display: none;
+  position: absolute;
+  left: calc(100% + .35rem);
+  top: -.4rem;
+  z-index: 310;
+  min-width: 245px;
+  padding: .4rem;
+  border: 1px solid #ded8e8;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(35, 28, 48, .16);
+}
+.nav-submenu:hover > .nav-submenu-panel,
+.nav-submenu:focus-within > .nav-submenu-panel,
+.nav-submenu[open] > .nav-submenu-panel { display: block; }
+.nav-menu-divider { height: 1px; margin: .35rem .55rem; background: #e9e3ef; }
+@media(max-width:640px) {
+  .nav-menu-panel { right: auto; left: 0; }
+  .nav-submenu-panel {
+    position: static;
+    min-width: 0;
+    margin: .15rem 0 .35rem .65rem;
+    padding: .25rem;
+    border: 0;
+    border-left: 2px solid #ded8e8;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .nav-submenu:hover > .nav-submenu-panel { display: none; }
+  .nav-submenu[open] > .nav-submenu-panel,
+  .nav-submenu:focus-within > .nav-submenu-panel { display: block; }
+}
 @media(max-width:640px) {
   .nav-menu-panel { right: auto; left: 0; }
 }
