@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import CsvDataTools from "../components/CsvDataTools";
 
 type CountRow = {
   id: string;
@@ -61,6 +62,7 @@ export default function ClassCount() {
   const shown = useMemo(() => rows.filter(r =>
     (r.department + " " + r.course).toLowerCase().includes(search.toLowerCase())
   ), [rows, search]);
+  function importRows(records:Record<string,string>[],mode:"append"|"replace"){const imported=records.map(r=>({id:"count-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),department:r["Department"]||"English",course:r["Course"]||"",request:r["Request"]||"",inclusion:r["Inclusion"]||"0",classSize:r["Class Size"]||"28",anticipated:r["Anticipated Sections"]||"0",blocksHave:r["Blocks Have"]||"0",notes:r["Notes"]||""})).filter(r=>r.course.trim());setRows(current=>mode==="append"?[...current,...imported]:imported);}
   const csv = () => {
     const q = (s: string) => '"' + s.replace(/"/g, '""') + '"';
     const headings = ["Department","Course","Request","Inclusion","Total","Class Size","Total/Div.","Blocks Needed","Blocks Have","Inclusion Sections Needed (max 8)","Block Diff","Notes"];
@@ -74,7 +76,7 @@ export default function ClassCount() {
   };
   return <main className="count-page">
     <header><div><small>MASTER SCHEDULING · ENROLLMENT &amp; SECTION PLANNING</small><h1>Class Count</h1><p>Compare student requests and inclusion counts with section capacity, block availability, and class-size targets.</p></div>
-      <div className="actions"><button onClick={() => setRows(v => [...v, blank()])}>＋ Add Course</button><button className="alt" onClick={csv}>Export CSV</button></div>
+      <div className="actions"><button onClick={() => setRows(v => [...v, blank()])}>＋ Add Course</button><button className="alt" onClick={csv}>Export CSV</button><CsvDataTools filename="class-count" headers={["Department","Course","Request","Inclusion","Class Size","Anticipated Sections","Blocks Have","Notes"]} onImport={importRows}/></div>
     </header>
     <div className="rule">Calculations: Total = Request + Inclusion · Total/Div. = Total ÷ Class Size · Blocks Needed = rounded-up section count, unless Anticipated Sections is higher · Inclusion Sections Needed = Inclusion ÷ 8, rounded up.</div>
     <div className="tools"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search department or course…"/><span>{shown.length} of {rows.length} course counts</span></div>
