@@ -119,7 +119,7 @@ export default function MasterGridPage() {
   function updateCell(rowId: string, slotId: string, value: string) {
     const row = rows.find(item => item.id === rowId);
     if (!row || lockedValue(row, slotId)) return;
-    if (/^athletics\\s*\\(/i.test(value.trim()) && !["p1", "p8"].includes(slotId)) {
+    if (/^athletics\s*\(/i.test(value.trim()) && !["p1", "p8"].includes(slotId)) {
       setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
       return;
     }
