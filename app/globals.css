@@ -378,7 +378,7 @@ main, main[style], main[style*="background"] {
   display: none;
   position: absolute;
   right: 0;
-  top: calc(100% + .55rem);
+  top: 100%;
   z-index: 300;
   min-width: 210px;
   padding: .4rem;
@@ -414,7 +414,7 @@ main, main[style], main[style*="background"] {
 .nav-submenu-panel {
   display: none;
   position: absolute;
-  left: calc(100% + .35rem);
+  left: 100%;
   top: -.4rem;
   z-index: 310;
   min-width: 245px;
