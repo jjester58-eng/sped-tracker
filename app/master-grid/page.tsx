@@ -64,7 +64,7 @@ export default function MasterGridPage() {
   const [selected, setSelected] = useState<{ rowId: string; slotId: string } | null>(null);
   const [editing, setEditing] = useState<{ rowId: string; slotId: string } | null>(null);
   const [editValue, setEditValue] = useState("");
-  const [clipboard, setClipboard] = useState<{ value: string; cut: boolean } | null>(null);
+  const [clipboard, setClipboard] = useState<{ value: string; cut: boolean; source?: { rowId: string; slotId: string } } | null>(null);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [campusFilter, setCampusFilter] = useState("all");
@@ -91,7 +91,7 @@ export default function MasterGridPage() {
   }
 
   function lockedValue(row: GridRow, slotId: string): string | null {
-    const lock = row.locks.find(item => slotForLock(item) === slotId && (item.day === "Both" || item.day === "A Day" || item.day === "B Day"));
+    const lock = row.locks.find(item => slotsForLock(item).includes(slotId));
     if (!lock) return null;
     return lock.details.trim() || (lock.kind === "Coaching" ? "COACH" : lock.kind.toUpperCase());
   }
@@ -112,11 +112,11 @@ export default function MasterGridPage() {
     setEditing(null);
   }
 
-  function moveValue(source: { rowId: string; slotId: string }, destination: { rowId: string; slotId: string }, cut = false) {
+  function valueForCell(row: GridRow, slotId: string) { return lockedValue(row, slotId) || row.cells[slotId] || ""; }\n\n  function moveValue(source: { rowId: string; slotId: string }, destination: { rowId: string; slotId: string }, cut = false) {
     const sourceRow = rows.find(row => row.id === source.rowId);
     const destinationRow = rows.find(row => row.id === destination.rowId);
     if (!sourceRow || !destinationRow) return;
-    if (lockedValue(destinationRow, destination.slotId)) { setMessage("Move blocked: the destination is a locked period."); return; }
+    if (lockedValue(destinationRow, destination.slotId)) { setMessage("Move blocked: the destination is a locked period."); return; }\n    if (/^athletics\\s*\\(/i.test(valueForCell(sourceRow, source.slotId)) && !["p1", "p8"].includes(destination.slotId)) { setMessage("Athletics assignments are restricted to Period 1 or Period 8."); return; }
     const value = sourceRow.cells[source.slotId] || "";
     if (!value) return;
     setRows(current => current.map(row => {
@@ -137,7 +137,7 @@ export default function MasterGridPage() {
     const row = rows.find(item => item.id === selected.rowId);
     const value = row?.cells[selected.slotId] || "";
     if (!value) return;
-    setClipboard({ value, cut });
+    setClipboard({ value, cut, source: cut ? selected : undefined });
     setMessage(cut ? "Assignment ready to move. Select a destination and paste." : "Assignment copied. Select a destination and paste.");
   }
 
