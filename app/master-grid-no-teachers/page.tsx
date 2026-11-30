@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,type Dispatch,type SetStateAction} from "react";
 import CsvDataTools from "../components/CsvDataTools";
 type Offering={id?:string;department?:string;name?:string;code?:string;campus?:string;periodRule?:string;model?:string;inclusion?:string;maxSped?:string;customSections?:string;sectionLabel?:string};
 type Row={id:string;department:string;line:string;campus:string;sections:string;lunch:string;p1:string;p2:string;p3:string;advisory:string;p4:string;p5:string;p6:string;p7:string;p8:string;course:string;location:string;rule:string;sped:string;requests:string;target:string;max:string;built:string;average:string};
@@ -7,7 +7,7 @@ const KEY="spedtracker-master-grid-no-teachers";
 const blank=():Row=>({id:"line-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),department:"",line:"",campus:"WHS",sections:"1",lunch:"",p1:"",p2:"",p3:"",advisory:"",p4:"",p5:"",p6:"",p7:"",p8:"",course:"",location:"WHS",rule:"Any Period",sped:"Gen Ed",requests:"",target:"28",max:"30",built:"1",average:""});
 const fields:(keyof Omit<Row,"id">)[]=["department","line","campus","sections","lunch","p1","p2","p3","advisory","p4","p5","p6","p7","p8","course","location","rule","sped","requests","target","max","built","average"];
 const labels=["Department","Section Line (No Teacher)","Campus / Location","Sections in Line","Lunch Wave","Period 1 (Daily AM)","Period 2 (A-Day)","Period 3 (B-Day)","Advisory (Daily)","Period 4 (A-Lunch)","Period 5 (B-Lunch)","Period 6 (A-Day)","Period 7 (B-Day)","Period 8 (Daily PM)","Course / Specific Label","Location","Period / Block Rule","SPED Model","Student Requests","Preferred Target","Hard Max Cap","Sections Built","Avg Class Size"];
-function importRows(records:Record<string,string>[],mode:"append"|"replace",current:Row[],setRows:React.Dispatch<React.SetStateAction<Row[]>>){const imported=records.map(r=>{const row=blank();fields.forEach((field,index)=>{const value=r[labels[index]];if(value!==undefined)(row as any)[field]=value;});return row;}).filter(r=>r.line.trim()||r.course.trim());setRows(mode==="append"?[...current,...imported]:imported);}
+function importRows(records:Record<string,string>[],mode:"append"|"replace",current:Row[],setRows:Dispatch<SetStateAction<Row[]>>){const imported=records.map(r=>{const row=blank();fields.forEach((field,index)=>{const value=r[labels[index]];if(value!==undefined)(row as any)[field]=value;});return row;}).filter(r=>r.line.trim()||r.course.trim());setRows(mode==="append"?[...current,...imported]:imported);}
 export default function MasterGridNoTeachers(){const [rows,setRows]=useState<Row[]>([]),[ready,setReady]=useState(false),[search,setSearch]=useState("");
 const handleImport=(records:Record<string,string>[],mode:"append"|"replace")=>importRows(records,mode,rows,setRows);
 useEffect(()=>{try{setRows(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch{setRows([])}setReady(true)},[]);useEffect(()=>{if(ready)localStorage.setItem(KEY,JSON.stringify(rows))},[rows,ready]);
