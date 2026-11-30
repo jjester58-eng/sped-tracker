@@ -271,7 +271,7 @@ export default function MasterGridPage() {
         <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Filter teacher or department…" aria-label="Filter teacher or department" />
         <select value={campusFilter} onChange={event => setCampusFilter(event.target.value)} aria-label="Filter campus"><option value="all">All campuses</option><option>WHS</option><option>NGC</option><option>Outback</option><option>CTE</option></select>
         <button type="button" onClick={refreshTeachers}>↻ Refresh teacher assignments</button>
-        <button type="button" onClick={() => setRows(current => [...current, makeRow()])}>＋ Add teacher row</button>
+        <button type="button" onClick={() => setRows(current => [...current, makeRow()])}>＋ Add teacher row</button><CsvDataTools filename={"master-grid-with-teachers-"+year} headers={gridCsvHeaders} onImport={importGridCsv}/>
       </div>
       <div className={styles.instructions}>Click any open schedule cell and type directly. Press <b>Tab</b> to move across cells or <b>Enter</b> to move down the same period. Drag a populated cell to another open period. Use <b>Ctrl+C</b>, <b>Ctrl+X</b>, and <b>Ctrl+V</b> for copy, cut, and paste. Locked constraints cannot be overwritten.</div>
       {message && <div className={styles.message} role="status">{message}</div>}
