@@ -7,28 +7,29 @@ export default function Navigation() {
   const menuRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
-    function closeOnOutsideClick(event: MouseEvent) {
+    function closeMenu() {
+      if (!menuRef.current) return;
+      menuRef.current.open = false;
+      menuRef.current.querySelectorAll("details[open]").forEach(item => {
+        item.removeAttribute("open");
+      });
+    }
+
+    function closeOnOutsideClick(event: PointerEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        menuRef.current.open = false;
-        menuRef.current.querySelectorAll("details[open]").forEach(item => {
-          item.removeAttribute("open");
-        });
+        closeMenu();
       }
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && menuRef.current) {
-        menuRef.current.open = false;
-        menuRef.current.querySelectorAll("details[open]").forEach(item => {
-          item.removeAttribute("open");
-        });
-      }
+      if (event.key === "Escape") closeMenu();
     }
 
-    document.addEventListener("click", closeOnOutsideClick);
+    // Capture pointer interaction before other page handlers can stop bubbling.
+    document.addEventListener("pointerdown", closeOnOutsideClick, true);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("click", closeOnOutsideClick);
+      document.removeEventListener("pointerdown", closeOnOutsideClick, true);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, []);
@@ -44,7 +45,20 @@ export default function Navigation() {
           <div className="nav-links">
             <details className="nav-menu" ref={menuRef}>
               <summary className="nav-menu-trigger">Menu <span aria-hidden="true">⌄</span></summary>
-              <div className="nav-menu-panel">
+              <div
+                className="nav-menu-panel"
+                onClick={(event) => {
+                  // Selecting a destination closes the entire menu immediately.
+                  if ((event.target as HTMLElement).closest("a")) {
+                    if (menuRef.current) {
+                      menuRef.current.open = false;
+                      menuRef.current.querySelectorAll("details[open]").forEach(item => {
+                        item.removeAttribute("open");
+                      });
+                    }
+                  }
+                }}
+              >
                 <details className="nav-submenu">
                   <summary className="nav-menu-item nav-submenu-trigger">Scheduler <span aria-hidden="true">›</span></summary>
                   <div className="nav-submenu-panel">
