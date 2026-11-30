@@ -67,7 +67,7 @@ export default function TeacherAssignmentsPage() {
   }
 
   function addLockedInfo(id: string) {
-    setRows(current => current.map(row => row.id === id ? { ...row, lockedInfo: [...row.lockedInfo, { id: `lock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind: "Other", day: "Both", period: "P1", details: "" }] } : row));
+    setRows(current => current.map(row => row.id === id ? { ...row, lockedInfo: [...row.lockedInfo, { id: `lock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind: "Other", day: "A Day", period: "P1", details: "" }] } : row));
   }
 
   function updateLockedInfo(id: string, lockId: string, patch: Partial<LockedInfo>) {
