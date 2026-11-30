@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 
 type CsvRecord = Record<string, string>;
 type Props = {
@@ -8,7 +8,7 @@ type Props = {
   headers: string[];
   onImport: (rows: CsvRecord[], mode: "append" | "replace") => void;
   className?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 };
 
 function parseCsv(source: string): string[][] {
