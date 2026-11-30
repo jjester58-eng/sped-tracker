@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Navigation from "./components/Navigation";
 
 export const metadata: Metadata = {
-  title: "SPED Tracker",
+  title: "ElevatEd",
   description: "Special education progress tracker for teachers and case managers",
 };
 
