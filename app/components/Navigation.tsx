@@ -44,6 +44,9 @@ export default function Navigation() {
                 <Link href="/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
                 <Link href="/master-schedule" className="nav-menu-item">Master Schedule</Link>
                 <Link href="/master-grid" className="nav-menu-item">Master Grid (With Teachers)</Link>
+                <Link href="/master-grid-no-teachers" className="nav-menu-item">Master Grid (No Teachers)</Link>
+                <Link href="/master-staff-roster" className="nav-menu-item">Master Staff Roster</Link>
+                <Link href="/course-offering" className="nav-menu-item">Course Offering</Link>
                 <Link href="/master-roster" className="nav-menu-item">Master Roster and Class Load</Link>
                 <Link href="/teacher-assignments" className="nav-menu-item">Teacher Course Assignments</Link>
                 <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
