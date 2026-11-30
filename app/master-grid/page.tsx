@@ -153,6 +153,10 @@ export default function MasterGridPage() {
     if (!selected || !clipboard) return;
     const destinationRow = rows.find(item => item.id === selected.rowId);
     if (!destinationRow || lockedValue(destinationRow, selected.slotId)) { setMessage("Paste blocked: the destination is locked."); return; }
+    if (destinationRow.cells[selected.slotId] && !(clipboard.cut && clipboard.source?.rowId === selected.rowId && clipboard.source?.slotId === selected.slotId)) {
+      setMessage("Paste blocked: the destination already contains an assignment.");
+      return;
+    }
     if (/^athletics\s*\(/i.test(clipboard.value) && !["p1", "p8"].includes(selected.slotId)) {
       setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
       return;
@@ -233,7 +237,7 @@ export default function MasterGridPage() {
           <thead>
             <tr className={styles.groupRow}>
               <th colSpan={5}>WEATHERFORD HS (10–12)</th>
-              <th colSpan={9}>MASTER GRID (WITH TEACHERS) · ALL ATHLETICS / SPORTS IN P1 / P8 ONLY · DRAG OR CUT / PASTE AUTO-ADJUSTS</th>
+              <th>DAILY BOOKEND</th><th>A DAY BLOCK</th><th>B DAY BLOCK</th><th>DAILY ADVISORY</th><th>A DAY LUNCH BLOCK</th><th>B DAY LUNCH BLOCK</th><th>A DAY BLOCK</th><th>B DAY BLOCK</th><th>DAILY BOOKEND</th>
               <th colSpan={3}>DYNAMIC LOAD CHECK (EXCL. ADVISORY)</th>
             </tr>
             <tr className={styles.headerRow}>
