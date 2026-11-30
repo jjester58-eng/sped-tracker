@@ -40,7 +40,7 @@ export default function Navigation() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
           <Link href="/" className="nav-brand" style={{ textDecoration: "none" }}>
             <span className="nav-logo" aria-hidden="true">✦</span>
-            <span>SPED Tracker</span>
+            <span>EduTrack</span>
           </Link>
           <div className="nav-links">
             <details className="nav-menu" ref={menuRef}>
