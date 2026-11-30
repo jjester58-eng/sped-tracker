@@ -1,9 +1,18 @@
 import Link from "next/link";
 
 const workspaces = [
-  { href: "/teacher", number: "01", eyebrow: "TEACHER WORKSPACE", title: "Record student progress", description: "Capture classroom observations, select students, document accommodations, and save progress notes.", action: "Open teacher workspace", tone: "purple" },
-  { href: "/case-manager", number: "02", eyebrow: "CASE MANAGER", title: "Review the full picture", description: "Explore student caseloads, follow observation timelines, and review IEP goals in one place.", action: "Open case manager", tone: "sage" },
-  { href: "/student-scheduler", number: "04", eyebrow: "STUDENT SCHEDULER", title: "Look up a student schedule", description: "Quickly view a student’s daily schedule, including courses, teachers, rooms, and periods.", action: "Explore student schedules", tone: "purple" },
+  { href: "/teacher", number: "01", eyebrow: "STUDENT SUPPORT", title: "Student Data Entry", description: "Record weekly progress, classroom observations, accommodations, and goal updates.", action: "Open student data entry", tone: "purple" },
+  { href: "/case-manager", number: "02", eyebrow: "STUDENT SUPPORT", title: "Case Manager", description: "Review student caseloads, IEP goals, progress history, and support needs.", action: "Open case manager", tone: "sage" },
+  { href: "/student-scheduler", number: "03", eyebrow: "STUDENT SUPPORT", title: "Student Scheduler", description: "Look up a student's daily courses, teachers, rooms, and periods.", action: "View student schedules", tone: "blue" },
+  { href: "/master-schedule", number: "04", eyebrow: "SCHEDULING", title: "Master Schedule", description: "Plan sections, staffing needs, period assignments, and campus coverage.", action: "Open master schedule", tone: "purple" },
+  { href: "/master-grid", number: "05", eyebrow: "SCHEDULING", title: "Master Grid · With Teachers", description: "Build and review the schedule with teacher assignments and load visibility.", action: "Open teacher grid", tone: "sage" },
+  { href: "/master-grid-no-teachers", number: "06", eyebrow: "SCHEDULING", title: "Master Grid · No Teachers", description: "Organize course sections and period demand before assigning staff.", action: "Open course grid", tone: "blue" },
+  { href: "/master-staff-roster", number: "07", eyebrow: "STAFF & PLANNING", title: "Master Staff Roster", description: "Maintain staff contact details, departments, campuses, and coaching assignments.", action: "Open staff roster", tone: "purple" },
+  { href: "/master-roster", number: "08", eyebrow: "STAFF & PLANNING", title: "Master Roster & Class Load", description: "Review teacher loads, certifications, off periods, rooms, and scheduling constraints.", action: "Review staff loads", tone: "sage" },
+  { href: "/teacher-assignments", number: "09", eyebrow: "STAFF & PLANNING", title: "Teacher Course Assignment", description: "Assign specific courses and sections to teachers while tracking teaching loads.", action: "Assign courses", tone: "blue" },
+  { href: "/course-offering", number: "10", eyebrow: "COURSE PLANNING", title: "Course Offering", description: "Manage course catalog details, grade levels, prerequisites, credits, and schedule rules.", action: "Manage course catalog", tone: "purple" },
+  { href: "/class-count", number: "11", eyebrow: "COURSE PLANNING", title: "Class Count", description: "Compare requests, inclusion counts, section needs, capacity, and block differences.", action: "Review class counts", tone: "sage" },
+  { href: "/inclusion-support", number: "12", eyebrow: "STUDENT SUPPORT", title: "Inclusion Support", description: "Coordinate inclusion assignments and support coverage across classes and periods.", action: "Open inclusion support", tone: "blue" },
 ];
 
 export default function HomePage() {
@@ -19,7 +28,7 @@ export default function HomePage() {
         <section className="workspace-section" aria-label="Choose a workspace">
           <div className="workspace-heading">
             <div><p className="section-eyebrow">YOUR WORKSPACES</p><h2>Where would you like to start?</h2></div>
-            <span className="workspace-count">03 AREAS</span>
+            <span className="workspace-count">12 WORKSPACES</span>
           </div>
           <div className="workspace-grid">
             {workspaces.map((workspace) => (
@@ -33,7 +42,7 @@ export default function HomePage() {
             ))}
           </div>
         </section>
-        <footer className="home-footer"><span>SPED TRACKER</span><span>Progress is a team effort.</span></footer>
+        <footer className="home-footer"><span>EduTrack</span><span>Progress is a team effort.</span></footer>
       </div>
     </main>
   );
