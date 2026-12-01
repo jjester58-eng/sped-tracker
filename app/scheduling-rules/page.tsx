@@ -9,11 +9,11 @@ type PracticumRule = { course: string; alignment: "Strong preference" | "Flexibl
 type TeacherGridRow = { teacher: string; cells?: Record<string, string> };
 type DemandRow = { course?: string; line?: string; p2?: string; p3?: string; p4?: string; p5?: string; p6?: string; p7?: string; [key: string]: any };
 
-const YEAR = "2026-27";
-const COACH_KEY = "spedtracker-coach-block-rules-" + YEAR;
-const PRACTICUM_KEY = "spedtracker-practicum-alignment-rules";
-const ASSIGNMENT_KEY = "spedtracker-teacher-course-assignments-" + YEAR;
-const TEACHER_GRID_KEY = "spedtracker-master-grid-" + YEAR;
+const YEAR_OPTIONS = ["2026-27", "2027-28", "2028-29"];
+const coachKey = (year: string) => "spedtracker-coach-block-rules-" + year;
+const practicumKey = (year: string) => "spedtracker-practicum-alignment-rules-" + year;
+const assignmentKey = (year: string) => "spedtracker-teacher-course-assignments-" + year;
+const teacherGridKey = (year: string) => "spedtracker-master-grid-" + year;
 const DEMAND_GRID_KEY = "spedtracker-master-grid-no-teachers";
 
 function read<T>(key: string, fallback: T): T {
@@ -22,6 +22,8 @@ function read<T>(key: string, fallback: T): T {
 }
 
 export default function SchedulingRulesPage() {
+  const [year, setYear] = useState("2026-27");
+  const [loadedYear, setLoadedYear] = useState("");
   const [coachRules, setCoachRules] = useState<CoachRule[]>([]);
   const [practicumRules, setPracticumRules] = useState<PracticumRule[]>([]);
   const [message, setMessage] = useState("");
@@ -31,24 +33,26 @@ export default function SchedulingRulesPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const assignments = read<any[]>(ASSIGNMENT_KEY, []);
+    setReady(false);
+    const assignments = read<any[]>(assignmentKey(year), []);
     const coachTeachers = assignments.filter(row => (row.lockedInfo || []).some((lock: Lock) => lock.kind === "Coaching"));
-    const savedCoach = read<CoachRule[]>(COACH_KEY, []);
+    const savedCoach = read<CoachRule[]>(coachKey(year), []);
     setCoachRules(coachTeachers.map(row => savedCoach.find(rule => rule.teacher === row.teacher) || {
       teacher: row.teacher, sport: (row.lockedInfo || []).find((lock: Lock) => lock.kind === "Coaching")?.details || "",
       block: "Either", allowOverride: true,
     }));
     const offerings = read<Offering[]>("spedtracker-course-offering", []);
     const practicumCourses = offerings.map(row => row.sectionLabel?.trim() || row.name?.trim() || "").filter(name => /practicum/i.test(name));
-    const savedPracticum = read<PracticumRule[]>(PRACTICUM_KEY, []);
+    const savedPracticum = read<PracticumRule[]>(practicumKey(year), []);
     setPracticumRules(Array.from(new Set(practicumCourses)).map(course => savedPracticum.find(rule => rule.course === course) || {
       course, alignment: "Strong preference", allowOverride: true,
     }));
+    setLoadedYear(year);
     setReady(true);
-  }, []);
+  }, [year]);
 
-  useEffect(() => { if (ready) localStorage.setItem(COACH_KEY, JSON.stringify(coachRules)); }, [coachRules, ready]);
-  useEffect(() => { if (ready) localStorage.setItem(PRACTICUM_KEY, JSON.stringify(practicumRules)); }, [practicumRules, ready]);
+  useEffect(() => { if (ready && loadedYear === year) localStorage.setItem(coachKey(year), JSON.stringify(coachRules)); }, [coachRules, ready, loadedYear, year]);
+  useEffect(() => { if (ready && loadedYear === year) localStorage.setItem(practicumKey(year), JSON.stringify(practicumRules)); }, [practicumRules, ready, loadedYear, year]);
 
   const coachCount = coachRules.length;
   const practicumCount = practicumRules.length;
@@ -61,8 +65,8 @@ export default function SchedulingRulesPage() {
   }
 
   function applyCoachSuggestions() {
-    const grid = read<TeacherGridRow[]>(TEACHER_GRID_KEY, []);
-    if (!grid.length) { setMessage("No teacher grid found for 2026–27. Open Master Grid (With Teachers), refresh the teacher list, and try again."); return; }
+    const grid = read<TeacherGridRow[]>(teacherGridKey(year), []);
+    if (!grid.length) { setMessage("No teacher grid found for " + year + ". Open Master Grid (With Teachers), refresh the teacher list, and try again."); return; }
     let applied = 0;
     const skipped: string[] = [];
     const next = grid.map(row => {
@@ -85,7 +89,7 @@ export default function SchedulingRulesPage() {
       applied++;
       return { ...row, cells };
     });
-    localStorage.setItem(TEACHER_GRID_KEY, JSON.stringify(next));
+    localStorage.setItem(teacherGridKey(year), JSON.stringify(next));
     setMessage("Applied " + applied + " coach block suggestion(s). " + (skipped.length ? "Not applied: " + skipped.join("; ") + "." : "No conflicts found."));
   }
 
@@ -136,7 +140,7 @@ export default function SchedulingRulesPage() {
     <div className="shell">
       <header className="hero">
         <div><span className="eyebrow">MASTER SCHEDULING · RULES &amp; PREFERENCES</span><h1>Scheduling Rules</h1><p>Configure coach double blocks and Practicum A/B alignment before building or adjusting the master schedule.</p></div>
-        <div className="year">School year <strong>{YEAR}</strong></div>
+        <label className="year">School year <select value={year} onChange={e => setYear(e.target.value)}>{YEAR_OPTIONS.map(item => <option key={item}>{item}</option>)}</select></label>
       </header>
 
       <div className="summary">
@@ -147,7 +151,7 @@ export default function SchedulingRulesPage() {
 
       <section className="panel">
         <div className="panelHead"><div><h2>Coach Double-Block Preferences</h2><p>Set a preferred consecutive pair for each coach. The rule only proposes a placement; it does not change locked roster restrictions.</p></div><button onClick={applyCoachSuggestions}>Apply Coach Block Suggestions</button></div>
-        {coachRules.length ? <div className="tableWrap"><table><thead><tr><th>Coach</th><th>Sport / Activity</th><th>Preferred block</th><th>Manual override</th></tr></thead><tbody>{coachRules.map((rule, index) => <tr key={rule.teacher}><td><strong>{rule.teacher}</strong></td><td><input value={rule.sport} onChange={e => updateCoach(index, { sport: e.target.value })} placeholder="Football, Golf, Basketball…" /></td><td><select value={rule.block} onChange={e => updateCoach(index, { block: e.target.value as CoachRule["block"] })}><option>Either</option><option>P1 + P2</option><option>P7 + P8</option></select></td><td><label className="check"><input type="checkbox" checked={rule.allowOverride} onChange={e => updateCoach(index, { allowOverride: e.target.checked })}/> Allow manual override</label></td></tr>)}</tbody></table></div> : <div className="empty">No coaching restrictions found in Teacher Course Assignments for {YEAR}. Add a Coaching constraint to a teacher first, then return here.</div>}
+        {coachRules.length ? <div className="tableWrap"><table><thead><tr><th>Coach</th><th>Sport / Activity</th><th>Preferred block</th><th>Manual override</th></tr></thead><tbody>{coachRules.map((rule, index) => <tr key={rule.teacher}><td><strong>{rule.teacher}</strong></td><td><input value={rule.sport} onChange={e => updateCoach(index, { sport: e.target.value })} placeholder="Football, Golf, Basketball…" /></td><td><select value={rule.block} onChange={e => updateCoach(index, { block: e.target.value as CoachRule["block"] })}><option>Either</option><option>P1 + P2</option><option>P7 + P8</option></select></td><td><label className="check"><input type="checkbox" checked={rule.allowOverride} onChange={e => updateCoach(index, { allowOverride: e.target.checked })}/> Allow manual override</label></td></tr>)}</tbody></table></div> : <div className="empty">No coaching restrictions found in Teacher Course Assignments for {year}. Add a Coaching constraint to a teacher first, then return here.</div>}
         <p className="note">Coach suggestions are written only into empty cells in Master Grid (With Teachers). Existing assignments are never overwritten. The scheduler does not assume every sport uses the same block.</p>
       </section>
 
@@ -171,7 +175,7 @@ export default function SchedulingRulesPage() {
       <div className="caution"><strong>Data note:</strong> These scheduling rules currently save in this browser's local storage, consistent with the existing planning pages. They are not yet shared across campus devices. Coach suggestions and Practicum alignment update the local planning grids; review the result before approving a schedule.</div>
     </div>
     <style jsx>{`
-      .rulesPage{min-height:100vh;background:#302d38;color:#f5f1f8;padding:30px;overflow:hidden}.shell{max-width:1500px;margin:0 auto}.hero{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:22px}.eyebrow{color:#c4a8df;letter-spacing:.14em;font-size:.72rem;font-weight:800}.hero h1{font-size:2.5rem;margin:8px 0}.hero p,.panel p{color:#c9c1d0}.year{background:#403a49;border:1px solid #665a76;border-radius:8px;padding:12px 16px;color:#d5cadd;white-space:nowrap}.year strong{color:#fff;margin-left:8px}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}.summary div{background:#3d3945;border:1px solid #5a5263;border-radius:9px;padding:15px}.summary strong{display:block;font-size:1.5rem}.summary span{color:#c9c1d0;font-size:.8rem}.panel{background:#393541;border:1px solid #5a5263;border-radius:12px;padding:20px;margin:16px 0}.panelHead{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}.panel h2{font-size:1.2rem;margin:0 0 6px}.panel p{font-size:.86rem;margin:0}.panel button,.overrideFields button{background:#8064a8;color:#fff;border:1px solid #a98acb;border-radius:7px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}.panel button:disabled{opacity:.45;cursor:not-allowed}.tableWrap{overflow:auto;border:1px solid #5a5263;border-radius:8px;margin-top:14px}table{width:100%;border-collapse:collapse;min-width:650px}th{text-align:left;background:#494352;color:#eee;padding:12px;font-size:.75rem}td{padding:10px 12px;border-top:1px solid #514a5b}td input:not([type=checkbox]),td select,.overrideFields input,.overrideFields select{width:100%;min-width:160px;padding:9px;border:1px solid #81768e;border-radius:6px;background:#fff;color:#292431;font:inherit}.check{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:.82rem}.check input{width:16px;height:16px}.note{font-size:.78rem!important;margin-top:12px!important}.empty{padding:22px;color:#d4c9dd;background:#403a49;border-radius:8px;margin-top:12px;font-size:.85rem}.overridePanel{display:grid;gap:14px}.overrideFields{display:grid;grid-template-columns:minmax(180px,1fr) minmax(260px,2fr) auto;gap:12px;align-items:end}.overrideFields label{display:grid;gap:7px;font-size:.78rem;color:#d8cfe0}.message{padding:13px 16px;background:#403a49;border:1px solid #a98acb;border-radius:8px;margin:16px 0;color:#fff}.caution{margin-top:18px;padding:13px 16px;border-left:3px solid #c39a55;background:#403a36;color:#e5d6c4;font-size:.82rem;line-height:1.5}@media(max-width:800px){.rulesPage{padding:18px}.hero,.panelHead{align-items:flex-start;flex-direction:column}.summary{grid-template-columns:1fr}.overrideFields{grid-template-columns:1fr}.year{white-space:normal}}
+      .rulesPage{min-height:100vh;background:#302d38;color:#f5f1f8;padding:30px;overflow:hidden}.shell{max-width:1500px;margin:0 auto}.hero{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:22px}.eyebrow{color:#c4a8df;letter-spacing:.14em;font-size:.72rem;font-weight:800}.hero h1{font-size:2.5rem;margin:8px 0}.hero p,.panel p{color:#c9c1d0}.year{display:flex;align-items:center;gap:9px;background:#403a49;border:1px solid #665a76;border-radius:8px;padding:10px 12px;color:#d5cadd;white-space:nowrap}.year select{background:#fff;color:#292431;border:1px solid #81768e;border-radius:5px;padding:6px}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}.summary div{background:#3d3945;border:1px solid #5a5263;border-radius:9px;padding:15px}.summary strong{display:block;font-size:1.5rem}.summary span{color:#c9c1d0;font-size:.8rem}.panel{background:#393541;border:1px solid #5a5263;border-radius:12px;padding:20px;margin:16px 0}.panelHead{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}.panel h2{font-size:1.2rem;margin:0 0 6px}.panel p{font-size:.86rem;margin:0}.panel button,.overrideFields button{background:#8064a8;color:#fff;border:1px solid #a98acb;border-radius:7px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}.panel button:disabled{opacity:.45;cursor:not-allowed}.tableWrap{overflow:auto;border:1px solid #5a5263;border-radius:8px;margin-top:14px}table{width:100%;border-collapse:collapse;min-width:650px}th{text-align:left;background:#494352;color:#eee;padding:12px;font-size:.75rem}td{padding:10px 12px;border-top:1px solid #514a5b}td input:not([type=checkbox]),td select,.overrideFields input,.overrideFields select{width:100%;min-width:160px;padding:9px;border:1px solid #81768e;border-radius:6px;background:#fff;color:#292431;font:inherit}.check{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:.82rem}.check input{width:16px;height:16px}.note{font-size:.78rem!important;margin-top:12px!important}.empty{padding:22px;color:#d4c9dd;background:#403a49;border-radius:8px;margin-top:12px;font-size:.85rem}.overridePanel{display:grid;gap:14px}.overrideFields{display:grid;grid-template-columns:minmax(180px,1fr) minmax(260px,2fr) auto;gap:12px;align-items:end}.overrideFields label{display:grid;gap:7px;font-size:.78rem;color:#d8cfe0}.message{padding:13px 16px;background:#403a49;border:1px solid #a98acb;border-radius:8px;margin:16px 0;color:#fff}.caution{margin-top:18px;padding:13px 16px;border-left:3px solid #c39a55;background:#403a36;color:#e5d6c4;font-size:.82rem;line-height:1.5}@media(max-width:800px){.rulesPage{padding:18px}.hero,.panelHead{align-items:flex-start;flex-direction:column}.summary{grid-template-columns:1fr}.overrideFields{grid-template-columns:1fr}.year{white-space:normal}}
     `}</style>
   </main>;
 }
