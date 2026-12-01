@@ -30,6 +30,7 @@ export default function Navigation() {
                     <Link href="/teacher-assignments" className="nav-menu-item">Teacher Course Assignment</Link>
                   </div>
                 </div>
+                <Link href="/scheduling-rules" className="nav-menu-item">Scheduling Rules</Link>
                 <div className="nav-menu-divider" />
                 <Link href="/course-offering" className="nav-menu-item">Course Offering</Link>
                 <Link href="/class-count" className="nav-menu-item">Class Count</Link>
