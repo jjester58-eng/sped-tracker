@@ -118,24 +118,18 @@ export default function SchedulingRulesPage() {
       return;
     }
     const rows = read<DemandRow[]>(DEMAND_GRID_KEY, []);
-    let changed = 0;
-    const next = rows.map(row => {
+    const changed = rows.reduce((count, row) => {
       const label = (row.course || row.line || "").trim().toLowerCase();
-      if (!label.includes(overrideCourse.toLowerCase())) return row;
-      const updated = { ...row };
-      ([["p2", "p3"], ["p4", "p5"], ["p6", "p7"]] as const).forEach(([a, b]) => {
-        if (String(updated[a] || "").trim() && String(updated[b] || "").trim() !== String(updated[a] || "").trim()) {
-          updated[b] = updated[a]; changed++;
-        }
-      });
-      return updated;
-    });
-    localStorage.setItem(DEMAND_GRID_KEY, JSON.stringify(next));
+      if (!label.includes(overrideCourse.toLowerCase())) return count;
+      return count + ([["p2", "p3"], ["p4", "p5"], ["p6", "p7"]] as const).filter(([a, b]) =>
+        String(row[a] || "").trim() && String(row[b] || "").trim() && String(row[a] || "").trim() !== String(row[b] || "").trim()
+      ).length;
+    }, 0);
     const audit = read<any[]>("spedtracker-scheduling-override-audit", []);
-    audit.push({ type: "Practicum A/B alignment", course: overrideCourse, reason: overrideReason.trim(), changed, at: new Date().toISOString() });
+    audit.push({ type: "Practicum A/B alignment exception", course: overrideCourse, reason: overrideReason.trim(), mismatchesApproved: changed, at: new Date().toISOString() });
     localStorage.setItem("spedtracker-scheduling-override-audit", JSON.stringify(audit));
     setOverrideReason("");
-    setMessage("Manual override applied to " + changed + " B-Day placement(s). The reason was added to this browser's override log.");
+    setMessage("Manual override recorded for " + changed + " intentional A/B difference(s). Existing placements were left unchanged.");
   }
 
   return <main className="rulesPage">
