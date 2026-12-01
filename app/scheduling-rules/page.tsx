@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Lock = { id?: string; kind?: string; day?: string; period?: string; details?: string };
-type Teacher = { id: string; teacher: string; lockedInfo?: Lock[] };
 type CoachRule = { teacher: string; sport: string; block: "P1 + P2" | "P7 + P8" | "Either"; allowOverride: boolean };
 type Offering = { name?: string; sectionLabel?: string; department?: string };
 type PracticumRule = { course: string; alignment: "Strong preference" | "Flexible" | "Independent"; allowOverride: boolean };
@@ -23,7 +22,6 @@ function read<T>(key: string, fallback: T): T {
 }
 
 export default function SchedulingRulesPage() {
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [coachRules, setCoachRules] = useState<CoachRule[]>([]);
   const [practicumRules, setPracticumRules] = useState<PracticumRule[]>([]);
   const [message, setMessage] = useState("");
@@ -35,7 +33,6 @@ export default function SchedulingRulesPage() {
   useEffect(() => {
     const assignments = read<any[]>(ASSIGNMENT_KEY, []);
     const coachTeachers = assignments.filter(row => (row.lockedInfo || []).some((lock: Lock) => lock.kind === "Coaching"));
-    setTeachers(coachTeachers.map(row => ({ id: row.id, teacher: row.teacher, lockedInfo: row.lockedInfo || [] })));
     const savedCoach = read<CoachRule[]>(COACH_KEY, []);
     setCoachRules(coachTeachers.map(row => savedCoach.find(rule => rule.teacher === row.teacher) || {
       teacher: row.teacher, sport: (row.lockedInfo || []).find((lock: Lock) => lock.kind === "Coaching")?.details || "",
@@ -71,12 +68,19 @@ export default function SchedulingRulesPage() {
     const next = grid.map(row => {
       const rule = coachRules.find(item => item.teacher.trim().toLowerCase() === row.teacher?.trim().toLowerCase());
       if (!rule) return row;
-      const pair = rule.block === "P1 + P2" ? ["p1", "p2"] : rule.block === "P7 + P8" ? ["p7", "p8"] : [];
-      if (!pair.length) { skipped.push(rule.teacher + ": choose a specific block pair"); return row; }
-      const activity = "Athletics (" + (rule.sport.trim() || "Coaching") + ")";
+      const candidates = rule.block === "P1 + P2" ? [["p1", "p2"]] : rule.block === "P7 + P8" ? [["p7", "p8"]] : [["p1", "p2"], ["p7", "p8"]];
       const cells = { ...(row.cells || {}) };
+      const pair = candidates.find(candidate => candidate.every(slot => !cells[slot]?.trim())) || candidates[0];
       const occupied = pair.filter(slot => cells[slot]?.trim());
-      if (occupied.length) { skipped.push(rule.teacher + ": " + occupied.join(", ").toUpperCase() + " already has an assignment"); return row; }
+      const activity = "Athletics (" + (rule.sport.trim() || "Coaching") + ")";
+      if (occupied.length) {
+        if (!rule.allowOverride) { skipped.push(rule.teacher + ": " + occupied.join(", ").toUpperCase() + " already has an assignment; override is disabled"); return row; }
+        const reason = window.prompt("Manual override for " + rule.teacher + " (" + pair.join(" + ").toUpperCase() + "). Enter the reason to replace existing assignments:");
+        if (!reason?.trim()) { skipped.push(rule.teacher + ": manual override cancelled"); return row; }
+        const audit = read<any[]>("spedtracker-scheduling-override-audit", []);
+        audit.push({ type: "Coach double-block override", teacher: rule.teacher, block: pair.join(" + "), reason: reason.trim(), replaced: occupied.map(slot => ({ period: slot, prior: cells[slot] })), at: new Date().toISOString() });
+        localStorage.setItem("spedtracker-scheduling-override-audit", JSON.stringify(audit));
+      }
       pair.forEach(slot => { cells[slot] = activity; });
       applied++;
       return { ...row, cells };
@@ -109,7 +113,7 @@ export default function SchedulingRulesPage() {
   }
 
   function applyManualPracticumOverride() {
-    if (!overrideEnabled || !overrideReason.trim() || !overrideCourse) {
+    const selectedRule = practicumRules.find(rule => rule.course === overrideCourse);\n    if (!overrideEnabled || !overrideReason.trim() || !overrideCourse || !selectedRule?.allowOverride) {
       setMessage("To apply an override, enable manual override, select a course, and enter a reason.");
       return;
     }
