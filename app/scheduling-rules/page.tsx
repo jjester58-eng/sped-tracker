@@ -102,6 +102,7 @@ export default function SchedulingRulesPage() {
       const label = (row.course || row.line || "").trim().toLowerCase();
       const rule = practicumRules.find(item => label.includes(item.course.trim().toLowerCase()));
       if (!rule || rule.alignment === "Independent") return row;
+      if (rule.alignment === "Flexible") { skipped.push((row.course || row.line || rule.course) + ": flexible A/B alignment left for manual placement"); return row; }
       const updated = { ...row };
       ([["p2", "p3"], ["p4", "p5"], ["p6", "p7"]] as const).forEach(([a, b]) => {
         const aValue = String(updated[a] || "").trim();
@@ -117,7 +118,8 @@ export default function SchedulingRulesPage() {
   }
 
   function applyManualPracticumOverride() {
-    const selectedRule = practicumRules.find(rule => rule.course === overrideCourse);\n    if (!overrideEnabled || !overrideReason.trim() || !overrideCourse || !selectedRule?.allowOverride) {
+    const selectedRule = practicumRules.find(rule => rule.course === overrideCourse);
+    if (!overrideEnabled || !overrideReason.trim() || !overrideCourse || !selectedRule?.allowOverride) {
       setMessage("To apply an override, enable manual override, select a course, and enter a reason.");
       return;
     }
@@ -152,11 +154,11 @@ export default function SchedulingRulesPage() {
       <section className="panel">
         <div className="panelHead"><div><h2>Coach Double-Block Preferences</h2><p>Set a preferred consecutive pair for each coach. The rule only proposes a placement; it does not change locked roster restrictions.</p></div><button onClick={applyCoachSuggestions}>Apply Coach Block Suggestions</button></div>
         {coachRules.length ? <div className="tableWrap"><table><thead><tr><th>Coach</th><th>Sport / Activity</th><th>Preferred block</th><th>Manual override</th></tr></thead><tbody>{coachRules.map((rule, index) => <tr key={rule.teacher}><td><strong>{rule.teacher}</strong></td><td><input value={rule.sport} onChange={e => updateCoach(index, { sport: e.target.value })} placeholder="Football, Golf, Basketball…" /></td><td><select value={rule.block} onChange={e => updateCoach(index, { block: e.target.value as CoachRule["block"] })}><option>Either</option><option>P1 + P2</option><option>P7 + P8</option></select></td><td><label className="check"><input type="checkbox" checked={rule.allowOverride} onChange={e => updateCoach(index, { allowOverride: e.target.checked })}/> Allow manual override</label></td></tr>)}</tbody></table></div> : <div className="empty">No coaching restrictions found in Teacher Course Assignments for {year}. Add a Coaching constraint to a teacher first, then return here.</div>}
-        <p className="note">Coach suggestions are written only into empty cells in Master Grid (With Teachers). Existing assignments are never overwritten. The scheduler does not assume every sport uses the same block.</p>
+        <p className="note">Coach suggestions fill empty cells in Master Grid (With Teachers). If a target cell is occupied, an enabled manual override asks for a reason and records the replaced value. Each coach has an independent block preference.</p>
       </section>
 
       <section className="panel">
-        <div className="panelHead"><div><h2>Practicum A/B Day Alignment</h2><p>Practicum defaults to Strong preference: when an A-Day period is assigned, the matching B-Day period is suggested.</p></div><button onClick={applyPracticumSuggestions}>Apply Practicum A/B Suggestions</button></div>
+        <div className="panelHead"><div><h2>Practicum A/B Day Alignment</h2><p>Practicum defaults to Strong preference: when an A-Day period is assigned, the matching B-Day period is filled if blank. Flexible leaves the B-Day placement for manual review; Independent does not align days.</p></div><button onClick={applyPracticumSuggestions}>Apply Practicum A/B Suggestions</button></div>
         {practicumRules.length ? <div className="tableWrap"><table><thead><tr><th>Practicum course</th><th>A/B alignment</th><th>Manual override</th></tr></thead><tbody>{practicumRules.map((rule, index) => <tr key={rule.course}><td><strong>{rule.course}</strong></td><td><select value={rule.alignment} onChange={e => updatePracticum(index, { alignment: e.target.value as PracticumRule["alignment"] })}><option>Strong preference</option><option>Flexible</option><option>Independent</option></select></td><td><label className="check"><input type="checkbox" checked={rule.allowOverride} onChange={e => updatePracticum(index, { allowOverride: e.target.checked })}/> Allow manual override</label></td></tr>)}</tbody></table></div> : <div className="empty">No course names containing “Practicum” were found in Course Offering. Add your Practicum courses there first, then return here.</div>}
         <p className="note">Matching pairs are Period 2 A-Day → Period 3 B-Day, Period 4 A-Day → Period 5 B-Day, and Period 6 A-Day → Period 7 B-Day. Existing B-Day placements are preserved by the suggestion tool.</p>
       </section>
