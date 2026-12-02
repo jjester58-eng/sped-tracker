@@ -7,7 +7,7 @@ export default function Navigation() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
           <Link href="/" className="nav-brand" style={{ textDecoration: "none" }}>
             <span className="nav-logo" aria-hidden="true">✦</span>
-            <span>EduTrack</span>
+            <span>ElevatEd</span>
           </Link>
           <div className="nav-links">
             <div className="nav-menu">
@@ -35,7 +35,8 @@ export default function Navigation() {
                 <Link href="/class-count" className="nav-menu-item">Class Count</Link>
                 <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
                 <div className="nav-menu-divider" />
-                <Link href="/admin" className="nav-menu-item">Admin</Link>
+                <Link href="/platform-admin" className="nav-menu-item">Platform Administration</Link>
+                <Link href="/admin" className="nav-menu-item">School Admin</Link>
                 <Link href="/admin/login" className="nav-menu-item">Login</Link>
               </div>
             </div>
