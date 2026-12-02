@@ -57,7 +57,7 @@ export default function PlatformAdminPage() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) { router.replace("/admin/login"); return; }
-        const { data, error: authError } = await supabase.rpc("is_platform_admin");
+        const { data, error: authError } = await db.rpc("is_platform_admin");
         if (authError || data !== true) { router.replace("/"); return; }
         if (active) {
           setAuthorized(true);
