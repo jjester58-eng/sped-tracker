@@ -13,7 +13,7 @@ export default function Navigation() {
             <div className="nav-menu">
               <span className="nav-menu-trigger" tabIndex={0} aria-haspopup="true">Menu <span aria-hidden="true">⌄</span></span>
               <div className="nav-menu-panel">
-                <Link href="/demo" className="nav-menu-item">Interactive Demo</Link>
+                <Link href="/demo" className="nav-menu-item">Interactive Demo Home</Link>\n                <Link href="/demo/student-data-entry" className="nav-menu-item">Student Data Entry</Link>\n                <Link href="/demo/case-manager" className="nav-menu-item">Case Manager</Link>
                 <div className="nav-menu-divider" />
                 <div className="nav-submenu">
                   <span className="nav-menu-item nav-submenu-trigger" tabIndex={0}>Scheduler <span aria-hidden="true">›</span></span>
