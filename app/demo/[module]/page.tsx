@@ -52,9 +52,98 @@ const modules: Record<string, { title: string; eyebrow: string; description: str
   ]},
 };
 
+
+const DEMO_STUDENTS = [
+  { id: "st1", name: "Jordan Ellis", grade: "11", campus: "WHS" },
+  { id: "st2", name: "Riley Carter", grade: "10", campus: "WHS" },
+  { id: "st3", name: "Avery Bennett", grade: "10", campus: "WHS" },
+  { id: "st4", name: "Cameron Reed", grade: "9", campus: "NGC" },
+  { id: "st5", name: "Hayden Flores", grade: "9", campus: "NGC" },
+  { id: "st6", name: "Morgan Price", grade: "11", campus: "WHS" },
+];
+const DEMO_TEACHERS = ["Dana Mitchell", "Harper Nguyen", "Morgan Lee", "Elena Vasquez", "Daniel Carter"];
+const DEMO_PERIODS = ["1", "2", "3", "4", "5", "6", "7", "8"];
+const DEMO_SUBJECTS = ["English I", "English II", "English III", "Algebra I", "Geometry", "Algebra II", "Biology", "Chemistry", "U.S. History", "World History", "Computer Science"];
+const DEMO_ACCOMMODATIONS = ["Extended Time", "Oral Reading / Read Aloud", "Frequent Breaks", "Visual Aids / Organizers", "Small Group Setting", "Reduced Distractions", "Calculator / Formula Sheet", "Clarified Instructions"];
+const DEMO_STARTERS = [
+  { title: "75% Proficiency", make: (name: string, subject: string, period: string) => `75% of the time ${name} demonstrated proficiency in ${subject || "the target skill"} during Period ${period}.` },
+  { title: "When Presented With", make: (name: string, subject: string) => `When presented with ${subject || "academic"} tasks, ${name} engaged productively and completed assigned work with minimal prompting.` },
+  { title: "Student Demonstrates Progress", make: (name: string, subject: string) => `${name} demonstrated positive progress in ${subject || "target objectives"} and followed instructional guidelines.` },
+  { title: "With Support", make: (name: string, subject: string) => `With teacher support and guided prompts, ${name} successfully participated in ${subject || "class"} activities.` },
+  { title: "Accommodations Used", make: (name: string, _subject: string, _period: string, accs: string) => `${name} utilized accommodations (${accs || "prescribed supports"}) effectively to access the curriculum.` },
+  { title: "Independent Mastery", make: (name: string, subject: string) => `${name} worked independently on ${subject || "assignments"}, demonstrating comprehension of core concepts.` },
+];
+
+function DemoStudentDataEntry() {
+  const [enteredBy, setEnteredBy] = useState("Jamie Patel");
+  const [teacher, setTeacher] = useState("Dana Mitchell");
+  const [period, setPeriod] = useState("2");
+  const [subject, setSubject] = useState("English II");
+  const [studentIds, setStudentIds] = useState<string[]>(["st1"]);
+  const [accommodations, setAccommodations] = useState<string[]>(["Extended Time", "Small Group Setting"]);
+  const [notes, setNotes] = useState("Jordan identified the main idea and cited two supporting details with minimal prompting.");
+  const [saved, setSaved] = useState<Array<{ student: string; note: string; teacher: string; period: string; date: string }>>([]);
+  const [feedback, setFeedback] = useState("");
+  const selected = DEMO_STUDENTS.filter(s => studentIds.includes(s.id));
+  const addStarter = (starter: typeof DEMO_STARTERS[number]) => {
+    const name = selected.length === 1 ? selected[0].name : selected.length > 1 ? "The selected students" : "[Student Name]";
+    const sentence = starter.make(name, subject, period, accommodations.join(", "));
+    setNotes(current => current ? current + "\\n\\n" + sentence : sentence);
+  };
+  const toggleStudent = (id: string) => setStudentIds(current => current.includes(id) ? current.filter(x => x !== id) : [...current, id]);
+  const toggleAccommodation = (item: string) => setAccommodations(current => current.includes(item) ? current.filter(x => x !== item) : [...current, item]);
+  const save = () => {
+    if (!enteredBy.trim() || !teacher || !period || !subject || !studentIds.length || !notes.trim()) {
+      setFeedback("Complete your name, teacher, period, subject, student, and progress notes before saving.");
+      return;
+    }
+    const date = new Date().toLocaleDateString();
+    const entries = selected.map(student => ({ student: student.name, note: notes.trim().replace(/The selected students/g, student.name).replace(/\\[Student Name\\]/g, student.name), teacher, period, date }));
+    setSaved(current => [...entries, ...current]);
+    setFeedback(`Demo entry saved for ${selected.length} student${selected.length === 1 ? "" : "s"}.`);
+  };
+  const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e0e4df", borderRadius: 14, padding: 20, boxShadow: "0 3px 12px rgba(30,40,35,.04)" };
+  const label: React.CSSProperties = { display: "block", color: "#48534d", fontSize: 13, fontWeight: 700, marginBottom: 6 };
+  const control: React.CSSProperties = { width: "100%", padding: "11px 12px", border: "1px solid #cbd4cc", borderRadius: 8, color: "#343a38", background: "#fff", fontSize: 14 };
+  return <main className="demo-module-page" style={{ minHeight: "100vh", background: "#edf0eb", color: "#343a38", padding: "28px 20px 64px" }}>
+    <div style={{ maxWidth: 1120, margin: "0 auto" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 22 }}>
+        <div><div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, color: "#6f5594" }}>✦ ELEVATED · INTERACTIVE DEMO · STUDENT SUPPORT</div><h1 style={{ fontSize: 34, margin: "8px 0", color: "#343a38" }}>Student Data Entry</h1><p style={{ margin: 0, color: "#69736e" }}>The starting point for classroom observations, IEP progress, and accommodations.</p></div>
+        <Link href="/demo" style={{ background: "#eee8f4", color: "#5b4381", padding: "11px 16px", borderRadius: 10, textDecoration: "none", fontWeight: 700 }}>← Demo home</Link>
+      </div>
+      <div style={{ background: "#fff7e6", border: "1px solid #f1d9a8", padding: 14, borderRadius: 12, marginBottom: 20, fontSize: 13, color: "#654d22" }}><strong>DEMO DATA ONLY.</strong> This is a working sample of the entry workflow. Saving creates local page-session examples only; nothing is sent to Supabase.</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 18 }}>
+        <section style={{ ...panel, display: "flex", flexDirection: "column", gap: 16 }}>
+          <h2 style={{ margin: 0, fontSize: 19 }}>Class &amp; Staff Information</h2>
+          <div><label style={label}>Person Entering Data (Your Name) *</label><input style={control} value={enteredBy} onChange={e => setEnteredBy(e.target.value)} placeholder="Enter your name" /></div>
+          <div><label style={label}>Teacher *</label><select style={control} value={teacher} onChange={e => setTeacher(e.target.value)}><option value="">Select teacher…</option>{DEMO_TEACHERS.map(t => <option key={t}>{t}</option>)}</select></div>
+          <div><label style={label}>Class Period *</label><select style={control} value={period} onChange={e => setPeriod(e.target.value)}><option value="">Select period…</option>{DEMO_PERIODS.map(p => <option key={p} value={p}>Period {p}</option>)}</select></div>
+          <div><label style={label}>Class / Subject *</label><select style={control} value={subject} onChange={e => setSubject(e.target.value)}><option value="">Select class…</option>{DEMO_SUBJECTS.map(s => <option key={s}>{s}</option>)}</select></div>
+          <div style={{ padding: 12, background: "#f3f5f2", borderRadius: 9, color: "#65706a", fontSize: 12 }}>Your name is shown as the person recording the observation. Teacher and period identify the class being documented.</div>
+        </section>
+        <section style={{ ...panel, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div><h2 style={{ margin: "0 0 4px", fontSize: 19 }}>Select Student(s) *</h2><p style={{ margin: 0, color: "#69736e", fontSize: 13 }}>Choose one or more students for this class-period entry.</p></div>
+          <div style={{ display: "grid", gap: 8 }}>{DEMO_STUDENTS.map(s => <label key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 11, border: "1px solid #e0e4df", borderRadius: 9, background: studentIds.includes(s.id) ? "#f0eaf6" : "#fff", cursor: "pointer", color: "#343a38" }}><input type="checkbox" checked={studentIds.includes(s.id)} onChange={() => toggleStudent(s.id)} /><span style={{ flex: 1 }}>{s.name}</span><small style={{ color: "#69736e" }}>Grade {s.grade} · {s.campus}</small></label>)}</div>
+          <div style={{ padding: 12, background: "#f3f5f2", borderRadius: 9, fontSize: 13, color: "#48534d" }}><strong>{selected.length}</strong> student{selected.length === 1 ? "" : "s"} selected</div>
+          <div><h3 style={{ fontSize: 16, margin: "2px 0 8px" }}>Accommodations Used</h3><p style={{ margin: "0 0 10px", fontSize: 12, color: "#69736e" }}>Select the supports used during this observation.</p><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>{DEMO_ACCOMMODATIONS.map(a => <label key={a} style={{ display: "flex", gap: 8, alignItems: "center", padding: 9, borderRadius: 8, background: "#f7f8f5", color: "#343a38", fontSize: 13 }}><input type="checkbox" checked={accommodations.includes(a)} onChange={() => toggleAccommodation(a)} />{a}</label>)}</div></div>
+        </section>
+      </div>
+      <section style={{ ...panel, marginTop: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><div><h2 style={{ margin: 0, fontSize: 19 }}>Observation &amp; Progress Notes</h2><p style={{ margin: "4px 0 0", color: "#69736e", fontSize: 13 }}>Use a starter template to build a clear, objective entry, then edit it.</p></div><span style={{ color: "#69736e", fontSize: 12 }}>{notes.trim().split(/\\s+/).filter(Boolean).length} words</span></div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "16px 0" }}>{DEMO_STARTERS.map(t => <button type="button" key={t.title} onClick={() => addStarter(t)} style={{ border: "1px solid #d8d0e2", background: "#f5f0f9", color: "#5b4381", borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ {t.title}</button>)}</div>
+        <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={6} placeholder="Enter objective classroom observation and progress notes…" style={{ ...control, resize: "vertical", lineHeight: 1.55 }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 16 }}><button onClick={save} style={{ background: "#6f5594", color: "#fff", border: 0, borderRadius: 9, padding: "12px 18px", fontWeight: 750, cursor: "pointer" }}>Save Demo Progress Entry</button>{feedback && <span style={{ color: "#526b57", fontSize: 13, fontWeight: 650 }}>{feedback}</span>}</div>
+      </section>
+      <section style={{ ...panel, marginTop: 18 }}><h2 style={{ margin: "0 0 12px", fontSize: 19 }}>Recent Demo Entries</h2>{saved.length === 0 ? <p style={{ color: "#69736e", fontSize: 13, margin: 0 }}>No entries saved yet. Complete the form above and save to see the sample workflow.</p> : <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}><thead><tr>{["Student","Teacher","Period","Recorded by","Progress note","Date"].map(h => <th key={h} style={{ textAlign: "left", padding: 10, color: "#526078", background: "#f3f5f2" }}>{h}</th>)}</tr></thead><tbody>{saved.map((r,i)=><tr key={i}><td style={{ padding: 10, borderBottom: "1px solid #edf0ed" }}>{r.student}</td><td style={{ padding: 10, borderBottom: "1px solid #edf0ed" }}>{r.teacher}</td><td style={{ padding: 10, borderBottom: "1px solid #edf0ed" }}>P{r.period}</td><td style={{ padding: 10, borderBottom: "1px solid #edf0ed" }}>{enteredBy}</td><td style={{ padding: 10, borderBottom: "1px solid #edf0ed" }}>{r.note}<div style={{ color: "#69736e", marginTop: 4 }}>Accommodations: {accommodations.join(", ") || "None selected"}</div></td><td style={{ padding: 10, borderBottom: "1px solid #edf0ed" }}>{r.date}</td></tr>)}</tbody></table></div>}</section>
+      <footer style={{ marginTop: 24, color: "#69736e", fontSize: 12 }}>ElevatEd · Interactive Demo · Fictional sample records · No Supabase connection</footer>
+    </div>
+  </main>;
+}
+
 export default function DemoModulePage() {
   const params = useParams<{ module: string }>();
   const moduleKey = Array.isArray(params.module) ? params.module[0] : params.module;
+  if (moduleKey === "student-data-entry") return <DemoStudentDataEntry />;
   const config = modules[moduleKey] || modules["case-manager"];
   const [search, setSearch] = useState("");
   const [selectedManager, setSelectedManager] = useState("Dana Mitchell");
