@@ -337,6 +337,31 @@ export default function DemoWorkspacePage() {
           </div>
           <p style={{ color: "#64748b", fontSize: 13, margin: "14px 0 0" }}>Demo view only: each case manager's roster is represented by the assigned-to field. Select a case manager to see only that person’s assigned students. The two Extra Time examples are highlighted in the accommodations column.</p>
         </section>
+\n
+        <section className={styles.workspace} style={{ marginTop: 24 }}>
+          <div className={styles.workspaceHeading}>
+            <div><div className={styles.sectionEyebrow}>DEMO MODULES</div><h2>Explore every workspace</h2><p>Each module opens with fictional sample records instead of connecting to Supabase.</p></div>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+            {[
+              ["Student Data Entry","/demo/student-data-entry","Weekly observations and progress notes"],
+              ["Case Manager","/demo/case-manager","Caseloads, IEP goals, accommodations"],
+              ["Student Scheduler","/demo/student-scheduler","Student schedule lookup"],
+              ["Master Schedule","/demo/master-schedule","Course demand and section planning"],
+              ["Master Grid · With Teachers","/demo/master-grid","Teacher and period assignments"],
+              ["Master Grid · No Teachers","/demo/master-grid-no-teachers","Course grid planning"],
+              ["Master Staff Roster","/demo/master-staff-roster","Staff and campus directory"],
+              ["Master Roster & Class Load","/demo/master-roster","Teaching loads and constraints"],
+              ["Teacher Course Assignment","/demo/teacher-assignments","Teacher-to-section assignments"],
+              ["Course Offering","/demo/course-offering","Core course catalog"],
+              ["Class Count","/demo/class-count","Requests, capacity, inclusion counts"],
+              ["Inclusion Support","/demo/inclusion-support","Support assignments by class"],
+              ["School Administration","/demo/admin","Campus and module settings"],
+            ].map(([title,href,description]) => <a key={href} href={href} style={{display:"block",padding:16,border:"1px solid #e2e8f0",borderRadius:12,textDecoration:"none",color:"#172033",background:"#fff"}}>
+              <strong style={{display:"block",marginBottom:6}}>{title}</strong><span style={{fontSize:13,color:"#64748b"}}>{description}</span><span style={{display:"block",fontSize:12,fontWeight:700,color:"#526a91",marginTop:12}}>Open sample workspace →</span>
+            </a>)}
+          </div>
+        </section>
 \n        <footer className={styles.footer}><span>ElevatEd · Interactive Demo</span><span>WHS + NGC first · Junior highs can be added in a later phase</span></footer>
       </div>
 
