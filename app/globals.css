@@ -464,3 +464,44 @@ main, main[style], main[style*="background"] {
   color: #64748b !important;
   opacity: 1;
 }
+
+
+/* DEMO MODULES: use readable dark typography on the light demo surfaces. */
+main.demo-module-page {
+  background: #edf0eb !important;
+  color: #343a38 !important;
+}
+.demo-module-page h1,
+.demo-module-page h2,
+.demo-module-page h3,
+.demo-module-page h4,
+.demo-module-page strong,
+.demo-module-page td,
+.demo-module-page th,
+.demo-module-page label {
+  color: #343a38 !important;
+}
+.demo-module-page p,
+.demo-module-page small,
+.demo-module-page span {
+  color: #69736e;
+}
+.demo-module-page a[style*="color: white"],
+.demo-module-page a[style*="color:white"] {
+  color: #5b4381 !important;
+}
+.demo-module-page input,
+.demo-module-page select,
+.demo-module-page textarea,
+.demo-module-page option {
+  color: #343a38 !important;
+  background-color: #fff !important;
+  color-scheme: light;
+}
+.demo-module-page table thead th {
+  background: #edf0eb !important;
+  color: #526078 !important;
+}
+.demo-module-page table tbody td {
+  color: #343a38 !important;
+}
