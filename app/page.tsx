@@ -30,7 +30,7 @@ export default function HomePage() {
         <section className="workspace-section" aria-label="Choose a workspace">
           <div className="workspace-heading">
             <div><p className="section-eyebrow">YOUR WORKSPACES</p><h2>Where would you like to start?</h2></div>
-            <span className="workspace-count">12 WORKSPACES</span>
+            <span className="workspace-count">14 WORKSPACES</span>
           </div>
           <div className="workspace-grid">
             {workspaces.map((workspace) => (
