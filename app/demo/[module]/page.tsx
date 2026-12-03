@@ -143,7 +143,6 @@ function DemoStudentDataEntry() {
 export default function DemoModulePage() {
   const params = useParams<{ module: string }>();
   const moduleKey = Array.isArray(params.module) ? params.module[0] : params.module;
-  if (moduleKey === "student-data-entry") return <DemoStudentDataEntry />;
   const config = modules[moduleKey] || modules["case-manager"];
   const [search, setSearch] = useState("");
   const [selectedManager, setSelectedManager] = useState("Dana Mitchell");
@@ -151,6 +150,7 @@ export default function DemoModulePage() {
   const [note, setNote] = useState("");
   const [addedNotes, setAddedNotes] = useState<string[]>([]);
   const filtered = useMemo(() => config.rows.filter(row => row.cells.join(" ").toLowerCase().includes(search.toLowerCase())), [config, search]);
+  if (moduleKey === "student-data-entry") return <DemoStudentDataEntry />;
   const isCaseManager = moduleKey === "case-manager";
   const caseManagerRows = selectedManager === "Dana Mitchell" ? config.rows.slice(0,2) : selectedManager === "Elena Vasquez" ? config.rows.slice(2) : config.rows;
   const rows = isCaseManager ? caseManagerRows : filtered;
