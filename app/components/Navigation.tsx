@@ -32,6 +32,7 @@ export default function Navigation() {
                 </div>
                 <div className="nav-menu-divider" />
                 <Link href="/students" className="nav-menu-item">Student Management</Link>
+                <Link href="/graduation" className="nav-menu-item">Graduation Requirements</Link>
                 <Link href="/course-offering" className="nav-menu-item">Course Offering</Link>
                 <Link href="/class-count" className="nav-menu-item">Class Count</Link>
                 <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
