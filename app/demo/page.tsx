@@ -59,7 +59,7 @@ type FormValues = {
   capacity: string;
 };
 
-const STORAGE_KEY = "elevated-admin-sales-demo-v1";
+const STORAGE_KEY = "elevated-admin-sales-demo-v2";
 
 const seedData: DemoData = {
   students: [
