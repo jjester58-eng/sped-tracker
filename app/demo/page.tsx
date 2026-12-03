@@ -13,6 +13,9 @@ type DemoStudent = {
   campus: Campus;
   caseManager: string;
   status: "On track" | "Review needed";
+  accommodations?: string[];
+  iepFocus?: string;
+  latestProgress?: string;
 };
 
 type DemoStaff = {
@@ -61,13 +64,13 @@ const STORAGE_KEY = "elevated-admin-sales-demo-v1";
 const seedData: DemoData = {
   students: [
     { id: "stu-101", name: "Avery Bennett", grade: "10", campus: "WHS", caseManager: "Dana Mitchell", status: "On track" },
-    { id: "stu-102", name: "Jordan Ellis", grade: "11", campus: "WHS", caseManager: "Morgan Lee", status: "Review needed" },
+    { id: "stu-102", name: "Jordan Ellis", grade: "11", campus: "WHS", caseManager: "Morgan Lee", status: "Review needed", accommodations: ["Extra time (1.5x)", "Small-group testing"], iepFocus: "Reading comprehension", latestProgress: "Completed 4 of 5 reading responses with text evidence." },
     { id: "stu-103", name: "Morgan Price", grade: "12", campus: "WHS", caseManager: "Dana Mitchell", status: "On track" },
-    { id: "stu-104", name: "Riley Carter", grade: "10", campus: "WHS", caseManager: "Morgan Lee", status: "On track" },
+    { id: "stu-104", name: "Riley Carter", grade: "10", campus: "WHS", caseManager: "Morgan Lee", status: "On track", accommodations: ["Extended time for assignments"], iepFocus: "Math problem-solving", latestProgress: "Solved 8 of 10 multi-step problems independently." },
     { id: "stu-201", name: "Taylor Brooks", grade: "9", campus: "NGC", caseManager: "Elena Vasquez", status: "On track" },
-    { id: "stu-202", name: "Cameron Reed", grade: "9", campus: "NGC", caseManager: "Elena Vasquez", status: "Review needed" },
+    { id: "stu-202", name: "Cameron Reed", grade: "9", campus: "NGC", caseManager: "Elena Vasquez", status: "Review needed", accommodations: ["Extra time (1.5x)", "Preferential seating"], iepFocus: "Written expression", latestProgress: "Produced a 5-sentence paragraph using a planning organizer." },
     { id: "stu-203", name: "Quinn Foster", grade: "9", campus: "NGC", caseManager: "Daniel Carter", status: "On track" },
-    { id: "stu-204", name: "Hayden Flores", grade: "9", campus: "NGC", caseManager: "Daniel Carter", status: "On track" },
+    { id: "stu-204", name: "Hayden Flores", grade: "9", campus: "NGC", caseManager: "Daniel Carter", status: "On track", accommodations: ["Checks for understanding"], iepFocus: "Reading fluency", latestProgress: "Read the passage at 112 correct words per minute." },
   ],
   staff: [
     { id: "staff-101", name: "Dana Mitchell", role: "Case Manager", department: "Special Education", email: "dmitchell@example.edu", campus: "WHS" },
@@ -82,10 +85,18 @@ const seedData: DemoData = {
     { id: "class-102", course: "Algebra II", teacher: "Harper Nguyen", period: "3", room: "C108", campus: "WHS", capacity: "26" },
     { id: "class-103", course: "Biology", teacher: "Harper Nguyen", period: "4", room: "D302", campus: "WHS", capacity: "24" },
     { id: "class-104", course: "U.S. History", teacher: "Morgan Lee", period: "5", room: "A116", campus: "WHS", capacity: "25" },
+    { id: "class-105", course: "English III", teacher: "Dana Mitchell", period: "1", room: "B210", campus: "WHS", capacity: "24" },
+    { id: "class-106", course: "Geometry", teacher: "Harper Nguyen", period: "6", room: "C110", campus: "WHS", capacity: "26" },
+    { id: "class-107", course: "Chemistry", teacher: "Harper Nguyen", period: "7", room: "D305", campus: "WHS", capacity: "22" },
+    { id: "class-108", course: "World History", teacher: "Morgan Lee", period: "8", room: "A118", campus: "WHS", capacity: "25" },
     { id: "class-201", course: "English I", teacher: "Elena Vasquez", period: "1", room: "N112", campus: "NGC", capacity: "22" },
     { id: "class-202", course: "Algebra I", teacher: "Daniel Carter", period: "2", room: "N205", campus: "NGC", capacity: "24" },
     { id: "class-203", course: "Biology", teacher: "Daniel Carter", period: "3", room: "N308", campus: "NGC", capacity: "22" },
     { id: "class-204", course: "World Geography", teacher: "Elena Vasquez", period: "4", room: "N120", campus: "NGC", capacity: "24" },
+    { id: "class-205", course: "English I", teacher: "Elena Vasquez", period: "5", room: "N114", campus: "NGC", capacity: "22" },
+    { id: "class-206", course: "Geometry", teacher: "Daniel Carter", period: "6", room: "N207", campus: "NGC", capacity: "24" },
+    { id: "class-207", course: "Chemistry", teacher: "Daniel Carter", period: "7", room: "N310", campus: "NGC", capacity: "22" },
+    { id: "class-208", course: "U.S. History", teacher: "Elena Vasquez", period: "8", room: "N122", campus: "NGC", capacity: "24" },
   ],
 };
 
@@ -256,7 +267,7 @@ export default function DemoWorkspacePage() {
         <section className={styles.metrics} aria-label="Demo totals">
           <div className={styles.metric}><span>STUDENTS</span><strong>{data.students.length}</strong><small>Across both campuses</small></div>
           <div className={styles.metric}><span>STAFF</span><strong>{data.staff.length}</strong><small>Teachers and support staff</small></div>
-          <div className={styles.metric}><span>CLASSES</span><strong>{data.classes.length}</strong><small>Sample course sections</small></div>
+          <div className={styles.metric}><span>CLASSES</span><strong>{data.classes.length}</strong><small>Math, science, ELA, history</small></div>
           <div className={styles.metric}><span>PILOT CAMPUSES</span><strong>2</strong><small>WHS + NGC</small></div>
         </section>
 
@@ -296,7 +307,30 @@ export default function DemoWorkspacePage() {
           )}
         </section>
 
-        <footer className={styles.footer}><span>ElevatEd · Interactive Demo</span><span>WHS + NGC first · Junior highs can be added in a later phase</span></footer>
+
+        <section className={styles.workspace} style={{ marginTop: 24 }}>
+          <div className={styles.workspaceHeading}>
+            <div><div className={styles.sectionEyebrow}>CASE MANAGER WORKSPACE</div><h2>Caseload snapshot</h2><p>What a case manager sees when opening their assigned students</p></div>
+          </div>
+          <div className={styles.toolbar}>
+            <div className={styles.tabs}><span className={styles.activeTab} style={{ padding: "10px 14px" }}>Assigned students · {data.students.filter((s) => s.caseManager === "Dana Mitchell" || s.caseManager === "Morgan Lee" || s.caseManager === "Elena Vasquez" || s.caseManager === "Daniel Carter").length}</span></div>
+            <div className={styles.filters}><span>Fictional IEP / progress preview</span></div>
+          </div>
+          <div className={styles.tableWrap}>
+            <table><thead><tr><th>Student / Grade</th><th>Case manager</th><th>IEP focus</th><th>Accommodations</th><th>Latest progress note</th><th>Status</th></tr></thead><tbody>
+              {data.students.map((student) => <tr key={student.id}>
+                <td><strong>{student.name}</strong><small>Grade {student.grade} · {student.campus}</small></td>
+                <td>{student.caseManager}</td>
+                <td>{student.iepFocus || "IEP goals not entered"}</td>
+                <td>{student.accommodations?.length ? student.accommodations.map((item) => <span key={item} className={styles.campusPill} style={{ display: "inline-block", margin: "2px 4px 2px 0" }}>{item}</span>) : "No listed accommodations"}</td>
+                <td>{student.latestProgress || "No progress entry yet"}</td>
+                <td><span className={student.status === "On track" ? styles.statusGood : styles.statusReview}>{student.status}</span></td>
+              </tr>)}
+            </tbody></table>
+          </div>
+          <p style={{ color: "#64748b", fontSize: 13, margin: "14px 0 0" }}>Demo view only: each case manager's roster is represented by the assigned-to field. The two Extra Time examples are highlighted in the accommodations column.</p>
+        </section>
+\n        <footer className={styles.footer}><span>ElevatEd · Interactive Demo</span><span>WHS + NGC first · Junior highs can be added in a later phase</span></footer>
       </div>
 
       {formOpen && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}>
