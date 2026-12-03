@@ -24,6 +24,10 @@ export default function HomePage() {
           <h1>One connected view<br /><span>of every student.</span></h1>
           <p className="home-intro">A unified workspace for student schedules, course planning, caseload management, meetings, and progress monitoring—bringing the information your team needs into one place.</p>
           <div className="home-hero-note"><span className="home-note-dot" />Built for the people who work with students every day</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
+            <Link href="/demo" style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 16px", borderRadius: 9, background: "#715a91", color: "#fff", textDecoration: "none", fontWeight: 750, fontSize: 13, boxShadow: "0 5px 14px rgba(113,90,145,.17)" }}>Open interactive Weatherford demo <span aria-hidden="true">→</span></Link>
+            <span style={{ color: "#758078", fontSize: 11 }}>Fictional records · Editable · No district data</span>
+          </div>
         </section>
         <section className="workspace-section" aria-label="Choose a workspace">
           <div className="workspace-heading">
