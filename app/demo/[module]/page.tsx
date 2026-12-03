@@ -65,11 +65,11 @@ export default function DemoModulePage() {
   const isCaseManager = moduleKey === "case-manager";
   const caseManagerRows = selectedManager === "Dana Mitchell" ? config.rows.slice(0,2) : selectedManager === "Elena Vasquez" ? config.rows.slice(2) : config.rows;
   const rows = isCaseManager ? caseManagerRows : filtered;
-  return <main style={{minHeight:"100vh",background:"#f5f7fb",color:"#172033",padding:"28px 20px 64px"}}>
+  return <main className="demo-module-page" style={{minHeight:"100vh",background:"#edf0eb",color:"#343a38",padding:"28px 20px 64px"}}>
     <div style={{maxWidth:1240,margin:"0 auto"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap",marginBottom:22}}>
         <div><div style={{fontSize:11,fontWeight:800,letterSpacing:2,color:"#64748b"}}>✦ ELEVATED · INTERACTIVE DEMO · {config.eyebrow}</div><h1 style={{fontSize:34,margin:"8px 0"}}>{config.title}</h1><p style={{margin:0,color:"#64748b"}}>{config.description}</p></div>
-        <Link href="/demo" style={{background:"#172033",color:"white",padding:"11px 16px",borderRadius:10,textDecoration:"none",fontWeight:700}}>← Demo home</Link>
+        <Link href="/demo" style={{background:"#eee8f4",color:"#5b4381",padding:"11px 16px",borderRadius:10,textDecoration:"none",fontWeight:700}}>← Demo home</Link>
       </div>
       <div style={{background:"#fff7e6",border:"1px solid #f1d9a8",padding:14,borderRadius:12,marginBottom:20,fontSize:13}}><strong>DEMO DATA ONLY.</strong> These sample records are local presentation content. This page does not connect to Supabase and does not change live district data.</div>
       {isCaseManager && <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,marginBottom:20}}>
