@@ -120,6 +120,7 @@ export default function DemoWorkspacePage() {
   const [data, setData] = useState<DemoData>(seedData);
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>("students");
+  const [caseManagerFilter, setCaseManagerFilter] = useState("Dana Mitchell");
   const [campusFilter, setCampusFilter] = useState<"All" | Campus>("All");
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -313,12 +314,18 @@ export default function DemoWorkspacePage() {
             <div><div className={styles.sectionEyebrow}>CASE MANAGER WORKSPACE</div><h2>Caseload snapshot</h2><p>What a case manager sees when opening their assigned students</p></div>
           </div>
           <div className={styles.toolbar}>
-            <div className={styles.tabs}><span className={styles.activeTab} style={{ padding: "10px 14px" }}>Assigned students · {data.students.filter((s) => s.caseManager === "Dana Mitchell" || s.caseManager === "Morgan Lee" || s.caseManager === "Elena Vasquez" || s.caseManager === "Daniel Carter").length}</span></div>
-            <div className={styles.filters}><span>Fictional IEP / progress preview</span></div>
+            <div className={styles.tabs}><span className={styles.activeTab} style={{ padding: "10px 14px" }}>Assigned student caseload</span></div>
+            <div className={styles.filters}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>Case manager
+                <select value={caseManagerFilter} onChange={(event) => setCaseManagerFilter(event.target.value)}>
+                  {["All case managers", ...Array.from(new Set(data.students.map((student) => student.caseManager)))].map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+            </div>
           </div>
           <div className={styles.tableWrap}>
             <table><thead><tr><th>Student / Grade</th><th>Case manager</th><th>IEP focus</th><th>Accommodations</th><th>Latest progress note</th><th>Status</th></tr></thead><tbody>
-              {data.students.map((student) => <tr key={student.id}>
+              {data.students.filter((student) => caseManagerFilter === "All case managers" || student.caseManager === caseManagerFilter).map((student) => <tr key={student.id}>
                 <td><strong>{student.name}</strong><small>Grade {student.grade} · {student.campus}</small></td>
                 <td>{student.caseManager}</td>
                 <td>{student.iepFocus || "IEP goals not entered"}</td>
@@ -328,7 +335,7 @@ export default function DemoWorkspacePage() {
               </tr>)}
             </tbody></table>
           </div>
-          <p style={{ color: "#64748b", fontSize: 13, margin: "14px 0 0" }}>Demo view only: each case manager's roster is represented by the assigned-to field. The two Extra Time examples are highlighted in the accommodations column.</p>
+          <p style={{ color: "#64748b", fontSize: 13, margin: "14px 0 0" }}>Demo view only: each case manager's roster is represented by the assigned-to field. Select a case manager to see only that person’s assigned students. The two Extra Time examples are highlighted in the accommodations column.</p>
         </section>
 \n        <footer className={styles.footer}><span>ElevatEd · Interactive Demo</span><span>WHS + NGC first · Junior highs can be added in a later phase</span></footer>
       </div>
