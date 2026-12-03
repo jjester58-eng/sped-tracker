@@ -224,9 +224,9 @@ export default function DemoWorkspacePage() {
       <div className={styles.shell}>
         <header className={styles.header}>
           <div>
-            <div className={styles.eyebrow}><span>✦</span> ELEVATED · WEATHERFORD ISD DEMONSTRATION</div>
-            <h1>One workspace.<br /><span>Two campuses to start.</span></h1>
-            <p>Explore how student support, staff, and classroom information can come together across WHS and the Ninth Grade Center.</p>
+            <div className={styles.eyebrow}><span>✦</span> ELEVATED · INTERACTIVE DEMO</div>
+            <h1>One workspace.<br /><span>A connected workspace.</span></h1>
+            <p>Explore fictional student, staff, and class records for the initial two-campus pilot.</p>
           </div>
           <div className={styles.headerActions}>
             <span className={styles.demoTag}>INTERACTIVE DEMO</span>
@@ -296,7 +296,7 @@ export default function DemoWorkspacePage() {
           )}
         </section>
 
-        <footer className={styles.footer}><span>ElevatEd · Weatherford ISD pilot concept</span><span>WHS + NGC first · Junior highs can be added in a later phase</span></footer>
+        <footer className={styles.footer}><span>ElevatEd · Interactive Demo</span><span>WHS + NGC first · Junior highs can be added in a later phase</span></footer>
       </div>
 
       {formOpen && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}>
