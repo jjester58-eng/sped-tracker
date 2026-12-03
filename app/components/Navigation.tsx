@@ -18,27 +18,27 @@ export default function Navigation() {
                 <div className="nav-submenu">
                   <span className="nav-menu-item nav-submenu-trigger" tabIndex={0}>Scheduler <span aria-hidden="true">›</span></span>
                   <div className="nav-submenu-panel">
-                    <Link href="/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
-                    <Link href="/master-schedule" className="nav-menu-item">Master Schedule</Link>
-                    <Link href="/master-grid" className="nav-menu-item">Master Grid (With Teachers)</Link>
-                    <Link href="/master-grid-no-teachers" className="nav-menu-item">Master Grid (No Teachers)</Link>
+                    <Link href="/demo/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
+                    <Link href="/demo/master-schedule" className="nav-menu-item">Master Schedule</Link>
+                    <Link href="/demo/master-grid" className="nav-menu-item">Master Grid (With Teachers)</Link>
+                    <Link href="/demo/master-grid-no-teachers" className="nav-menu-item">Master Grid (No Teachers)</Link>
                   </div>
                 </div>
                 <div className="nav-submenu">
                   <span className="nav-menu-item nav-submenu-trigger" tabIndex={0}>Staff Roster <span aria-hidden="true">›</span></span>
                   <div className="nav-submenu-panel">
-                    <Link href="/master-staff-roster" className="nav-menu-item">Master Staff Roster</Link>
-                    <Link href="/master-roster" className="nav-menu-item">Master Roster and Class Load</Link>
-                    <Link href="/teacher-assignments" className="nav-menu-item">Teacher Course Assignment</Link>
+                    <Link href="/demo/master-staff-roster" className="nav-menu-item">Master Staff Roster</Link>
+                    <Link href="/demo/master-roster" className="nav-menu-item">Master Roster and Class Load</Link>
+                    <Link href="/demo/teacher-assignments" className="nav-menu-item">Teacher Course Assignment</Link>
                   </div>
                 </div>
                 <div className="nav-menu-divider" />
-                <Link href="/course-offering" className="nav-menu-item">Course Offering</Link>
-                <Link href="/class-count" className="nav-menu-item">Class Count</Link>
-                <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
+                <Link href="/demo/course-offering" className="nav-menu-item">Course Offering</Link>
+                <Link href="/demo/class-count" className="nav-menu-item">Class Count</Link>
+                <Link href="/demo/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
                 <div className="nav-menu-divider" />
-                <Link href="/platform-admin" className="nav-menu-item">Platform Administration</Link>
-                <Link href="/admin" className="nav-menu-item">School Admin</Link>
+                <Link href="/demo/admin" className="nav-menu-item">Platform Administration</Link>
+                <Link href="/demo/admin" className="nav-menu-item">School Admin</Link>
                 <Link href="/admin/login" className="nav-menu-item">Login</Link>
               </div>
             </div>
