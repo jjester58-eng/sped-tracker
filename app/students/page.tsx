@@ -12,7 +12,7 @@ const alt:React.CSSProperties={...btn,background:"#45404e",borderColor:"#71697d"
 const label:React.CSSProperties={display:"block",fontSize:12,color:"#c7bfd0",marginBottom:5,fontWeight:700};
 const muted:React.CSSProperties={color:"#c1b9c9",fontSize:13};
 export default function StudentManagementPage(){
- const db=useSupabase(),router=useRouter();
+ const db=useSupabase() as any,router=useRouter();
  const [authorized,setAuthorized]=useState(false),[checked,setChecked]=useState(false);
  const [schools,setSchools]=useState<School[]>([]),[schoolId,setSchoolId]=useState("");
  const [students,setStudents]=useState<Student[]>([]),[selected,setSelected]=useState<Student|null>(null),[courses,setCourses]=useState<Course[]>([]);
