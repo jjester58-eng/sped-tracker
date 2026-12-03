@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 const workspaces = [
+  { href: "/students", number: "00", eyebrow: "STUDENT SERVICES", title: "Student Management", description: "Manage student records, enrollment status, academic history, grade progression, and graduation reviews.", action: "Open student management", tone: "purple" },
   { href: "/teacher", number: "01", eyebrow: "STUDENT SUPPORT", title: "Student Data Entry", description: "Record weekly progress, classroom observations, accommodations, and goal updates.", action: "Open student data entry", tone: "purple" },
   { href: "/case-manager", number: "02", eyebrow: "STUDENT SUPPORT", title: "Case Manager", description: "Review student caseloads, IEP goals, progress history, and support needs.", action: "Open case manager", tone: "sage" },
   { href: "/student-scheduler", number: "03", eyebrow: "STUDENT SUPPORT", title: "Student Scheduler", description: "Look up a student's daily courses, teachers, rooms, and periods.", action: "View student schedules", tone: "blue" },
