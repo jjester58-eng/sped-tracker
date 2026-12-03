@@ -1,18 +1,18 @@
 import Link from "next/link";
 
 const workspaces = [
-  { href: "/teacher", number: "01", eyebrow: "STUDENT SUPPORT", title: "Student Data Entry", description: "Record weekly progress, classroom observations, accommodations, and goal updates.", action: "Open student data entry", tone: "purple" },
-  { href: "/case-manager", number: "02", eyebrow: "STUDENT SUPPORT", title: "Case Manager", description: "Review student caseloads, IEP goals, progress history, and support needs.", action: "Open case manager", tone: "sage" },
-  { href: "/student-scheduler", number: "03", eyebrow: "STUDENT SUPPORT", title: "Student Scheduler", description: "Look up a student's daily courses, teachers, rooms, and periods.", action: "View student schedules", tone: "blue" },
-  { href: "/master-schedule", number: "04", eyebrow: "SCHEDULING", title: "Master Schedule", description: "Plan sections, staffing needs, period assignments, and campus coverage.", action: "Open master schedule", tone: "purple" },
-  { href: "/master-grid", number: "05", eyebrow: "SCHEDULING", title: "Master Grid · With Teachers", description: "Build and review the schedule with teacher assignments and load visibility.", action: "Open teacher grid", tone: "sage" },
-  { href: "/master-grid-no-teachers", number: "06", eyebrow: "SCHEDULING", title: "Master Grid · No Teachers", description: "Organize course sections and period demand before assigning staff.", action: "Open course grid", tone: "blue" },
-  { href: "/master-staff-roster", number: "07", eyebrow: "STAFF & PLANNING", title: "Master Staff Roster", description: "Maintain staff contact details, departments, campuses, and coaching assignments.", action: "Open staff roster", tone: "purple" },
-  { href: "/master-roster", number: "08", eyebrow: "STAFF & PLANNING", title: "Master Roster & Class Load", description: "Review teacher loads, certifications, off periods, rooms, and scheduling constraints.", action: "Review staff loads", tone: "sage" },
-  { href: "/teacher-assignments", number: "09", eyebrow: "STAFF & PLANNING", title: "Teacher Course Assignment", description: "Assign specific courses and sections to teachers while tracking teaching loads.", action: "Assign courses", tone: "blue" },
-  { href: "/course-offering", number: "10", eyebrow: "COURSE PLANNING", title: "Course Offering", description: "Manage course catalog details, grade levels, prerequisites, credits, and schedule rules.", action: "Manage course catalog", tone: "purple" },
-  { href: "/class-count", number: "11", eyebrow: "COURSE PLANNING", title: "Class Count", description: "Compare requests, inclusion counts, section needs, capacity, and block differences.", action: "Review class counts", tone: "sage" },
-  { href: "/inclusion-support", number: "12", eyebrow: "STUDENT SUPPORT", title: "Inclusion Support", description: "Coordinate inclusion assignments and support coverage across classes and periods.", action: "Open inclusion support", tone: "blue" },
+  { href: "/demo/student-data-entry", number: "01", eyebrow: "STUDENT SUPPORT", title: "Student Data Entry", description: "Record weekly progress, classroom observations, accommodations, and goal updates.", action: "Open student data entry", tone: "purple" },
+  { href: "/demo/case-manager", number: "02", eyebrow: "STUDENT SUPPORT", title: "Case Manager", description: "Review student caseloads, IEP goals, progress history, and support needs.", action: "Open case manager", tone: "sage" },
+  { href: "/demo/student-scheduler", number: "03", eyebrow: "STUDENT SUPPORT", title: "Student Scheduler", description: "Look up a student's daily courses, teachers, rooms, and periods.", action: "View student schedules", tone: "blue" },
+  { href: "/demo/master-schedule", number: "04", eyebrow: "SCHEDULING", title: "Master Schedule", description: "Plan sections, staffing needs, period assignments, and campus coverage.", action: "Open master schedule", tone: "purple" },
+  { href: "/demo/master-grid", number: "05", eyebrow: "SCHEDULING", title: "Master Grid · With Teachers", description: "Build and review the schedule with teacher assignments and load visibility.", action: "Open teacher grid", tone: "sage" },
+  { href: "/demo/master-grid-no-teachers", number: "06", eyebrow: "SCHEDULING", title: "Master Grid · No Teachers", description: "Organize course sections and period demand before assigning staff.", action: "Open course grid", tone: "blue" },
+  { href: "/demo/master-staff-roster", number: "07", eyebrow: "STAFF & PLANNING", title: "Master Staff Roster", description: "Maintain staff contact details, departments, campuses, and coaching assignments.", action: "Open staff roster", tone: "purple" },
+  { href: "/demo/master-roster", number: "08", eyebrow: "STAFF & PLANNING", title: "Master Roster & Class Load", description: "Review teacher loads, certifications, off periods, rooms, and scheduling constraints.", action: "Review staff loads", tone: "sage" },
+  { href: "/demo/teacher-assignments", number: "09", eyebrow: "STAFF & PLANNING", title: "Teacher Course Assignment", description: "Assign specific courses and sections to teachers while tracking teaching loads.", action: "Assign courses", tone: "blue" },
+  { href: "/demo/course-offering", number: "10", eyebrow: "COURSE PLANNING", title: "Course Offering", description: "Manage course catalog details, grade levels, prerequisites, credits, and schedule rules.", action: "Manage course catalog", tone: "purple" },
+  { href: "/demo/class-count", number: "11", eyebrow: "COURSE PLANNING", title: "Class Count", description: "Compare requests, inclusion counts, section needs, capacity, and block differences.", action: "Review class counts", tone: "sage" },
+  { href: "/demo/inclusion-support", number: "12", eyebrow: "STUDENT SUPPORT", title: "Inclusion Support", description: "Coordinate inclusion assignments and support coverage across classes and periods.", action: "Open inclusion support", tone: "blue" },
 ];
 
 export default function HomePage() {
