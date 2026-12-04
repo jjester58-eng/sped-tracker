@@ -25,11 +25,13 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const pathname = request.nextUrl.pathname;
   const isPublicAdminAuth = pathname === "/admin/login" || pathname === "/admin/reset-password";
-  const requiresAdmin = !isPublicAdminAuth && (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/platform-admin" || pathname.startsWith("/platform-admin/"));
+  const requiresAdmin = !isPublicAdminAuth && (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/platform-admin" || pathname.startsWith("/platform-admin/") || pathname === "/course-selection-admin");
 
-  if (requiresAdmin && !data?.claims) {
+  const requiresStudent = pathname === "/course-selection" || pathname.startsWith("/course-selection/");
+
+  if ((requiresAdmin || requiresStudent) && !data?.claims) {
     const destination = request.nextUrl.clone();
-    destination.pathname = "/login";
+    destination.pathname = requiresStudent ? "/student/login" : "/login";
     destination.searchParams.set("next", pathname);
     return NextResponse.redirect(destination);
   }
