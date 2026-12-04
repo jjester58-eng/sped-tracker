@@ -42,6 +42,7 @@ export default function StaffLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,6 +96,10 @@ export default function StaffLoginPage() {
         <h1 style={{ color: "#0f172a", fontSize: "1.8rem", margin: "0 0 .5rem", fontWeight: 800 }}>Welcome back</h1>
         <p style={{ color: "#64748b", lineHeight: 1.55, margin: "0 0 1.5rem" }}>Sign in with your district-issued account. Your school and role permissions determine which workspaces you can access.</p>
         {error && <div role="alert" style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: ".9rem" }}>{error}</div>}
+        <button type="button" onClick={signInWithGoogle} disabled={googleLoading || loading} style={{ width: "100%", padding: 14, border: "1px solid #cbd5e1", borderRadius: 10, background: "#fff", color: "#0f172a", fontWeight: 750, marginBottom: 18, cursor: "pointer" }}>
+          {googleLoading ? "Redirecting to Google…" : "Continue with Google Workspace"}
+        </button>
+        <div style={{ textAlign: "center", color: "#94a3b8", fontSize: ".8rem", marginBottom: 16 }}>OR SIGN IN WITH EMAIL</div>
         <label htmlFor="staff-email" style={{ display: "block", color: "#334155", fontWeight: 650, fontSize: ".9rem", marginBottom: 6 }}>District email</label>
         <input id="staff-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@schooldistrict.org" style={{ width: "100%", boxSizing: "border-box", padding: "13px 14px", border: "1px solid #cbd5e1", borderRadius: 10, marginBottom: 16, color: "#0f172a", background: "#fff" }} />
         <label htmlFor="staff-password" style={{ display: "block", color: "#334155", fontWeight: 650, fontSize: ".9rem", marginBottom: 6 }}>Password</label>
