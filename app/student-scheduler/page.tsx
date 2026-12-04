@@ -158,7 +158,7 @@ export default function StudentScheduleLookupPage() {
 
   async function signOut() {
     await db.auth.signOut();
-    window.location.href = "/admin/login";
+    window.location.href = "/login";
   }
 
   return (
@@ -174,7 +174,7 @@ export default function StudentScheduleLookupPage() {
         </section>
 
         {!signedIn && !loading && <div className={styles.notice}>Sign in with your school account to view student records. Access is limited by your ElevatEd school permissions.</div>}
-        {!signedIn && !loading && <section className={styles.group}><h3>Sign in to continue</h3><p>Student names and schedules are not available in public preview mode.</p><Link href="/admin/login">Go to secure sign in →</Link></section>}
+        {!signedIn && !loading && <section className={styles.group}><h3>Sign in to continue</h3><p>Student names and schedules are not available in public preview mode.</p><Link href="/login">Go to staff sign in →</Link></section>}
         {loading && <div className={styles.notice}>Checking your school access…</div>}
         {error && <div className={styles.notice} role="alert">{error}</div>}
 
