@@ -17,7 +17,7 @@ const button:React.CSSProperties={padding:"10px 14px",borderRadius:9,border:0,ba
 const advanced=(name:string)=>/\b(ap|pre[ -]?ap|honors|advanced)\b/i.test(name);
 const subjectKey=(o:Offering)=>String(o.subject||o.department||"Other").trim()||"Other";
 const isMath=(o:Offering)=>/math|algebra|geometry|calculus/i.test(String(o.subject||"")+" "+String(o.department||"")+" "+o.course_name);
-const numericGrade=(value:string|null)=>{const n=Number.parseInt(value||"",10);return Number.isFinite(n)?n:null;};
+const numericGrade=(value:string|null)=>{const n=Number.parseInt(value||"",10);return Number.isFinite(n)?n:null;};\nconst gradeAllowed=(levels:string[]|null|undefined,grade:string)=>{if(!levels?.length)return true;const target=Number.parseInt(grade,10);return levels.some(level=>{const clean=String(level).trim();if(clean===grade)return true;const range=clean.match(/^(\\d+)\\s*[-–]\\s*(\\d+)$/);return Boolean(range&&Number.isFinite(target)&&target>=Number(range[1])&&target<=Number(range[2]));});};\nconst normalizedCourse=(name:string)=>name.toLowerCase().replace(/\\b(pre[ -]?ap|ap|honors|advanced)\\b/g,"").replace(/[^a-z0-9]/g,"").trim();
 
 export default function CourseSelectionPage(){
  const db=useSupabase() as any,router=useRouter();
@@ -64,12 +64,12 @@ export default function CourseSelectionPage(){
  useEffect(()=>{void load().catch((e:any)=>{setError(e.message||"Unable to load course selection.");setLoading(false);});},[load]);
 
  const nextGrade=useMemo(()=>{const n=numericGrade(student?.grade_level||null);return n===null?student?.grade_level||"":String(Math.min(12,n+1));},[student]);
- const eligibleOfferings=useMemo(()=>offerings.filter(o=>!o.grade_levels?.length||o.grade_levels.includes(nextGrade)||o.grade_levels.includes(String(nextGrade))),[offerings,nextGrade]);
+ const eligibleOfferings=useMemo(()=>offerings.filter(o=>gradeAllowed(o.grade_levels,nextGrade)),[offerings,nextGrade]);
  const mathHistory=useMemo(()=>history.filter(h=>/math|algebra|geometry|calculus/i.test(String(h.subject||"")+" "+h.course_name)).sort((a,b)=>b.school_year.localeCompare(a.school_year))[0]||null,[history]);
  const needsMathSupport=Boolean(mathHistory&&((mathHistory.final_grade!==null&&mathHistory.final_grade<75)||mathHistory.completion_status==="failed"));
  const mathOptions=eligibleOfferings.filter(isMath);
- const regularMath=mathOptions.filter(o=>!advanced(o.course_name));
- const recommendedMath=needsMathSupport?regularMath[0]:mathOptions.find(o=>!advanced(o.course_name))||mathOptions[0];
+ const regularMath=mathOptions.filter(o=>!advanced(o.course_name));\n const advancedMath=mathOptions.filter(o=>advanced(o.course_name));
+ const recommendedMath=needsMathSupport?(regularMath.find(r=>advancedMath.some(a=>normalizedCourse(a.course_name)===normalizedCourse(r.course_name)))||regularMath.find(r=>Boolean(r.prerequisites&&mathHistory&&(r.prerequisites.toLowerCase().includes(mathHistory.course_name.toLowerCase())||(mathHistory.course_code&&r.prerequisites.toLowerCase().includes(mathHistory.course_code.toLowerCase())))))||(regularMath.length===1?regularMath[0]:undefined)):(mathOptions.find(o=>!advanced(o.course_name))||mathOptions[0]);
  const groups=useMemo(()=>{const map=new Map<string,Offering[]>();eligibleOfferings.forEach(o=>{const key=subjectKey(o);map.set(key,[...(map.get(key)||[]),o]);});return Array.from(map.entries());},[eligibleOfferings]);
  const isWindowOpen=Boolean(windowInfo?.is_open&&(!windowInfo.opens_at||new Date(windowInfo.opens_at)<=new Date())&&(!windowInfo.closes_at||new Date(windowInfo.closes_at)>=new Date()));
  const electiveCount=Object.values(choices).filter(c=>c.choice_type==="elective").length;
