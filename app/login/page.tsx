@@ -20,6 +20,8 @@ function destinationFor(role: string, isPlatformAdmin: boolean) {
       return "/admin";
     case "scheduler":
       return "/master-schedule";
+    case "counselor":
+      return "/course-selection-admin";
     case "case_manager":
       return "/case-manager";
     case "data_entry":
