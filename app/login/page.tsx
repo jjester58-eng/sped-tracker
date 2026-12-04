@@ -102,7 +102,7 @@ export default function StaffLoginPage() {
         <button type="submit" disabled={loading} style={{ width: "100%", padding: 14, border: 0, borderRadius: 10, background: "#2563eb", color: "#fff", fontWeight: 750, cursor: loading ? "wait" : "pointer", opacity: loading ? .7 : 1 }}>
           {loading ? "Verifying access…" : "Sign in to ElevatEd"}
         </button>
-        <p style={{ color: "#64748b", fontSize: ".82rem", lineHeight: 1.5, margin: "18px 0 0" }}>Need access? Contact your district ElevatEd administrator. <Link href="/admin/login" style={{ color: "#2563eb" }}>Administrator sign-in</Link></p>
+        <p style={{ color: "#64748b", fontSize: ".82rem", lineHeight: 1.5, margin: "18px 0 0" }}>New to ElevatEd? <Link href="/register" style={{ color: "#2563eb" }}>Create a staff account</Link>. Need administrator access? <Link href="/admin/login" style={{ color: "#2563eb" }}>Administrator sign-in</Link></p>
       </form>
     </main>
   );
