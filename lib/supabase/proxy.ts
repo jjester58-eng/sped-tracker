@@ -24,7 +24,8 @@ export async function updateSession(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const pathname = request.nextUrl.pathname;
-  const requiresAdmin = pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/platform-admin" || pathname.startsWith("/platform-admin/");
+  const isPublicAdminAuth = pathname === "/admin/login" || pathname === "/admin/reset-password";
+  const requiresAdmin = !isPublicAdminAuth && (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/platform-admin" || pathname.startsWith("/platform-admin/"));
 
   if (requiresAdmin && !data?.claims) {
     const destination = request.nextUrl.clone();
