@@ -28,8 +28,9 @@ export async function updateSession(request: NextRequest) {
   const requiresAdmin = !isPublicAdminAuth && (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/platform-admin" || pathname.startsWith("/platform-admin/"));
 
   const requiresStudent = pathname === "/course-selection" || pathname.startsWith("/course-selection/");
+  const requiresStaffPortal = pathname === "/course-selection-admin" || pathname === "/staff-assignments";
 
-  if ((requiresAdmin || requiresStudent) && !data?.claims) {
+  if ((requiresAdmin || requiresStudent || requiresStaffPortal) && !data?.claims) {
     const destination = request.nextUrl.clone();
     destination.pathname = requiresStudent ? "/student/login" : "/login";
     destination.searchParams.set("next", pathname);
