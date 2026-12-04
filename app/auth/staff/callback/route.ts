@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 function roleDestination(role: string, platformAdmin: boolean) {
   if (platformAdmin) return "/platform-admin";
   if (role === "district_admin" || role === "school_admin") return "/admin";
-  if (role === "scheduler") return "/master-schedule";
+  if (role === "scheduler") return "/master-schedule";\n  if (role === "counselor") return "/course-selection-admin";
   if (role === "case_manager") return "/case-manager";
   if (["teacher", "paraprofessional", "data_entry"].includes(role)) return "/teacher";
   if (role === "inclusion_support") return "/inclusion-support";
