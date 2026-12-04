@@ -9,7 +9,7 @@ type School = { id: string; district_id: string; name: string; master_schedule_p
 type Profile = { user_id: string; email: string; display_name: string | null };
 
 const MODULES = [
-  { id: "student_data", label: "Student Data Entry" },
+  { id: "student_data", label: "Student Data Entry (assigned students only)" },
   { id: "case_management", label: "Case Manager Tools" },
   { id: "scheduler", label: "Student / Master Scheduler" },
   { id: "inclusion", label: "Inclusion Support" },
@@ -100,7 +100,7 @@ export default function PlatformAdminPage() {
     try {
       const { error } = await db.from("user_memberships").insert({
         user_id: selectedUser, district_id: school.district_id, school_id: school.id,
-        role, enabled_modules: role === "school_admin" ? ["*"] : modules, is_active: true,
+        role, enabled_modules: role === "school_admin" || role === "district_admin" ? ["*"] : modules, is_active: true,
       });
       if (error) throw error;
       setNotice("School access assigned."); await refresh();
@@ -170,7 +170,7 @@ export default function PlatformAdminPage() {
         <form onSubmit={assignMembership} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, alignItems: "end" }}>
           <label>User<select value={selectedUser} onChange={e => setSelectedUser(e.target.value)} style={field} required><option value="">Choose user</option>{profiles.map(p => <option key={p.user_id} value={p.user_id}>{p.display_name || p.email} — {p.email}</option>)}</select></label>
           <label>School<select value={selectedSchool} onChange={e => setSelectedSchool(e.target.value)} style={field} required><option value="">Choose school</option>{schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label>Role<select value={role} onChange={e => setRole(e.target.value)} style={field}><option value="school_admin">School administrator</option><option value="case_manager">Case manager</option><option value="data_entry">Data entry staff</option><option value="scheduler">Scheduler</option><option value="inclusion_support">Inclusion support</option><option value="viewer">Viewer</option></select></label>
+          <label>Role<select value={role} onChange={e => setRole(e.target.value)} style={field}><option value="school_admin">School administrator</option><option value="case_manager">Case manager</option><option value="teacher">Teacher</option><option value="paraprofessional">Paraprofessional</option><option value="data_entry">Data entry staff</option><option value="scheduler">Scheduler</option><option value="inclusion_support">Inclusion support</option><option value="viewer">Viewer</option></select></label>
           <button disabled={busy || !profiles.length || !schools.length} style={action}>Assign access</button>
         </form>
         {role !== "school_admin" && <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 16 }}>
