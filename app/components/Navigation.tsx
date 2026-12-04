@@ -39,7 +39,8 @@ export default function Navigation() {
                 <div className="nav-menu-divider" />
                 <Link href="/platform-admin" className="nav-menu-item">Platform Administration</Link>
                 <Link href="/admin" className="nav-menu-item">School Admin</Link>
-                <Link href="/admin/login" className="nav-menu-item">Login</Link>
+                <Link href="/login" className="nav-menu-item">Staff Login</Link>
+                <Link href="/register" className="nav-menu-item">Staff Registration</Link>
               </div>
             </div>
           </div>
