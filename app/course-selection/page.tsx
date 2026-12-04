@@ -65,7 +65,7 @@ export default function CourseSelectionPage(){
 
  useEffect(()=>{void load().catch((e:any)=>{setError(e.message||"Unable to load course selection.");setLoading(false);});},[load]);
 
- const nextGrade=useMemo(()=>{const n=numericGrade(student?.grade_level||null);return n===null?student?.grade_level||"":String(Math.min(12,n+1));},[student]);
+ const nextGrade=useMemo(()=>{const current=(student?.grade_level||"").trim().toUpperCase();if(current==="PK")return "K";if(current==="K")return "1";const n=numericGrade(current);return n===null?current:String(Math.min(12,n+1));},[student]);
  const eligibleOfferings=useMemo(()=>offerings.filter(o=>gradeAllowed(o.grade_levels,nextGrade)),[offerings,nextGrade]);
  const mathHistory=useMemo(()=>history.filter(h=>/math|algebra|geometry|calculus/i.test(String(h.subject||"")+" "+h.course_name)).sort((a,b)=>b.school_year.localeCompare(a.school_year))[0]||null,[history]);
  const needsMathSupport=Boolean(mathHistory&&((mathHistory.final_grade!==null&&mathHistory.final_grade<75)||mathHistory.completion_status==="failed"));
