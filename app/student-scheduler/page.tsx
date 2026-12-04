@@ -181,7 +181,7 @@ export default function StudentScheduleLookupPage() {
         {signedIn && !loading && <>
           {schools.length > 0 && <section className={styles.hero}>
             <div><small>AUTHORIZED CAMPUS</small><h2>{selectedSchool?.name || "Select a campus"}</h2><p>{students.length} active student records available to your account.</p></div>
-            <label>Campus<select value={schoolId} onChange={(event) => setSchoolId(event.target.value)}>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
+            <label>Campus<select value={schoolId} onChange={(event) => { const nextId = event.target.value; setSchoolId(nextId); setPublished(Boolean(schools.find((school) => school.id === nextId)?.master_schedule_published)); }}>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
           </section>}
           {!schools.length && !error && <div className={styles.notice}>No active campus access is assigned to this account yet.</div>}
           {selectedSchool && !published && <div className={styles.notice}>The Master Schedule for {selectedSchool.name} has not been published by an administrator. Student schedules remain hidden until publication.</div>}
