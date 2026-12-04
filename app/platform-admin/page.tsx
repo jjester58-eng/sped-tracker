@@ -12,6 +12,7 @@ const MODULES = [
   { id: "student_data", label: "Student Data Entry (assigned students only)" },
   { id: "case_management", label: "Case Manager Tools" },
   { id: "scheduler", label: "Student / Master Scheduler" },
+  { id: "course_planning", label: "Student Course Planning & Counselor Review" },
   { id: "inclusion", label: "Inclusion Support" },
 ];
 
@@ -170,7 +171,7 @@ export default function PlatformAdminPage() {
         <form onSubmit={assignMembership} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, alignItems: "end" }}>
           <label>User<select value={selectedUser} onChange={e => setSelectedUser(e.target.value)} style={field} required><option value="">Choose user</option>{profiles.map(p => <option key={p.user_id} value={p.user_id}>{p.display_name || p.email} — {p.email}</option>)}</select></label>
           <label>School<select value={selectedSchool} onChange={e => setSelectedSchool(e.target.value)} style={field} required><option value="">Choose school</option>{schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label>Role<select value={role} onChange={e => { const nextRole = e.target.value; setRole(nextRole); setModules(nextRole === "case_manager" ? ["student_data", "case_management"] : nextRole === "scheduler" ? ["scheduler"] : nextRole === "inclusion_support" ? ["inclusion"] : nextRole === "viewer" ? ["scheduler"] : ["student_data"]); }} style={field}><option value="school_admin">School administrator</option><option value="case_manager">Case manager</option><option value="teacher">Teacher</option><option value="paraprofessional">Paraprofessional</option><option value="data_entry">Data entry staff</option><option value="scheduler">Scheduler</option><option value="inclusion_support">Inclusion support</option><option value="viewer">Viewer</option></select></label>
+          <label>Role<select value={role} onChange={e => { const nextRole = e.target.value; setRole(nextRole); setModules(nextRole === "case_manager" ? ["student_data", "case_management"] : nextRole === "scheduler" ? ["scheduler"] : nextRole === "inclusion_support" ? ["inclusion"] : nextRole === "viewer" ? ["scheduler"] : ["student_data"]); }} style={field}><option value="school_admin">School administrator</option><option value="case_manager">Case manager</option><option value="counselor">Counselor / course planning</option><option value="teacher">Teacher</option><option value="paraprofessional">Paraprofessional</option><option value="data_entry">Data entry staff</option><option value="scheduler">Scheduler</option><option value="inclusion_support">Inclusion support</option><option value="viewer">Viewer</option></select></label>
           <button disabled={busy || !profiles.length || !schools.length} style={action}>Assign access</button>
         </form>
         {role !== "school_admin" && role !== "district_admin" && <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 16 }}>
