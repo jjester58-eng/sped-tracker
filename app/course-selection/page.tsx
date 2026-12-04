@@ -73,7 +73,7 @@ export default function CourseSelectionPage(){
  const eligibleOfferings=useMemo(()=>offerings.filter(o=>gradeAllowed(o.grade_levels,nextGrade)),[offerings,nextGrade]);
  const mathHistory=useMemo(()=>history.filter(h=>/math|algebra|geometry|calculus/i.test(String(h.subject||"")+" "+h.course_name)).sort((a,b)=>b.school_year.localeCompare(a.school_year))[0]||null,[history]);
  const missingRequirements=useMemo(()=>requirements.filter(req=>{const completed=history.filter(h=>{const passed=String(h.completion_status||"").toLowerCase()==="passed"||(h.final_grade!==null&&h.final_grade>=(req.minimum_grade??70));if(!passed)return false;if(req.course_code)return String(h.course_code||"").toLowerCase()===req.course_code.toLowerCase();return String(h.subject||"").toLowerCase().includes(req.subject_area.toLowerCase());});const credits=completed.reduce((sum,h)=>sum+Number(h.credits_earned||0),0);if(req.required_credits&&req.required_credits>0)return credits<req.required_credits;if(req.required_course_count&&req.required_course_count>0)return completed.length<req.required_course_count;return completed.length===0;}),[requirements,history]);
- const needsMathSupport=Boolean(mathHistory&&((mathHistory.final_grade!==null&&mathHistory.final_grade<75)||mathHistory.completion_status==="failed"));
+ const needsMathSupport=Boolean(mathHistory&&((mathHistory.final_grade!==null&&mathHistory.final_grade<75)||String(mathHistory.completion_status||"").toLowerCase()==="failed"));
  const mathOptions=eligibleOfferings.filter(isMath);
  const regularMath=mathOptions.filter(o=>!advanced(o.course_name));
  const advancedMath=mathOptions.filter(o=>advanced(o.course_name));
