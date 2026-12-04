@@ -44,6 +44,16 @@ export default function StaffLoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  async function signInWithGoogle() {
+    setError("");
+    setGoogleLoading(true);
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/staff/callback` },
+    });
+    if (oauthError) { setError(oauthError.message); setGoogleLoading(false); }
+  }
+
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
