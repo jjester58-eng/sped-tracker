@@ -10,6 +10,9 @@ type History = { id:string; course_name:string; course_code:string|null; subject
 type Offering = { id:string; course_name:string; course_code:string|null; subject:string|null; department:string|null; grade_levels:string[]; credit:number|null; prerequisites:string|null; school_year:string; category:string|null };
 type WindowInfo = { id:string; school_year:string; title:string; is_open:boolean; opens_at:string|null; closes_at:string|null; elective_choices_allowed:number; allow_parent_review:boolean };
 type Choice = { course_offering_id:string; choice_type:"required"|"elective"|"alternate"; preference_rank:number };
+type Requirement = { id:string; subject_area:string; requirement_name:string; course_code:string|null; required_credits:number|null; required_course_count:number|null; minimum_grade:number|null };
+type GraduationProgress = { credits_earned:number; credits_required:number; requirements_met:boolean; graduation_plan_id:string; school_year:string };
+type GraduationPlan = { plan_name:string; total_credits_required:number };
 
 const panel:React.CSSProperties={background:"#fff",border:"1px solid #e2e8f0",borderRadius:16,padding:20,boxShadow:"0 5px 18px rgba(15,23,42,.04)"};
 const muted:React.CSSProperties={color:"#64748b",fontSize:".9rem",lineHeight:1.55};
@@ -24,6 +27,7 @@ const normalizedCourse=(name:string)=>name.toLowerCase().replace(/\\b(pre[ -]?ap
 export default function CourseSelectionPage(){
  const db=useSupabase() as any,router=useRouter();
  const [student,setStudent]=useState<Student|null>(null),[history,setHistory]=useState<History[]>([]);
+ const [graduationProgress,setGraduationProgress]=useState<GraduationProgress|null>(null),[graduationPlan,setGraduationPlan]=useState<GraduationPlan|null>(null),[requirements,setRequirements]=useState<Requirement[]>([]);
  const [windowInfo,setWindowInfo]=useState<WindowInfo|null>(null),[offerings,setOfferings]=useState<Offering[]>([]);
  const [requestId,setRequestId]=useState(""),[requestStatus,setRequestStatus]=useState("draft"),[choices,setChoices]=useState<Record<string,Choice>>({});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
@@ -39,7 +43,7 @@ export default function CourseSelectionPage(){
   const {data:s,error:studentError}=await db.from("students").select("id,school_id,name,grade_level,student_email").eq("id",claimRow.student_id).single();
   if(studentError)throw studentError;
   setStudent(s as Student);
-  const [{data:h,error:historyError},{data:w,error:windowError}]=await Promise.all([
+  const [{data:h,error:historyError},{data:w,error:windowError},{data:g,error:graduationError}]=await Promise.all([
    db.from("student_course_history").select("id,course_name,course_code,subject,school_year,final_grade,credits_earned,completion_status").eq("student_id",s.id).order("school_year",{ascending:false}),
    db.from("course_selection_windows").select("id,school_year,title,is_open,opens_at,closes_at,elective_choices_allowed,allow_parent_review").eq("school_id",s.school_id).eq("is_open",true).order("school_year",{ascending:false}).limit(1).maybeSingle()
   ]);
@@ -68,6 +72,7 @@ export default function CourseSelectionPage(){
  const nextGrade=useMemo(()=>{const current=(student?.grade_level||"").trim().toUpperCase();if(current==="PK")return "K";if(current==="K")return "1";const n=numericGrade(current);return n===null?current:String(Math.min(12,n+1));},[student]);
  const eligibleOfferings=useMemo(()=>offerings.filter(o=>gradeAllowed(o.grade_levels,nextGrade)),[offerings,nextGrade]);
  const mathHistory=useMemo(()=>history.filter(h=>/math|algebra|geometry|calculus/i.test(String(h.subject||"")+" "+h.course_name)).sort((a,b)=>b.school_year.localeCompare(a.school_year))[0]||null,[history]);
+ const missingRequirements=useMemo(()=>requirements.filter(req=>{const completed=history.filter(h=>{const passed=String(h.completion_status||"").toLowerCase()==="passed"||(h.final_grade!==null&&h.final_grade>=(req.minimum_grade??70));if(!passed)return false;if(req.course_code)return String(h.course_code||"").toLowerCase()===req.course_code.toLowerCase();return String(h.subject||"").toLowerCase().includes(req.subject_area.toLowerCase());});const credits=completed.reduce((sum,h)=>sum+Number(h.credits_earned||0),0);if(req.required_credits&&req.required_credits>0)return credits<req.required_credits;if(req.required_course_count&&req.required_course_count>0)return completed.length<req.required_course_count;return completed.length===0;}),[requirements,history]);
  const needsMathSupport=Boolean(mathHistory&&((mathHistory.final_grade!==null&&mathHistory.final_grade<75)||mathHistory.completion_status==="failed"));
  const mathOptions=eligibleOfferings.filter(isMath);
  const regularMath=mathOptions.filter(o=>!advanced(o.course_name));
@@ -119,7 +124,8 @@ export default function CourseSelectionPage(){
      <div><small style={muted}>NEXT YEAR GRADE</small><h3 style={{margin:"5px 0"}}>{nextGrade||"—"}</h3></div>
      <div><small style={muted}>COURSE HISTORY</small><h3 style={{margin:"5px 0"}}>{history.length} course records</h3></div>
     </section>
-    {!windowInfo?<section style={panel}><h2>No course selection window is open</h2><p style={muted}>Your school has not opened course selection yet. Check back when your counselor announces the registration period.</p></section>:<>
+    {graduationProgress&&<section style={{...panel,marginBottom:16}}><h2 style={{marginTop:0}}>Graduation progress</h2><p style={muted}>{graduationPlan?.plan_name||"Your assigned graduation plan"} · {graduationProgress.school_year}</p><div style={{display:"flex",gap:24,flexWrap:"wrap"}}><b>{graduationProgress.credits_earned} / {graduationProgress.credits_required||graduationPlan?.total_credits_required||"—"} credits earned</b><b>{missingRequirements.length} required areas still need review</b></div>{missingRequirements.length>0&&<ul style={{color:"#475569",lineHeight:1.7}}>{missingRequirements.map(req=><li key={req.id}>{req.requirement_name} ({req.subject_area}){req.course_code?" · "+req.course_code:""}</li>)}</ul>}</section>}
+   {!windowInfo?<section style={panel}><h2>No course selection window is open</h2><p style={muted}>Your school has not opened course selection yet. Check back when your counselor announces the registration period.</p></section>:<>
      <section style={{...panel,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}>
        <div><small style={{color:"#6d28d9",fontWeight:800,letterSpacing:1}}>REGISTRATION PERIOD · {windowInfo.school_year}</small><h2 style={{margin:"5px 0"}}>{windowInfo.title}</h2><p style={muted}>{windowInfo.closes_at?"Selection closes "+new Date(windowInfo.closes_at).toLocaleString():"Your counselor will announce the closing date."}</p></div>
@@ -146,7 +152,7 @@ export default function CourseSelectionPage(){
          const recommended=isMath(o)&&recommendedMath?.id===o.id;
          const advancedAlternative=isMath(o)&&needsMathSupport&&advanced(o.course_name);
          return <article key={o.id} style={{border:"1px solid "+(recommended?"#93c5fd":"#e2e8f0"),borderRadius:12,padding:13,background:recommended?"#eff6ff":"#fff"}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}><b>{o.course_name}</b>{recommended?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>SUGGESTED</span>:advancedAlternative?<span style={{fontSize:11,fontWeight:800,color:"#92400e"}}>ADVANCED OPTION</span>:null}</div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}><b>{o.course_name}</b>{graduationNeed?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>GRADUATION NEED</span>:recommended?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>SUGGESTED</span>:advancedAlternative?<span style={{fontSize:11,fontWeight:800,color:"#92400e"}}>ADVANCED OPTION</span>:null}</div>
           <p style={{...muted,fontSize:".8rem",margin:"5px 0"}}>{o.course_code||"No course code"} · {o.credit??"Credit TBD"} credits</p>
           {o.prerequisites&&<p style={{...muted,fontSize:".8rem",margin:"5px 0"}}>Prerequisite: {o.prerequisites} · Counselor verification may be needed.</p>}
           {canEdit?<select aria-label={"Select "+o.course_name} value={choices[o.id]?.choice_type||"none"} onChange={e=>setChoice(o.id,e.target.value)} style={{width:"100%",padding:9,border:"1px solid #cbd5e1",borderRadius:8,background:"#fff",color:"#0f172a",marginTop:8}}>
