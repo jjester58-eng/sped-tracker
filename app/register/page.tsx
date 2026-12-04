@@ -31,7 +31,7 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const redirectTo = `${window.location.origin}/login`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=/login`;
       const { data, error: signupError } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
