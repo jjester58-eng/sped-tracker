@@ -16,7 +16,8 @@ export default function Navigation() {
                 <div className="nav-submenu">
                   <span className="nav-menu-item nav-submenu-trigger" tabIndex={0}>Scheduler <span aria-hidden="true">›</span></span>
                   <div className="nav-submenu-panel">
-                    <Link href="/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
+                    <Link href="/student-scheduler" className="nav-menu-item">Student Schedule Lookup</Link>
+                    <Link href="/student/login" className="nav-menu-item">Student Course Selection Login</Link>
                     <Link href="/master-schedule" className="nav-menu-item">Master Schedule</Link>
                     <Link href="/master-grid" className="nav-menu-item">Master Grid (With Teachers)</Link>
                     <Link href="/master-grid-no-teachers" className="nav-menu-item">Master Grid (No Teachers)</Link>
@@ -34,6 +35,7 @@ export default function Navigation() {
                 <Link href="/students" className="nav-menu-item">Student Management</Link>
                 <Link href="/graduation" className="nav-menu-item">Graduation Requirements</Link>
                 <Link href="/course-offering" className="nav-menu-item">Course Offering</Link>
+                <Link href="/course-selection-admin" className="nav-menu-item">Course Selection Administration</Link>
                 <Link href="/class-count" className="nav-menu-item">Class Count</Link>
                 <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
                 <div className="nav-menu-divider" />
