@@ -23,6 +23,8 @@ function destinationFor(role: string, isPlatformAdmin: boolean) {
     case "case_manager":
       return "/case-manager";
     case "data_entry":
+    case "teacher":
+    case "paraprofessional":
       return "/teacher";
     case "inclusion_support":
       return "/inclusion-support";
@@ -36,7 +38,6 @@ function destinationFor(role: string, isPlatformAdmin: boolean) {
 export default function StaffLoginPage() {
   const supabase = useSupabase() as any;
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -77,9 +78,7 @@ export default function StaffLoginPage() {
       }
 
       const preferred = activeMemberships.find((item) => item.school_id) || activeMemberships[0];
-      const next = searchParams.get("next");
-      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
-      const destination = safeNext || destinationFor(preferred?.role || "viewer", platformAdmin === true);
+      const destination = destinationFor(preferred?.role || "viewer", platformAdmin === true);
       router.replace(destination);
       router.refresh();
     } catch (cause: unknown) {
