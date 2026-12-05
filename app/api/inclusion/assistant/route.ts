@@ -117,6 +117,7 @@ export async function POST(request: Request) {
     p_school_year: schoolYear,
   });
   if (assignedStudents.error) return jsonError("Student access could not be verified.", 403);
+  if ((assignedStudents.data?.length || 0) > 500) return jsonError("Your assigned student list is too large to validate safely in one request.", 422);
   const knownNames = [
     typeof context.studentName === "string" ? context.studentName : "",
     ...(Array.isArray(assignedStudents.data) ? assignedStudents.data.map((row: any) => typeof row?.student_name === "string" ? row.student_name : "") : []),
