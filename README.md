@@ -116,3 +116,12 @@ The student course-planning assistant is shown during an open course-selection w
 The route is disabled unless the server environment variable `STUDENT_COURSE_AI_APPROVED=true` is explicitly configured. Keep it disabled until district approval covers the provider, data handling, and student access. Student context is sent to Vercel AI Gateway with zero data retention and prompt-training disallowed; AI Gateway may reject requests if no eligible provider/account configuration is available. Set the server-only `AI_GATEWAY_API_KEY` (or configured Vercel OIDC) and optional `SPED_TRACKER_AI_MODEL` as above.
 
 The inclusion-support progress and IEP-goal assistant is not implemented in this change. It needs verified staff-to-student authorization and a vetted workflow before any progress or IEP records are sent to a model.
+
+
+### Inclusion progress and IEP drafting assistant
+
+The Inclusion Support page includes an assistant for reviewing recorded progress and drafting goal language for staff review. Its database RPCs return students only when the signed-in account maps to an active teacher with an active inclusion assignment to a section that the student is actively scheduled into for the selected year. The context RPC repeats that authorization check before returning the selected student's data. Student names are used only for server-side question filtering and are omitted from model context; student IDs are never sent to the model.
+
+The assistant context includes active goal descriptions and up to 60 recent progress records, including notes and accommodations. These records are sensitive student education records. The endpoint stays disabled unless `INCLUSION_AI_APPROVED=true` is explicitly set after district/vendor approval. Requests use Vercel AI Gateway with zero data retention and prompt training disallowed. Responses are suggestions only: the assistant does not save goals, determine eligibility, or make placement/service decisions.
+
+The SQL setup adds the inclusion AI RPCs but does not apply itself. Review and apply it only to the intended Supabase project. Confirm that `teachers.user_id` is correctly assigned to staff accounts, and that `student_schedule_entries.master_schedule_entry_id` accurately identifies each student's active inclusion section for the selected year. The assistant will return no students when those links are missing.
