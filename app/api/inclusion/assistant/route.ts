@@ -15,6 +15,21 @@ function safeText(value: unknown, limit: number): string | null {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, limit) || null;
 }
 
+
+function safeStudentText(value: unknown, limit: number, names: string[]): string | null {
+  const cleaned = safeText(value, limit);
+  if (!cleaned) return null;
+  let redacted = cleaned;
+  for (const name of names.filter(Boolean).sort((a, b) => b.length - a.length)) {
+    const escaped = name.replace(/[\^$.*+?()[\]{}|]/g, "\\function containsName(question: string, name: string) {");
+    redacted = redacted.replace(new RegExp(escaped, "gi"), "[student]");
+  }
+  return redacted
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted email]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted identifier]")
+    .replace(/(?:\+?\d[\s().-]*){8,}/g, "[redacted phone]");
+}
+
 function containsName(question: string, name: string) {
   const normalizedName = name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (!normalizedName) return false;
@@ -90,15 +105,15 @@ export async function POST(request: Request) {
     schoolYear: safeText(context.schoolYear, 12),
     gradeLevel: safeText(context.gradeLevel, 12),
     goals: Array.isArray(context.goals) ? context.goals.slice(0, 20).map((goal: any) => ({
-      subject: safeText(goal?.subject, 80),
-      goal: safeText(goal?.goal, 1800),
+      subject: safeStudentText(goal?.subject, 80, knownNames),
+      goal: safeStudentText(goal?.goal, 1800, knownNames),
     })) : [],
     progress: Array.isArray(context.progress) ? context.progress.slice(0, 60).map((row: any) => ({
       reviewDate: safeText(row?.reviewDate, 30),
       recordedAt: safeText(row?.recordedAt, 40),
-      goalSubject: safeText(row?.goalSubject, 80),
-      notes: safeText(row?.notes, 1400),
-      accommodationsUsed: safeText(row?.accommodationsUsed, 500),
+      goalSubject: safeStudentText(row?.goalSubject, 80, knownNames),
+      notes: safeStudentText(row?.notes, 1400, knownNames),
+      accommodationsUsed: safeStudentText(row?.accommodationsUsed, 500, knownNames),
     })) : [],
   };
   if (JSON.stringify(safeContext).length > 100000) return jsonError("This student's progress history is too large to review in one request.", 422);
