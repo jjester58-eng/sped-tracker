@@ -84,6 +84,16 @@ export default function DistrictCampusAdministrationPage() {
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !session) { router.replace("/login?next=/platform-admin/campuses"); return; }
+        const [platformAdminResult, membershipsResult] = await Promise.all([
+          db.rpc("is_platform_admin"),
+          db.from("user_memberships").select("role").eq("user_id", session.user.id).eq("is_active", true),
+        ]);
+        const allowedRoles = new Set(["district_admin", "school_admin", "scheduler"]);
+        const hasCampusAdminRole = (membershipsResult.data || []).some((membership: { role: string }) => allowedRoles.has(membership.role));
+        if (platformAdminResult.data !== true && (platformAdminResult.error || !hasCampusAdminRole)) {
+          router.replace("/"); return;
+        }
+        if (membershipsResult.error && platformAdminResult.data !== true) { router.replace("/"); return; }
         if (active) await refresh();
       } catch {
         if (active) setError("Unable to verify your sign-in. Please sign in again.");
@@ -110,6 +120,12 @@ export default function DistrictCampusAdministrationPage() {
       setConfig(defaultConfig(selectedSchoolId, schoolYear.trim())); setConfigExists(false);
     }
   }, [db, selectedSchoolId, schoolYear]);
+
+  useEffect(() => {
+    if (districtId && !visibleSchools.some((school) => school.id === selectedSchoolId)) {
+      setSelectedSchoolId(visibleSchools[0]?.id || "");
+    }
+  }, [districtId, visibleSchools, selectedSchoolId]);
 
   useEffect(() => { if (!checking) loadScheduleConfig(); }, [checking, loadScheduleConfig]);
 
