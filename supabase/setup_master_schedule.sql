@@ -345,6 +345,7 @@ begin
 
   select jsonb_build_object(
     'schoolYear', p_school_year,
+    'studentName', student.name,
     'gradeLevel', student.grade_level,
     'goals', coalesce((
       select jsonb_agg(jsonb_build_object(
