@@ -51,24 +51,18 @@ export default function AdminLoginPage() {
       if (signInError) throw signInError;
       if (!data.session) throw new Error("Login failed. Please check your credentials.");
 
-      let rpcAdmin: boolean | null = null;
-      let rpcError: Error | null = null;
+      let isAuthorized = false;
 
       try {
-        const result = await supabase.rpc("is_admin");
-        rpcAdmin = result.data;
-        rpcError = result.error;
-      } catch (error) {
+        const { data: rpcAdmin, error: rpcError } = await supabase.rpc("is_admin");
+        if (rpcError) throw rpcError;
+        isAuthorized = rpcAdmin === true;
+      } catch {
         await supabase.auth.signOut();
         throw new Error("Unable to verify administrator access. Please try again.");
       }
 
-      if (rpcError) {
-        await supabase.auth.signOut();
-        throw new Error("Unable to verify administrator access. Please try again.");
-      }
-
-      if (rpcAdmin !== true) {
+      if (!isAuthorized) {
         await supabase.auth.signOut();
         throw new Error("This account is not authorized for administrator access.");
       }
