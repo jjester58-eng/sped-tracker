@@ -10,6 +10,7 @@ export default function Navigation() {
             <span>ElevatEd</span>
           </Link>
           <div className="nav-links">
+            <Link href="/dashboard" className="nav-menu-trigger" style={{textDecoration:"none"}}>Workspace</Link>
             <div className="nav-menu">
               <span className="nav-menu-trigger" tabIndex={0} aria-haspopup="true">Menu <span aria-hidden="true">⌄</span></span>
               <div className="nav-menu-panel">
