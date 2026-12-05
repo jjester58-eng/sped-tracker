@@ -99,3 +99,11 @@ Before using these pages on a deployment:
 - The Inclusion Support coverage flag is stored on the shared master-schedule section, not in a separate sample-data list.
 
 The Supabase connection used by the GitHub/Vercel preview must point to the same project as production. The SQL setup must be applied to that project before testing the connected pages.
+
+### AI Schedule Assistant
+
+The Schedule Builder includes an administrator-facing assistant for questions about the selected year's recorded master schedule, periods, and inclusion coverage. It does not write schedule changes and does not receive student names, student course requests, IEPs, accommodations, progress notes, staff names, or staff email addresses. Staff are labeled with temporary codes in the model context.
+
+Configure the server-only `AI_GATEWAY_API_KEY` in local/Vercel environment settings to enable it. The default model is `openai/gpt-4.1-mini`; set `SPED_TRACKER_AI_MODEL` to override it. Each request verifies the Supabase access token, requires `is_admin() = true`, and reads the schedule through the caller's authenticated Supabase client so RLS still applies. Assistant responses are suggestions only; the schedule builder must be updated and saved by an administrator.
+
+This first assistant is limited to the connected schedule workspace. It is not the inclusion progress/IEP assistant or the student course planner. Those workflows require verified student-role and caseload policies before any student records can be sent to a model.
