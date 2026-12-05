@@ -29,8 +29,9 @@ export async function updateSession(request: NextRequest) {
 
   const requiresStudent = pathname === "/course-selection" || pathname.startsWith("/course-selection/");
   const requiresStaffPortal = pathname === "/course-selection-admin" || pathname === "/staff-assignments";
+  const requiresDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 
-  if ((requiresAdmin || requiresStudent || requiresStaffPortal) && !data?.claims) {
+  if ((requiresAdmin || requiresStudent || requiresStaffPortal || requiresDashboard) && !data?.claims) {
     const destination = request.nextUrl.clone();
     destination.pathname = requiresStudent ? "/student/login" : "/login";
     destination.searchParams.set("next", pathname);
