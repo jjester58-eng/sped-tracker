@@ -185,6 +185,7 @@ export async function POST(request: Request) {
         model: process.env.SPED_TRACKER_AI_MODEL || "openai/gpt-4.1-mini",
         temperature: 0.2,
         max_tokens: 700,
+        providerOptions: { gateway: { zeroDataRetention: true, disallowPromptTraining: true } },
         messages: [
           {
             role: "system",
