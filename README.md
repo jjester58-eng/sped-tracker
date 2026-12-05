@@ -102,7 +102,7 @@ The Supabase connection used by the GitHub/Vercel preview must point to the same
 
 ### AI Schedule Assistant
 
-The Schedule Builder includes an administrator-facing assistant for questions about the selected year's recorded master schedule, periods, and inclusion coverage. It does not write schedule changes and does not receive student names, student course requests, IEPs, accommodations, progress notes, staff names, or staff email addresses. Staff are labeled with temporary codes in the model context.
+The Schedule Builder includes an administrator-facing assistant for questions about the selected year's recorded master schedule, periods, and inclusion coverage. It does not write schedule changes. The server-supplied context excludes student records, staff names, and email addresses; staff receive pseudonymous labels. The administrator's question is sent to AI Gateway, so users must keep student and personal details out of prompts. The API rejects common student-data terms and email/phone patterns, but that check cannot identify every name.
 
 For local development, configure the server-only `AI_GATEWAY_API_KEY`; on Vercel the route can use the deployment's `VERCEL_OIDC_TOKEN` when available. The default model is `openai/gpt-4.1-mini`; set `SPED_TRACKER_AI_MODEL` to override it. Each request verifies the Supabase access token, requires `is_admin() = true`, and reads the schedule through the caller's authenticated Supabase client so RLS still applies. Assistant responses are suggestions only; the schedule builder must be updated and saved by an administrator.
 
