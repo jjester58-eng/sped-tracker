@@ -94,11 +94,23 @@ export async function POST(request: Request) {
   const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
   if (adminError || isAdmin !== true) return jsonError("Administrator access is required.", 403);
 
+  const { data: memberships, error: membershipError } = await supabase
+    .from("user_memberships")
+    .select("school_id")
+    .eq("user_id", userData.user.id)
+    .eq("is_active", true)
+    .not("school_id", "is", null);
+  const schoolIds = Array.from(new Set((memberships || []).map((membership) => membership.school_id).filter(Boolean)));
+  if (membershipError || schoolIds.length !== 1) {
+    return jsonError("The schedule assistant needs one verified active school membership.", 403);
+  }
+  const schoolId = schoolIds[0];
+
   const [periodResult, teacherResult, entryResult, inclusionResult] = await Promise.all([
-    supabase.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("is_active", true).order("sort_order").limit(100),
-    supabase.from("teachers").select("id").order("id").limit(500),
-    supabase.from("master_schedule_entries").select("id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,needs_inclusion").eq("school_year", schoolYear).eq("is_active", true).limit(1000),
-    supabase.from("inclusion_assignments").select("schedule_entry_id,inclusion_teacher_id,class_period_id").eq("school_year", schoolYear).limit(1000),
+    supabase.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("school_id", schoolId).eq("is_active", true).order("sort_order").limit(100),
+    supabase.from("teachers").select("id").eq("school_id", schoolId).order("id").limit(500),
+    supabase.from("master_schedule_entries").select("id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,needs_inclusion").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true).limit(1000),
+    supabase.from("inclusion_assignments").select("schedule_entry_id,inclusion_teacher_id,class_period_id").eq("school_id", schoolId).eq("school_year", schoolYear).limit(1000),
   ]);
   if (periodResult.error || teacherResult.error || entryResult.error || inclusionResult.error) {
     return jsonError("Schedule data could not be loaded. Confirm the database setup and administrator policies.", 503);
