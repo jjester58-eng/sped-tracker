@@ -15,9 +15,14 @@ export async function POST(request: Request) {
   const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || token.length > 4096) return jsonError("Sign in as an administrator to use the schedule assistant.", 401);
 
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 16384) return jsonError("The request is too large.", 413);
+
   let body: { question?: unknown; schoolYear?: unknown };
   try {
-    body = await request.json();
+    const rawBody = await request.text();
+    if (rawBody.length > 16384) return jsonError("The request is too large.", 413);
+    body = JSON.parse(rawBody);
   } catch {
     return jsonError("Send a valid JSON request.", 400);
   }
@@ -53,7 +58,12 @@ export async function POST(request: Request) {
   if (periodResult.error || teacherResult.error || entryResult.error || inclusionResult.error) {
     return jsonError("Schedule data could not be loaded. Confirm the database setup and administrator policies.", 503);
   }
-  if ((entryResult.data?.length || 0) >= 1000 || (inclusionResult.data?.length || 0) >= 1000) {
+  if (
+    (periodResult.data?.length || 0) >= 100 ||
+    (teacherResult.data?.length || 0) >= 500 ||
+    (entryResult.data?.length || 0) >= 1000 ||
+    (inclusionResult.data?.length || 0) >= 1000
+  ) {
     return jsonError("The schedule is too large to summarize safely in one request.", 422);
   }
 
