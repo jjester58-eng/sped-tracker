@@ -115,8 +115,6 @@ The student course-planning assistant is shown during an open course-selection w
 
 The route is disabled unless the server environment variable `STUDENT_COURSE_AI_APPROVED=true` is explicitly configured. Keep it disabled until district approval covers the provider, data handling, and student access. Student context is sent to Vercel AI Gateway with zero data retention and prompt-training disallowed; AI Gateway may reject requests if no eligible provider/account configuration is available. Set the server-only `AI_GATEWAY_API_KEY` (or configured Vercel OIDC) and optional `SPED_TRACKER_AI_MODEL` as above.
 
-The inclusion-support progress and IEP-goal assistant is not implemented in this change. It needs verified staff-to-student authorization and a vetted workflow before any progress or IEP records are sent to a model.
-
 
 ### Inclusion progress and IEP drafting assistant
 
