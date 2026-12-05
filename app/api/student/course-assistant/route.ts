@@ -23,6 +23,15 @@ function nextGrade(value: string | null) {
   return Number.isFinite(number) ? String(Math.min(12, number + 1)) : grade;
 }
 
+function isValidSchoolYear(value: string) {
+  const match = value.match(/^(20\d{2})-(\d{2}|20\d{2})$/);
+  if (!match) return false;
+  const startYear = Number(match[1]);
+  const expectedEndYear = startYear + 1;
+  const endYear = match[2].length === 2 ? Number(String(expectedEndYear).slice(-2)) : Number(match[2]);
+  return endYear === expectedEndYear;
+}
+
 function containsStudentName(question: string, name: string) {
   const normalizedName = name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (!normalizedName) return false;
@@ -56,7 +65,7 @@ export async function POST(request: Request) {
   const question = typeof body.question === "string" ? body.question.trim() : "";
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
   if (!question || question.length > 1000) return jsonError("Enter a question of 1,000 characters or fewer.", 400);
-  if (!/^20\d{2}-\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
+  if (!isValidSchoolYear(schoolYear)) return jsonError("Choose a valid school year.", 400);
   if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) || /(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b/.test(question) || /\b(?:student|my)\s+(?:id|name)\b/i.test(question) || /\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/i.test(question)) {
     return jsonError("Remove email addresses, phone numbers, student IDs, and other identifying details from your question.", 400);
   }
