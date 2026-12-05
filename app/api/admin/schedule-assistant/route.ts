@@ -73,7 +73,7 @@ export async function POST(request: Request) {
   const demandText = demandRows.flatMap((row) => row ? [row.section, row.item, row.aDay, row.bDay] : []).filter(Boolean).join(" ");
   const sensitivePattern = /\b(iep|accommodation|progress note|disability|diagnosis|goal|student\s+(name|id|email|phone|record|profile|data)|pupil\s+(name|id|email|phone|record|profile|data))\b/i;
   const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-  const phonePattern = /(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b;
+  const phonePattern = /(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b/;
   if ([question, demandText].some((value) => sensitivePattern.test(value) || emailPattern.test(value) || phonePattern.test(value))) {
     return jsonError("This assistant is limited to schedule data. Remove student or personal details and ask about periods, staffing, rooms, course demand, or inclusion coverage.", 400);
   }
