@@ -1,6 +1,6 @@
 # SPED Tracker AI Assistant: Working Design
 
-**Status:** Provisional. Based on the three audiences described in the project discussion; refine this with the user's feature list before implementation.
+**Status:** Provisional. The target audiences are administrators building schedules, inclusion support staff reviewing student data and drafting IEP goals, and students planning next year's classes. Map the user's feature list into these workflows before implementation.
 
 ## Purpose
 
@@ -15,7 +15,7 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 - Use explicit constraints for rules that must never be violated; use the model to interpret requests, propose options, and explain tradeoffs.
 - Show conflicts and unresolved constraints. Require administrator approval before writing a schedule.
 
-**Open:** The repository currently has class periods and class names, but no evident course catalog, section capacity, room/staff availability, schedule constraints, or schedule-building workflow. Confirm which schedule the list refers to and which rules are hard requirements.
+**Repository context:** The connected schedule branch has a master schedule, teacher availability, inclusion assignments, and a course-demand/staffing worksheet. The student-planning branch has a local demo planner and staff-planning prototype. These branches are not in `main`; course catalog, section requests, student records, and rules still need to be confirmed against the user's list and the live schema. Keep schedule feasibility checks deterministic.
 
 ### Inclusion support review and IEP goal drafting
 
@@ -24,7 +24,7 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 - Link each draft to the evidence used and flag missing information instead of inventing it.
 - Keep drafts editable and require qualified staff review and an explicit save action. Do not silently change an IEP.
 
-**Open:** Confirm the goal format, data sources, authorized caseload model, and whether draft text should be stored in the app.
+**Open:** Confirm the goal format, progress data sources, staff-to-student/caseload permissions, and whether draft text should be stored in the app. Do not assume access to every student for every inclusion support user.
 
 ### Student course planning
 
@@ -33,7 +33,7 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 - Do not expose IEPs, accommodations, teacher observations, or other students' records in this workflow.
 - Present recommendations as options for discussion with a counselor; require student/counselor confirmation before submission.
 
-**Open:** Confirm how students sign in, what course-planning information is available, whether counselors approve requests, and what graduation rules apply.
+**Open:** Confirm how students sign in, what course-planning information is available, whether counselors approve requests, and what graduation rules apply. Student course planning must not inherit staff access or query IEP/progress data.
 
 ## Security and data boundaries
 
@@ -56,7 +56,7 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 
 - The default `main` branch is a weekly progress tracker; its CSV uploader advertises a `schedule` column but does not persist it.
 - Schedule work already exists on feature branches. `feature/connected-master-schedule` has Supabase-backed master schedule and inclusion assignment pages plus `supabase/setup_master_schedule.sql`. PR #2 merged that work into `feature/student-scheduler-baseline`, not into `main`.
-- The connected schedule SQL enables RLS and limits schedule table access to `public.is_admin()`. The README calls Inclusion Support administrator-only, but the page currently sets `authorized` to true on mount. The UI role check and database policies need to agree; RLS must remain the actual access boundary.
+- The connected schedule SQL enables RLS and limits schedule table access to `public.is_admin()`. The pages previously set `authorized` to true on mount; draft PR #6 adds a fail-closed session and `is_admin()` check to the master schedule and Inclusion Support UI. RLS must remain the actual access boundary, and the SQL setup still must be applied and checked in the production project.
 - `feature/student-scheduler-baseline` includes staff planning and student schedule pages backed by fictional browser-local demo data. The student page explicitly says it has no login; it is not a production student account or course-request system.
 - The connected branch's package manifest has no AI SDK dependency or API route. The repository does not yet show an AI assistant.
 - PR #2 says the schedule SQL was not applied to the live Supabase project. Vercel's `edutrack` production and preview settings point to the same Supabase project, but that project is not available in the connected Supabase account. The checked-in `.env.local.example` points to a different project reference, so verify which project local development should use.
