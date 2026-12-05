@@ -3,7 +3,25 @@
 import { FormEvent, useState } from "react";
 import { useSupabase } from "@/lib/useSupabase";
 
-export default function ScheduleAssistant({ schoolYear }: { schoolYear: string }) {
+type ScheduleDemandRow = {
+  section: string;
+  item: string;
+  aDay: string;
+  bDay: string;
+  startTime: string;
+  endTime: string;
+  studentRequests: number;
+  targetSize: number;
+  maxSections: number;
+};
+
+export default function ScheduleAssistant({
+  schoolYear,
+  demandRows,
+}: {
+  schoolYear: string;
+  demandRows: ScheduleDemandRow[];
+}) {
   const supabase = useSupabase();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -30,7 +48,7 @@ export default function ScheduleAssistant({ schoolYear }: { schoolYear: string }
           "Content-Type": "application/json",
         },
         cache: "no-store",
-        body: JSON.stringify({ question: prompt, schoolYear }),
+        body: JSON.stringify({ question: prompt, schoolYear, demandRows }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The assistant could not answer right now.");
@@ -47,7 +65,7 @@ export default function ScheduleAssistant({ schoolYear }: { schoolYear: string }
       <div style={{ marginBottom: 14 }}>
         <p style={{ color: "#6d28d9", fontSize: 12, fontWeight: 800, letterSpacing: ".08em", margin: "0 0 5px" }}>AI SCHEDULE ASSISTANT</p>
         <h2 id="schedule-assistant-title" style={{ color: "#1e1b4b", fontSize: 20, margin: "0 0 6px" }}>Ask about this year’s schedule</h2>
-        <p style={{ color: "#4b5563", fontSize: 14, margin: 0 }}>It can review recorded periods, staff assignments, and inclusion coverage for {schoolYear}. Suggestions do not change the schedule.</p>
+        <p style={{ color: "#4b5563", fontSize: 14, margin: 0 }}>It reviews the recorded schedule and the course-demand plan saved in this browser for {schoolYear}. It can flag staffing needs and scheduling questions, but it cannot validate missing school rules or change the schedule.</p>
       </div>
       <form onSubmit={ask}>
         <label htmlFor="schedule-assistant-question" style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 6 }}>What would you like to review?</label>
@@ -64,7 +82,7 @@ export default function ScheduleAssistant({ schoolYear }: { schoolYear: string }
           <button type="submit" disabled={loading || !question.trim()} style={{ background: loading ? "#6b7280" : "#6d28d9", border: 0, borderRadius: 9, color: "white", cursor: loading ? "wait" : "pointer", fontWeight: 700, padding: "10px 14px" }}>
             {loading ? "Reviewing schedule…" : "Ask assistant"}
           </button>
-          <span style={{ color: "#6b7280", fontSize: 12 }}>Only schedule records are retrieved. Your question is sent to AI Gateway; do not include student or personal details.</span>
+          <span style={{ color: "#6b7280", fontSize: 12 }}>Your question and a summary of course labels, schedule slots, and aggregate request counts are sent to AI Gateway. Do not include student or personal details.</span>
         </div>
       </form>
       {error && <p role="alert" style={{ background: "#fef2f2", borderRadius: 8, color: "#991b1b", margin: "14px 0 0", padding: 10 }}>{error}</p>}
