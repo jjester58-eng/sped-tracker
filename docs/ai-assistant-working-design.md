@@ -57,4 +57,4 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 - The current app records weekly progress and uses class periods in the teacher entry flow.
 - The CSV uploader advertises a `schedule` column but does not persist it.
 - The repository does not currently show an AI integration, course catalog, student course-planning flow, or schedule optimizer.
-- The checked-in `supabase.sql` is a limited schema note and does not document RLS policies. The live database could not be inspected because the Supabase projects connected in this session do not match the project URL referenced by the app.
+- The checked-in `supabase.sql` is a limited schema note and does not document RLS policies. The Vercel `edutrack` production and preview settings point to the same Supabase project, but that project is not available in the connected Supabase account. The checked-in `.env.local.example` points to a different project reference, so verify which project local development should use.
