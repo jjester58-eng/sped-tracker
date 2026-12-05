@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSupabase } from "@/lib/useSupabase";
 import styles from "./inclusion.module.css";
 import InclusionProgressAssistant from "./InclusionProgressAssistant";
@@ -96,7 +97,7 @@ export default function InclusionSupportPage() {
   if(!authorized)return <main className={styles.page}><div className={styles.shell}><h1>Administrator access required</h1><p>{error||"Please sign in with an administrator account."}</p></div></main>;
 
   return <main className={styles.page}><div className={styles.shell}>
-    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Inclusion Support</h1><p>Assign support staff to real master-schedule sections and review their complete day.</p></div><label className={styles.year}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{["2026-27","2027-28","2028-29"].map(y=><option key={y}>{y}</option>)}</select></label></header>
+    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Inclusion Support</h1><p>Assign support staff to real master-schedule sections and review their complete day.</p><Link href="/inclusion-support/assistant" style={{color:"#6d28d9",fontWeight:700}}>Open progress review &amp; goal drafting →</Link></div><label className={styles.year}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{["2026-27","2027-28","2028-29"].map(y=><option key={y}>{y}</option>)}</select></label></header>
     <div className={styles.notice}>This workspace shares the same teacher, period, and class-section records as Master Schedule. Inclusion assignments count as teaching time. A period without a schedule record is shown as <strong>Unrecorded</strong>, not assumed available.</div>
     <InclusionProgressAssistant schoolYear={year} />
     <section className={styles.metrics}><div><strong>{teachers.length}</strong><span>Teachers in staff directory</span></div><div><strong>{flagged.length}</strong><span>Classes flagged for review</span></div><div><strong>{assignments.length}</strong><span>Inclusion assignments</span></div><div><strong>{unfilled.length}</strong><span>Flagged without coverage</span></div></section>
