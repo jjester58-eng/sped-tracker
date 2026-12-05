@@ -86,7 +86,7 @@ Before using these pages on a deployment:
 3. Confirm the `class_periods` table contains the campus periods and their correct sort order. The app intentionally does not invent period names or times.
 4. Confirm `teachers` contains the staff directory. Master Schedule and Inclusion Support both use that same list.
 5. In Supabase Data API settings, make sure the new tables are exposed to the Data API if your project uses the newer opt-in table exposure setting. The SQL script grants access to the authenticated role and enables RLS; both controls are required.
-6. Sign in with an administrator account, open Master Schedule, select the school year, and enter the campus schedule. Record Conference, PLC, and Off period blocks explicitly. A blank period is displayed as **Unrecorded**, never automatically as available.
+6. Sign in with an authorized administrator or scheduler account, open Master Schedule, select an accessible school and school year, and enter the campus schedule. Record Conference, PLC, and Off period blocks explicitly. A blank period is displayed as **Unrecorded**, never automatically as available.
 
 ### Shared schedule behavior
 
@@ -99,3 +99,14 @@ Before using these pages on a deployment:
 - The Inclusion Support coverage flag is stored on the shared master-schedule section, not in a separate sample-data list.
 
 The Supabase connection used by the GitHub/Vercel preview must point to the same project as production. The SQL setup must be applied to that project before testing the connected pages.
+
+
+### AI Schedule Assistant
+
+The Schedule Builder includes an advisory assistant for authorized administrators and campus schedulers. Each request verifies the signed-in user and selected school's access on the server. Schedule records are read with the caller's Supabase token, and the database policies also scope them by school. The model receives schedule structure with pseudonymous staff labels and aggregate counts from the browser-local course-demand worksheet. It does not receive student records, staff names, email addresses, or campus notes. The assistant cannot write schedule changes.
+
+The administrator's question and schedule summary are sent to Vercel AI Gateway. Do not include student names, identifiers, IEP details, or other personal information in prompts. The request check rejects common student-data terms and email/phone patterns; it cannot recognize every name or sensitive phrase.
+
+For local development, set the server-only `AI_GATEWAY_API_KEY`. Vercel deployments may use `VERCEL_OIDC_TOKEN` when AI Gateway OIDC is enabled. The model defaults to `openai/gpt-4.1-mini`; set `SPED_TRACKER_AI_MODEL` to override it. Never expose these credentials in a `NEXT_PUBLIC_` variable.
+
+This feature covers schedule planning only. The inclusion progress/IEP assistant and student course-planning assistant are separate workflows and are not implemented in this change.
