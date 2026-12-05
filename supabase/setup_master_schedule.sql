@@ -264,7 +264,7 @@ grant select, insert, update, delete on public.inclusion_assignments to authenti
 -- Student access is derived from a signed-in teacher's active inclusion assignments
 -- joined to that student's active schedule row in the same school, section, and year.
 drop function if exists public.inclusion_ai_students(uuid, text);
-create function public.inclusion_ai_students(
+create or replace function public.inclusion_ai_students(
   p_school_year text
 )
 returns table (student_id uuid, student_name text, grade_level text)
