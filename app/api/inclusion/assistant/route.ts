@@ -75,13 +75,12 @@ export async function POST(request: Request) {
     return jsonError("You do not have an active inclusion assignment for this student and year.", 403);
   }
 
-  const studentList = await supabase.rpc("inclusion_ai_students", {
-    p_school_id: context.schoolId,
-    p_school_year: schoolYear,
-  });
-  // The context RPC intentionally omits student identifiers and names. The user question
-  // is treated as untrusted, and names/identifiers are never added to model context.
-  if (studentList.error) return jsonError("Student access could not be verified.", 403);
+  const assignedStudentName = typeof context.studentName === "string" ? context.studentName : "";
+  if (containsName(question, assignedStudentName)) {
+    return jsonError("Remove the student's name and ask without identifying details.", 400);
+  }
+
+  // The name is used only for this server-side filter and is excluded from model context.
   const safeContext = {
     schoolYear: safeText(context.schoolYear, 12),
     gradeLevel: safeText(context.gradeLevel, 12),
