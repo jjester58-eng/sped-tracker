@@ -1,8 +1,10 @@
 -- SPED Tracker shared master schedule + inclusion support
--- Run this script once in Supabase SQL Editor before using the connected schedule pages.
+-- Review and apply in the intended Supabase environment before using schedule pages.
+-- This script scopes schedule data by school and allows active scheduler memberships.
 
 create table if not exists public.master_schedule_entries (
   id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
   teacher_id uuid not null references public.teachers(id) on delete restrict,
   class_period_id uuid not null references public.class_periods(id) on delete restrict,
   entry_type text not null default 'teaching'
@@ -17,6 +19,7 @@ create table if not exists public.master_schedule_entries (
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   constraint master_schedule_entry_period_year_key unique (id, class_period_id, school_year),
+  constraint master_schedule_entry_school_period_year_key unique (id, school_id, class_period_id, school_year),
   constraint master_schedule_teaching_fields_check check (
     entry_type <> 'teaching' or
     (nullif(trim(course_name), '') is not null and nullif(trim(room), '') is not null)
@@ -33,14 +36,15 @@ create index if not exists master_schedule_period_year_idx
 
 create table if not exists public.inclusion_assignments (
   id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
   schedule_entry_id uuid not null,
   inclusion_teacher_id uuid not null references public.teachers(id) on delete restrict,
   class_period_id uuid not null,
   school_year text not null,
   created_at timestamptz not null default now(),
   constraint inclusion_assignments_section_period_year_fkey
-    foreign key (schedule_entry_id, class_period_id, school_year)
-    references public.master_schedule_entries (id, class_period_id, school_year)
+    foreign key (schedule_entry_id, school_id, class_period_id, school_year)
+    references public.master_schedule_entries (id, school_id, class_period_id, school_year)
     on delete cascade,
   constraint inclusion_teacher_period_year_unique
     unique (inclusion_teacher_id, class_period_id, school_year),
@@ -51,6 +55,66 @@ create table if not exists public.inclusion_assignments (
 create index if not exists inclusion_assignments_year_period_idx
   on public.inclusion_assignments (school_year, class_period_id);
 
+-- Backfill school ownership for databases where these tables already existed.
+alter table public.master_schedule_entries
+  add column if not exists school_id uuid references public.schools(id) on delete cascade;
+update public.master_schedule_entries entry
+set school_id = teacher.school_id
+from public.teachers teacher
+where entry.teacher_id = teacher.id and entry.school_id is null;
+
+alter table public.inclusion_assignments
+  add column if not exists school_id uuid references public.schools(id) on delete cascade;
+update public.inclusion_assignments assignment
+set school_id = entry.school_id
+from public.master_schedule_entries entry
+where assignment.schedule_entry_id = entry.id and assignment.school_id is null;
+
+do $
+begin
+  if exists (
+    select 1
+    from public.master_schedule_entries entry
+    join public.teachers teacher on teacher.id = entry.teacher_id
+    join public.class_periods period on period.id = entry.class_period_id
+    where entry.school_id is null
+       or entry.school_id <> teacher.school_id
+       or entry.school_id <> period.school_id
+  ) then
+    raise exception 'Schedule rows have missing or inconsistent school ownership. Resolve those rows before continuing.';
+  end if;
+
+  if exists (
+    select 1
+    from public.inclusion_assignments assignment
+    join public.master_schedule_entries entry on entry.id = assignment.schedule_entry_id
+    join public.teachers teacher on teacher.id = assignment.inclusion_teacher_id
+    where assignment.school_id is null
+       or assignment.school_id <> entry.school_id
+       or assignment.school_id <> teacher.school_id
+  ) then
+    raise exception 'Inclusion assignments have missing or inconsistent school ownership. Resolve those rows before continuing.';
+  end if;
+end;
+$;
+
+alter table public.master_schedule_entries alter column school_id set not null;
+alter table public.inclusion_assignments alter column school_id set not null;
+
+alter table public.inclusion_assignments
+  drop constraint if exists inclusion_assignments_section_period_year_fkey;
+alter table public.master_schedule_entries
+  drop constraint if exists master_schedule_entry_school_period_year_key;
+alter table public.master_schedule_entries
+  add constraint master_schedule_entry_school_period_year_key
+  unique (id, school_id, class_period_id, school_year);
+alter table public.inclusion_assignments
+  add constraint inclusion_assignments_section_period_year_fkey
+  foreign key (schedule_entry_id, school_id, class_period_id, school_year)
+  references public.master_schedule_entries (id, school_id, class_period_id, school_year)
+  on delete cascade;
+
+
 create or replace function public.validate_inclusion_assignment()
 returns trigger
 language plpgsql
@@ -58,6 +122,7 @@ set search_path = public
 as $$
 declare
   classroom_teacher_id uuid;
+  support_school_id uuid;
   section_type text;
   section_active boolean;
 begin
@@ -65,11 +130,17 @@ begin
     into classroom_teacher_id, section_type, section_active
   from public.master_schedule_entries
   where id = new.schedule_entry_id
+    and school_id = new.school_id
     and class_period_id = new.class_period_id
     and school_year = new.school_year;
 
   if not found or section_type <> 'teaching' or not section_active then
     raise exception 'Inclusion support can only be assigned to an active teaching section.';
+  end if;
+
+  select school_id into support_school_id from public.teachers where id = new.inclusion_teacher_id;
+  if support_school_id is distinct from new.school_id then
+    raise exception 'Inclusion support staff and teaching section must belong to the same school.';
   end if;
 
   if classroom_teacher_id = new.inclusion_teacher_id then
@@ -78,7 +149,8 @@ begin
 
   if exists (
     select 1 from public.master_schedule_entries
-    where teacher_id = new.inclusion_teacher_id
+    where school_id = new.school_id
+      and teacher_id = new.inclusion_teacher_id
       and class_period_id = new.class_period_id
       and school_year = new.school_year
       and is_active = true
@@ -95,15 +167,66 @@ create trigger validate_inclusion_assignment_before_write
 before insert or update on public.inclusion_assignments
 for each row execute function public.validate_inclusion_assignment();
 
+create or replace function public.can_manage_school_schedule(target_school_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select public.is_admin()
+    or exists (
+      select 1
+      from public.user_memberships membership
+      where membership.user_id = auth.uid()
+        and membership.school_id = target_school_id
+        and membership.role = 'scheduler'
+        and membership.is_active = true
+    );
+$;
+
+revoke all on function public.can_manage_school_schedule(uuid) from public, anon;
+grant execute on function public.can_manage_school_schedule(uuid) to authenticated;
+
+alter table public.schools enable row level security;
+alter table public.teachers enable row level security;
+alter table public.class_periods enable row level security;
+
+drop policy if exists "Schedule users read authorized schools" on public.schools;
+create policy "Schedule users read authorized schools"
+on public.schools for select to authenticated
+using ((select public.can_manage_school_schedule(id)));
+
+drop policy if exists "Schedule users read campus teachers" on public.teachers;
+create policy "Schedule users read campus teachers"
+on public.teachers for select to authenticated
+using ((select public.can_manage_school_schedule(school_id)));
+
+drop policy if exists "Schedule users read campus periods" on public.class_periods;
+create policy "Schedule users read campus periods"
+on public.class_periods for select to authenticated
+using ((select public.can_manage_school_schedule(school_id)));
+
 create or replace function public.validate_master_schedule_teacher_period()
 returns trigger
 language plpgsql
 set search_path = public
 as $$
 begin
+  if not exists (
+    select 1 from public.teachers teacher
+    join public.class_periods period on period.id = new.class_period_id
+    where teacher.id = new.teacher_id
+      and teacher.school_id = new.school_id
+      and period.school_id = new.school_id
+  ) then
+    raise exception 'The schedule teacher, period, and school must match.';
+  end if;
+
   if exists (
     select 1 from public.inclusion_assignments
-    where inclusion_teacher_id = new.teacher_id
+    where school_id = new.school_id
+      and inclusion_teacher_id = new.teacher_id
       and class_period_id = new.class_period_id
       and school_year = new.school_year
   ) then
@@ -124,14 +247,14 @@ alter table public.inclusion_assignments enable row level security;
 drop policy if exists "Admins manage master schedule entries" on public.master_schedule_entries;
 create policy "Admins manage master schedule entries"
 on public.master_schedule_entries for all to authenticated
-using ((select public.is_admin()))
-with check ((select public.is_admin()));
+using ((select public.can_manage_school_schedule(school_id)))
+with check ((select public.can_manage_school_schedule(school_id)));
 
 drop policy if exists "Admins manage inclusion assignments" on public.inclusion_assignments;
 create policy "Admins manage inclusion assignments"
 on public.inclusion_assignments for all to authenticated
-using ((select public.is_admin()))
-with check ((select public.is_admin()));
+using ((select public.can_manage_school_schedule(school_id)))
+with check ((select public.can_manage_school_schedule(school_id)));
 
 grant select, insert, update, delete on public.master_schedule_entries to authenticated;
 grant select, insert, update, delete on public.inclusion_assignments to authenticated;
