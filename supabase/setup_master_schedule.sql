@@ -70,7 +70,7 @@ set school_id = entry.school_id
 from public.master_schedule_entries entry
 where assignment.schedule_entry_id = entry.id and assignment.school_id is null;
 
-do $
+do $$
 begin
   if exists (
     select 1
@@ -96,7 +96,7 @@ begin
     raise exception 'Inclusion assignments have missing or inconsistent school ownership. Resolve those rows before continuing.';
   end if;
 end;
-$;
+$$;
 
 alter table public.master_schedule_entries alter column school_id set not null;
 alter table public.inclusion_assignments alter column school_id set not null;
@@ -173,7 +173,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.is_admin()
     or exists (
       select 1
@@ -183,7 +183,7 @@ as $
         and membership.role = 'scheduler'
         and membership.is_active = true
     );
-$;
+$$;
 
 revoke all on function public.can_manage_school_schedule(uuid) from public, anon;
 grant execute on function public.can_manage_school_schedule(uuid) to authenticated;
