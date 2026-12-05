@@ -67,6 +67,8 @@ export async function POST(request: Request) {
 
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || token.length > 4096) return jsonError("Sign in with your school account to use this assistant.", 401);
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 12000) return jsonError("The request is too large.", 413);
 
   let body: { studentId?: unknown; schoolYear?: unknown; question?: unknown };
   try {
