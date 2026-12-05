@@ -205,6 +205,12 @@ export default function DistrictCampusAdministrationPage() {
     if (config.schedule_model === "traditional" && config.cycle_days !== 1) {
       setError("Traditional schedules use a one-day cycle."); return;
     }
+    if (config.rotation_labels.length !== config.cycle_days || config.rotation_labels.some((label) => !label.trim())) {
+      setError("Enter exactly one non-empty rotation label for each day in the schedule cycle."); return;
+    }
+    if (config.max_student_courses_per_cycle !== null && config.max_student_courses_per_cycle > config.periods_per_cycle) {
+      setError("The maximum student course count cannot exceed the periods in a full cycle."); return;
+    }
     setSaving(true); setError(""); setNotice("");
     try {
       const payload = {
