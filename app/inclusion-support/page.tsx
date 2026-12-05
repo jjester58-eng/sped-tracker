@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
 import styles from "./inclusion.module.css";
 
@@ -12,6 +13,7 @@ type ScheduleBlock = { id: string; teacher_id: string; class_period_id: string; 
 
 export default function InclusionSupportPage() {
   const supabase = useSupabase();
+  const router = useRouter();
   const db = supabase as any;
   const [authChecked, setAuthChecked] = useState(false);
   const [authorized, setAuthorized] = useState(false);
@@ -29,8 +31,49 @@ export default function InclusionSupportPage() {
   const [selectedTeacher, setSelectedTeacher] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
 
-  // Inclusion scheduling is intentionally open; authentication is not required to view or use this workspace.
-  useEffect(() => { setAuthorized(true); setAuthChecked(true); }, []);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function verifyAdmin() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        if (!cancelled) {
+          setError("Please sign in with an administrator account.");
+          setAuthChecked(true);
+          router.replace("/admin/login");
+        }
+        return;
+      }
+
+      try {
+        const { data, error: rpcError } = await supabase.rpc("is_admin");
+        if (rpcError) throw rpcError;
+        if (data !== true) {
+          await supabase.auth.signOut();
+          if (!cancelled) {
+            setError("This account is not authorized for administrator access.");
+            setAuthChecked(true);
+            router.replace("/admin/login");
+          }
+          return;
+        }
+        if (!cancelled) {
+          setAuthorized(true);
+          setAuthChecked(true);
+        }
+      } catch {
+        await supabase.auth.signOut();
+        if (!cancelled) {
+          setError("Unable to verify administrator access. Please try again.");
+          setAuthChecked(true);
+          router.replace("/admin/login");
+        }
+      }
+    }
+
+    void verifyAdmin();
+    return () => { cancelled = true; };
+  }, [router, supabase]);
 
   const load = useCallback(async () => {
     if (!authorized) return;
