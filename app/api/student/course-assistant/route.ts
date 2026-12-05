@@ -92,13 +92,18 @@ export async function POST(request: Request) {
 
   const { data: window, error: windowError } = await supabase
     .from("course_selection_windows")
-    .select("id,school_year")
+    .select("id,school_year,opens_at,closes_at")
     .eq("school_id", student.school_id)
     .eq("school_year", schoolYear)
     .eq("is_open", true)
     .limit(1)
     .maybeSingle();
   if (windowError || !window) return jsonError("There is no open course-planning window for that school year.", 404);
+  const now = Date.now();
+  if ((window.opens_at && new Date(window.opens_at).getTime() > now) ||
+      (window.closes_at && new Date(window.closes_at).getTime() < now)) {
+    return jsonError("Course planning is outside the school's open selection dates.", 404);
+  }
 
   const [historyResult, offeringsResult, requestResult] = await Promise.all([
     supabase.from("student_course_history")
