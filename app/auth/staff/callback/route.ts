@@ -36,6 +36,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/login?error=access_not_assigned`);
   }
 
-  const membership = (memberships || []).find((item: any) => item.school_id) || (memberships || [])[0];
   return NextResponse.redirect(`${origin}/dashboard`);
 }
