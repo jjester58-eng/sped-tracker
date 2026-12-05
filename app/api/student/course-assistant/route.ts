@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
   if (!question || question.length > 1000) return jsonError("Enter a question of 1,000 characters or fewer.", 400);
   if (!/^20\d{2}-\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
-  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) || /(?:\+?\d[\s().-]*){8,}/.test(question) || /\b(?:student|my)\s+(?:id|name)\b/i.test(question) || /\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/i.test(question)) {
+  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) || /(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b.test(question) || /\b(?:student|my)\s+(?:id|name)\b/i.test(question) || /\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/i.test(question)) {
     return jsonError("Remove email addresses, phone numbers, student IDs, and other identifying details from your question.", 400);
   }
 
