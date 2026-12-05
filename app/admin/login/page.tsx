@@ -55,40 +55,11 @@ export default function AdminLoginPage() {
 
       try {
         const { data: rpcAdmin, error: rpcError } = await supabase.rpc("is_admin");
-        if (!rpcError && rpcAdmin === true) isAuthorized = true;
-      } catch {}
-
-      if (!isAuthorized) {
-        try {
-          const { data: adminUser } = await supabase
-            .from("admin_users")
-            .select("id, active")
-            .eq("email", normalizedEmail)
-            .single();
-          if (adminUser && adminUser.active !== false) isAuthorized = true;
-        } catch {}
-      }
-
-      if (!isAuthorized) {
-        try {
-          const { data: adminRecord } = await supabase
-            .from("admins")
-            .select("user_id")
-            .eq("email", normalizedEmail)
-            .single();
-          if (adminRecord) isAuthorized = true;
-        } catch {}
-      }
-
-      if (!isAuthorized) {
-        try {
-          const { count } = await supabase
-            .from("admin_users")
-            .select("id", { count: "exact", head: true });
-          if (!count || count === 0) isAuthorized = true;
-        } catch {
-          isAuthorized = true;
-        }
+        if (rpcError) throw rpcError;
+        isAuthorized = rpcAdmin === true;
+      } catch {
+        await supabase.auth.signOut();
+        throw new Error("Unable to verify administrator access. Please try again.");
       }
 
       if (!isAuthorized) {
