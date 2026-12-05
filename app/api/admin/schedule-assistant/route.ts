@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const gatewayKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+  const gatewayKey = process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
   if (!supabaseUrl || !supabaseKey) return jsonError("The schedule data connection is not configured.", 503);
   if (!gatewayKey) return jsonError("The AI service is not configured. Add AI_GATEWAY_API_KEY or enable Vercel OIDC for this deployment.", 503);
 
