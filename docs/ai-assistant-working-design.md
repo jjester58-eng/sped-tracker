@@ -54,7 +54,9 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 
 ## Repository findings
 
-- The current app records weekly progress and uses class periods in the teacher entry flow.
-- The CSV uploader advertises a `schedule` column but does not persist it.
-- The repository does not currently show an AI integration, course catalog, student course-planning flow, or schedule optimizer.
-- The checked-in `supabase.sql` is a limited schema note and does not document RLS policies. The Vercel `edutrack` production and preview settings point to the same Supabase project, but that project is not available in the connected Supabase account. The checked-in `.env.local.example` points to a different project reference, so verify which project local development should use.
+- The default `main` branch is a weekly progress tracker; its CSV uploader advertises a `schedule` column but does not persist it.
+- Schedule work already exists on feature branches. `feature/connected-master-schedule` has Supabase-backed master schedule and inclusion assignment pages plus `supabase/setup_master_schedule.sql`. PR #2 merged that work into `feature/student-scheduler-baseline`, not into `main`.
+- The connected schedule SQL enables RLS and limits schedule table access to `public.is_admin()`. The README calls Inclusion Support administrator-only, but the page currently sets `authorized` to true on mount. The UI role check and database policies need to agree; RLS must remain the actual access boundary.
+- `feature/student-scheduler-baseline` includes staff planning and student schedule pages backed by fictional browser-local demo data. The student page explicitly says it has no login; it is not a production student account or course-request system.
+- The connected branch's package manifest has no AI SDK dependency or API route. The repository does not yet show an AI assistant.
+- PR #2 says the schedule SQL was not applied to the live Supabase project. Vercel's `edutrack` production and preview settings point to the same Supabase project, but that project is not available in the connected Supabase account. The checked-in `.env.local.example` points to a different project reference, so verify which project local development should use.
