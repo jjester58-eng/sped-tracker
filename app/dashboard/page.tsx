@@ -32,6 +32,7 @@ export default function WorkspaceDashboard() {
   const [campus, setCampus] = useState("Weatherford High School");
   const [dragged, setDragged] = useState<string | null>(null);
   const [deadline, setDeadline] = useState("2027-04-12");
+  const [phaseDates, setPhaseDates] = useState<Record<string, string>>({});
   const [showCalendar, setShowCalendar] = useState(false);
   const [showBoard, setShowBoard] = useState(true);
 
@@ -39,6 +40,18 @@ export default function WorkspaceDashboard() {
   const completed = required.filter(t => t.status === "Complete").length;
   const percent = required.length ? Math.round(completed / required.length * 100) : 0;
   const blocked = tasks.filter(t => t.status === "Blocked").length;
+  const suggestedPhaseDates = useMemo(() => {
+    const dates: Record<string, string> = {};
+    const cursor = new Date(`${deadline}T12:00:00`);
+    for (let i = phases.length - 1; i >= 0; i -= 1) {
+      const [name, estimate] = phases[i];
+      dates[name] = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+      const [minimum, maximum] = estimate.match(/\\d+/g)?.map(Number) ?? [1, 1];
+      cursor.setDate(cursor.getDate() - Math.round((minimum + maximum) / 2));
+    }
+    return dates;
+  }, [deadline]);
+
   const phaseProgress = useMemo(() => phases.map(([name, estimate]) => {
     const group = required.filter(t => t.phase === name);
     const done = group.filter(t => t.status === "Complete").length;
@@ -90,9 +103,9 @@ export default function WorkspaceDashboard() {
           {showCalendar && <div className="milestone-panel">
             <div className="milestone-panel-head"><div><h3>Scheduling milestones</h3><p>Set the district's own target date. Estimated phase durations are planning guidance.</p></div><label>Master schedule deadline<input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></label></div>
             <div className="milestone-list">
-              {phases.map(([name, estimate], i) => <div className="milestone-row" key={name}><span className="milestone-index">{String(i+1).padStart(2,"0")}</span><strong>{name}</strong><span>{estimate}</span><span className="milestone-date">{i === 9 ? new Date(deadline + "T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}) : "Date to be set"}</span></div>)}
+              {phases.map(([name, estimate], i) => <div className="milestone-row" key={name}><span className="milestone-index">{String(i+1).padStart(2,"0")}</span><strong>{name}</strong><span>{estimate}</span><label className="milestone-date-field"><span className="sr-only">Target date for {name}</span><input type="date" value={phaseDates[name] || suggestedPhaseDates[name] || deadline} onChange={e => setPhaseDates(current => ({ ...current, [name]: e.target.value }))} aria-label={`Target date for ${name}`} /></label></div>)}
             </div>
-            <p className="milestone-footnote">The production version will calculate suggested start and finish dates working backward from this deadline, while allowing phases to overlap.</p>
+            <p className="milestone-footnote">Suggested phase target dates are calculated backward from the deadline using the midpoint of each estimate. You can change any date; real scheduling phases may overlap.</p>
           </div>}
 
           {showBoard && <div className="kanban-board">
