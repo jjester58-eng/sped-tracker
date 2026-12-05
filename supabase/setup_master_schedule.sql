@@ -296,8 +296,9 @@ as $$
   where teacher.user_id = auth.uid()
     and teacher.is_active = true
     and assignment.school_year = p_school_year
-  order by student.name;
-$$;
+  order by student.name
+  limit 501;
+$;
 
 create or replace function public.get_inclusion_ai_context(
   p_student_id uuid,
