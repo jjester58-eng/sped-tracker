@@ -40,17 +40,32 @@ export default function AdminPage() {
       try {
         const {
           data: { session },
+          error: sessionError,
         } = await supabase.auth.getSession();
 
-        if (!session) {
-          router.push("/admin/login");
+        if (sessionError || !session) {
+          setAuthorized(false);
+          setAuthChecked(true);
+          router.replace("/admin/login");
+          return;
+        }
+
+        const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
+        if (adminError || isAdmin !== true) {
+          await supabase.auth.signOut();
+          setAuthorized(false);
+          setAuthChecked(true);
+          router.replace("/admin/login");
           return;
         }
 
         setAuthorized(true);
         setAuthChecked(true);
       } catch {
-        router.push("/admin/login");
+        await supabase.auth.signOut();
+        setAuthorized(false);
+        setAuthChecked(true);
+        router.replace("/admin/login");
       }
     };
 
