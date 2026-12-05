@@ -22,7 +22,11 @@ export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
     if (rawBody.length > 16384) return jsonError("The request is too large.", 413);
-    body = JSON.parse(rawBody);
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonError("Send a valid JSON object.", 400);
+    }
+    body = parsed as { question?: unknown; schoolYear?: unknown };
   } catch {
     return jsonError("Send a valid JSON request.", 400);
   }
@@ -30,6 +34,11 @@ export async function POST(request: Request) {
   const question = typeof body.question === "string" ? body.question.trim() : "";
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
   if (!question || question.length > 1200) return jsonError("Enter a question of 1,200 characters or fewer.", 400);
+  if (/\\b(student|pupil|iep|accommodation|progress note|disability|diagnosis|goal)\\b/i.test(question) ||
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(question) ||
+      /(?:\\+?\\d[\\s().-]*){8,}/.test(question)) {
+    return jsonError("This assistant is limited to schedule data. Remove student or personal details and ask about periods, staffing, rooms, or inclusion coverage.", 400);
+  }
   if (!/^20\d{2}-\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
