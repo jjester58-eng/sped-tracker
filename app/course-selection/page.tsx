@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
+import CoursePlanningAssistant from "./CoursePlanningAssistant";
 
 type Student = { id:string; school_id:string; name:string; grade_level:string|null; student_email:string|null };
 type History = { id:string; course_name:string; course_code:string|null; subject:string|null; school_year:string; final_grade:number|null; credits_earned:number; completion_status:string };
@@ -21,8 +22,8 @@ const advanced=(name:string)=>/\b(ap|pre[ -]?ap|honors|advanced)\b/i.test(name);
 const subjectKey=(o:Offering)=>String(o.subject||o.department||"Other").trim()||"Other";
 const isMath=(o:Offering)=>/math|algebra|geometry|calculus/i.test(String(o.subject||"")+" "+String(o.department||"")+" "+o.course_name);
 const numericGrade=(value:string|null)=>{const n=Number.parseInt(value||"",10);return Number.isFinite(n)?n:null;};
-const gradeAllowed=(levels:string[]|null|undefined,grade:string)=>{if(!levels?.length)return true;const target=Number.parseInt(grade,10);return levels.some(level=>{const clean=String(level).trim();if(clean===grade)return true;const range=clean.match(/^(\\d+)\\s*[-–]\\s*(\\d+)$/);return Boolean(range&&Number.isFinite(target)&&target>=Number(range[1])&&target<=Number(range[2]));});};
-const normalizedCourse=(name:string)=>name.toLowerCase().replace(/\\b(pre[ -]?ap|ap|honors|advanced)\\b/g,"").replace(/[^a-z0-9]/g,"").trim();
+const gradeAllowed=(levels:string[]|null|undefined,grade:string)=>{if(!levels?.length)return true;const target=Number.parseInt(grade,10);return levels.some(level=>{const clean=String(level).trim();if(clean===grade)return true;const range=clean.match(/^(\d+)\s*[-–]\s*(\d+)$/);return Boolean(range&&Number.isFinite(target)&&target>=Number(range[1])&&target<=Number(range[2]));});};
+const normalizedCourse=(name:string)=>name.toLowerCase().replace(/\b(pre[ -]?ap|ap|honors|advanced)\b/g,"").replace(/[^a-z0-9]/g,"").trim();
 
 export default function CourseSelectionPage(){
  const db=useSupabase() as any,router=useRouter();
@@ -43,7 +44,7 @@ export default function CourseSelectionPage(){
   const {data:s,error:studentError}=await db.from("students").select("id,school_id,name,grade_level,student_email").eq("id",claimRow.student_id).single();
   if(studentError)throw studentError;
   setStudent(s as Student);
-  const [{data:h,error:historyError},{data:w,error:windowError},{data:g,error:graduationError}]=await Promise.all([
+  const [{data:h,error:historyError},{data:w,error:windowError}]=await Promise.all([
    db.from("student_course_history").select("id,course_name,course_code,subject,school_year,final_grade,credits_earned,completion_status").eq("student_id",s.id).order("school_year",{ascending:false}),
    db.from("course_selection_windows").select("id,school_year,title,is_open,opens_at,closes_at,elective_choices_allowed,allow_parent_review").eq("school_id",s.school_id).eq("is_open",true).order("school_year",{ascending:false}).limit(1).maybeSingle()
   ]);
@@ -73,6 +74,7 @@ export default function CourseSelectionPage(){
  const eligibleOfferings=useMemo(()=>offerings.filter(o=>gradeAllowed(o.grade_levels,nextGrade)),[offerings,nextGrade]);
  const mathHistory=useMemo(()=>history.filter(h=>/math|algebra|geometry|calculus/i.test(String(h.subject||"")+" "+h.course_name)).sort((a,b)=>b.school_year.localeCompare(a.school_year))[0]||null,[history]);
  const missingRequirements=useMemo(()=>requirements.filter(req=>{const completed=history.filter(h=>{const passed=String(h.completion_status||"").toLowerCase()==="passed"||(h.final_grade!==null&&h.final_grade>=(req.minimum_grade??70));if(!passed)return false;if(req.course_code)return String(h.course_code||"").toLowerCase()===req.course_code.toLowerCase();return String(h.subject||"").toLowerCase().includes(req.subject_area.toLowerCase());});const credits=completed.reduce((sum,h)=>sum+Number(h.credits_earned||0),0);if(req.required_credits&&req.required_credits>0)return credits<req.required_credits;if(req.required_course_count&&req.required_course_count>0)return completed.length<req.required_course_count;return completed.length===0;}),[requirements,history]);
+ const graduationNeed=(offering:Offering)=>missingRequirements.some(req=>req.course_code?String(offering.course_code||"").toLowerCase()===req.course_code.toLowerCase():String(offering.subject||offering.department||"").toLowerCase().includes(req.subject_area.toLowerCase()));
  const needsMathSupport=Boolean(mathHistory&&((mathHistory.final_grade!==null&&mathHistory.final_grade<75)||String(mathHistory.completion_status||"").toLowerCase()==="failed"));
  const mathOptions=eligibleOfferings.filter(isMath);
  const regularMath=mathOptions.filter(o=>!advanced(o.course_name));
@@ -81,7 +83,7 @@ export default function CourseSelectionPage(){
  const groups=useMemo(()=>{const map=new Map<string,Offering[]>();eligibleOfferings.forEach(o=>{const key=subjectKey(o);map.set(key,[...(map.get(key)||[]),o]);});return Array.from(map.entries());},[eligibleOfferings]);
  const isWindowOpen=Boolean(windowInfo?.is_open&&(!windowInfo.opens_at||new Date(windowInfo.opens_at)<=new Date())&&(!windowInfo.closes_at||new Date(windowInfo.closes_at)>=new Date()));
  const electiveCount=Object.values(choices).filter(c=>c.choice_type==="elective").length;
- const canEdit=isWindowOpen&&!["approved","scheduled"].includes(requestStatus);
+ const canEdit=isWindowOpen&&["draft","returned"].includes(requestStatus);
  const setChoice=(id:string,value:string)=>{
   setChoices(current=>{const next={...current};if(value==="none"){delete next[id];return next;}
    const existing=next[id];next[id]={course_offering_id:id,choice_type:value as Choice["choice_type"],preference_rank:existing?.preference_rank||1};return next;});
@@ -124,6 +126,7 @@ export default function CourseSelectionPage(){
      <div><small style={muted}>NEXT YEAR GRADE</small><h3 style={{margin:"5px 0"}}>{nextGrade||"—"}</h3></div>
      <div><small style={muted}>COURSE HISTORY</small><h3 style={{margin:"5px 0"}}>{history.length} course records</h3></div>
     </section>
+    {windowInfo&&isWindowOpen&&<CoursePlanningAssistant schoolYear={windowInfo.school_year}/>}
     {graduationProgress&&<section style={{...panel,marginBottom:16}}><h2 style={{marginTop:0}}>Graduation progress</h2><p style={muted}>{graduationPlan?.plan_name||"Your assigned graduation plan"} · {graduationProgress.school_year}</p><div style={{display:"flex",gap:24,flexWrap:"wrap"}}><b>{graduationProgress.credits_earned} / {graduationProgress.credits_required||graduationPlan?.total_credits_required||"—"} credits earned</b><b>{missingRequirements.length} required areas still need review</b></div>{missingRequirements.length>0&&<ul style={{color:"#475569",lineHeight:1.7}}>{missingRequirements.map(req=><li key={req.id}>{req.requirement_name} ({req.subject_area}){req.course_code?" · "+req.course_code:""}</li>)}</ul>}</section>}
    {!windowInfo?<section style={panel}><h2>No course selection window is open</h2><p style={muted}>Your school has not opened course selection yet. Check back when your counselor announces the registration period.</p></section>:<>
      <section style={{...panel,marginBottom:16}}>
@@ -152,7 +155,7 @@ export default function CourseSelectionPage(){
          const recommended=isMath(o)&&recommendedMath?.id===o.id;
          const advancedAlternative=isMath(o)&&needsMathSupport&&advanced(o.course_name);
          return <article key={o.id} style={{border:"1px solid "+(recommended?"#93c5fd":"#e2e8f0"),borderRadius:12,padding:13,background:recommended?"#eff6ff":"#fff"}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}><b>{o.course_name}</b>{graduationNeed?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>GRADUATION NEED</span>:recommended?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>SUGGESTED</span>:advancedAlternative?<span style={{fontSize:11,fontWeight:800,color:"#92400e"}}>ADVANCED OPTION</span>:null}</div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}><b>{o.course_name}</b>{graduationNeed(o)?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>GRADUATION NEED</span>:recommended?<span style={{fontSize:11,fontWeight:800,color:"#1d4ed8"}}>SUGGESTED</span>:advancedAlternative?<span style={{fontSize:11,fontWeight:800,color:"#92400e"}}>ADVANCED OPTION</span>:null}</div>
           <p style={{...muted,fontSize:".8rem",margin:"5px 0"}}>{o.course_code||"No course code"} · {o.credit??"Credit TBD"} credits</p>
           {o.prerequisites&&<p style={{...muted,fontSize:".8rem",margin:"5px 0"}}>Prerequisite: {o.prerequisites} · Counselor verification may be needed.</p>}
           {canEdit?<select aria-label={"Select "+o.course_name} value={choices[o.id]?.choice_type||"none"} onChange={e=>setChoice(o.id,e.target.value)} style={{width:"100%",padding:9,border:"1px solid #cbd5e1",borderRadius:8,background:"#fff",color:"#0f172a",marginTop:8}}>
@@ -165,7 +168,7 @@ export default function CourseSelectionPage(){
       {eligibleOfferings.length>0&&<p style={{...muted,fontSize:".82rem",marginTop:12}}>You may choose up to {windowInfo.elective_choices_allowed} electives and list alternate choices. Prerequisites and graduation requirements must be confirmed by your counselor.</p>}
      </section>
      <section style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-      <div><b>Ready to save your choices?</b><p style={{...muted,margin:"4px 0 0"}}>You can edit selections until the registration window closes. Submission sends them to your counselor for review.</p></div>
+      <div><b>Ready to save your choices?</b><p style={{...muted,margin:"4px 0 0"}}>Draft and returned requests can be edited while the window is open. After submission, your choices are locked until a counselor returns the request.</p></div>
       <div style={{display:"flex",gap:9}}><button disabled={!canEdit||saving} style={{...button,background:"#475569",opacity:canEdit?1:.5}} onClick={()=>save(false)}>{saving?"Saving…":"Save choices"}</button><button disabled={!canEdit||saving} style={{...button,opacity:canEdit?1:.5}} onClick={()=>save(true)}>Submit to counselor</button></div>
      </section>
     </>}

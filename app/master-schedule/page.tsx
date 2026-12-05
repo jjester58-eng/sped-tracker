@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
 import styles from "./schedule.module.css";
 import CsvDataTools from "../components/CsvDataTools";
+import ScheduleAssistant from "./ScheduleAssistant";
 
 type Teacher = { id: string; name: string | null; email: string | null };
+type School = { id: string; name: string };
 type Period = { id: string; name: string; sort_order: number | null; start_time: string | null; end_time: string | null };
 type Entry = {
   id: string; teacher_id: string; class_period_id: string; entry_type: "teaching" | "conference" | "plc" | "off";
@@ -52,23 +55,25 @@ function minutesBetween(start: string, end: string) {
   return difference > 0 ? difference : 0;
 }
 
-function BuildScheduleWorkspace({ year }: { year: string }) {
+function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: string }) {
   const [rows, setRows] = useState<DemandRow[]>([]);
-  const [ready, setReady] = useState(false);
+  const demandKey = `${DEMAND_STORAGE_KEY}-${schoolId}-${year}`;
+  const [loadedKey, setLoadedKey] = useState("");
 
   useEffect(() => {
+    setLoadedKey("");
     try {
-      const saved = window.localStorage.getItem(`${DEMAND_STORAGE_KEY}-${year}`);
+      const saved = window.localStorage.getItem(demandKey);
       setRows(saved ? JSON.parse(saved) as DemandRow[] : []);
     } catch {
       setRows([]);
     }
-    setReady(true);
-  }, [year]);
+    setLoadedKey(demandKey);
+  }, [demandKey]);
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem(`${DEMAND_STORAGE_KEY}-${year}`, JSON.stringify(rows));
-  }, [rows, ready, year]);
+    if (loadedKey === demandKey) window.localStorage.setItem(demandKey, JSON.stringify(rows));
+  }, [rows, loadedKey, demandKey]);
 
   const demandCsvHeaders = ["Section","Item / Course / Role","A Day Slot","B Day Slot","Start Time","End Time","Student Requests","Target Class Size","Max Sections (6-of-8 Load)","Campus / Travel / Lunch Notes"];
   function importDemandCsv(records:Record<string,string>[],mode:"append"|"replace"){
@@ -91,7 +96,14 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
     return result;
   }, { requests: 0, sections: 0, fte: 0 });
 
-  return <section className={styles.panel}>
+  return <>
+    <ScheduleAssistant schoolId={schoolId} schoolYear={year} demandRows={rows.filter(row => row.item.trim() || row.section.trim()).map(row => ({
+      section: row.section, item: row.item, aDay: row.aDay, bDay: row.bDay, startTime: row.startTime, endTime: row.endTime,
+      studentRequests: Math.max(0, Math.trunc(Number(row.studentRequests) || 0)),
+      targetSize: Math.max(0, Math.trunc(Number(row.targetSize) || 0)),
+      maxSections: Math.max(0, Math.trunc(Number(row.maxSections) || 0)),
+    }))} />
+    <section className={styles.panel}>
     <div className={styles.panelHeading}>
       <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
       <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => setRows(current => [...current, makeDemandRow()])}>＋ Add course / role</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
@@ -137,13 +149,17 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
       </table>
     </div>
     <p className={styles.demandFootnote}>Sections Needed = Student Requests ÷ Target Class Size, rounded up. Staff FTE Needed = Sections Needed ÷ Max Sections. A zero or blank target prevents section calculations.</p>
-  </section>;
+  </section>
+  </>;
 }
 
 export default function MasterSchedulePage() {
   const supabase = useSupabase();
+  const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [schools, setSchools] = useState<School[]>([]);
+  const [schoolId, setSchoolId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -171,17 +187,57 @@ export default function MasterSchedulePage() {
 
   const db = supabase as any;
 
-  // Master schedule is intentionally open; authentication is not required to view or use this workspace.
-  useEffect(() => { setAuthorized(true); setAuthChecked(true); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    async function verifyScheduleAccess() {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        if (!cancelled) { setError("Please sign in with an authorized schedule account."); setAuthChecked(true); router.replace("/login"); }
+        return;
+      }
+      const [{ data: isAdmin, error: adminError }, { data: memberships, error: membershipError }] = await Promise.all([
+        supabase.rpc("is_admin"),
+        db.from("user_memberships").select("role,school_id,is_active").eq("user_id", user.id).eq("is_active", true),
+      ]);
+      if (adminError || membershipError) {
+        if (!cancelled) { setError("Unable to verify schedule access. Contact your administrator."); setAuthChecked(true); }
+        return;
+      }
+      const canSchedule = (memberships || []).some((membership: { role: string; is_active: boolean }) => membership.is_active && membership.role === "scheduler");
+      if (!cancelled) {
+        setAuthorized(isAdmin === true || canSchedule);
+        setAuthChecked(true);
+        if (isAdmin !== true && !canSchedule) setError("This account is not authorized to build schedules.");
+      }
+    }
+    void verifyScheduleAccess();
+    return () => { cancelled = true; };
+  }, [db, router, supabase]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    let cancelled = false;
+    async function loadSchools() {
+      const { data, error: schoolsError } = await db.from("schools").select("id,name").eq("is_active", true).order("name");
+      if (cancelled) return;
+      if (schoolsError) { setError("Unable to load schools you are authorized to schedule."); setSchools([]); setSchoolId(""); return; }
+      const available = (data || []) as School[];
+      setSchools(available);
+      if (!available.length) { setError("No active school is available to this account."); setSchoolId(""); return; }
+      setSchoolId(current => available.some(school => school.id === current) ? current : available[0].id);
+    }
+    void loadSchools();
+    return () => { cancelled = true; };
+  }, [authorized, db]);
 
   const load = useCallback(async () => {
-    if (!authorized) return;
+    if (!authorized || !schoolId) return;
     setLoading(true); setError("");
     const [teacherResult, periodResult, entryResult, inclusionResult] = await Promise.all([
-      db.from("teachers").select("id,name,email").order("name"),
-      db.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("is_active", true).order("sort_order"),
-      db.from("master_schedule_entries").select("id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,is_active").eq("school_year", year).eq("is_active", true),
-      db.from("inclusion_assignments").select("id,schedule_entry_id,inclusion_teacher_id,school_year").eq("school_year", year),
+      db.from("teachers").select("id,name,email").eq("school_id", schoolId).order("name"),
+      db.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("school_id", schoolId).eq("is_active", true).order("sort_order"),
+      db.from("master_schedule_entries").select("id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,is_active").eq("school_id", schoolId).eq("school_year", year).eq("is_active", true),
+      db.from("inclusion_assignments").select("id,schedule_entry_id,inclusion_teacher_id,school_year").eq("school_id", schoolId).eq("school_year", year),
     ]);
     const firstError = teacherResult.error || periodResult.error || entryResult.error || inclusionResult.error;
     if (firstError) setError(firstError.message || "Unable to load schedule data. Apply the master schedule database setup script first if these tables are not yet available.");
@@ -190,7 +246,7 @@ export default function MasterSchedulePage() {
     setEntries(entryResult.data || []);
     setInclusions(inclusionResult.data || []);
     setLoading(false);
-  }, [authorized, year]);
+  }, [authorized, schoolId, year]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -241,13 +297,14 @@ export default function MasterSchedulePage() {
 
   async function addEntry(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!schoolId) { setError("Choose a school."); return; }
     if (!teacherId || !periodId) { setError("Choose a teacher and period."); return; }
     if (entryType === "teaching" && (!course.trim() || !room.trim())) { setError("Teaching entries need a course and classroom."); return; }
     if (entries.some(e => e.teacher_id === teacherId && e.class_period_id === periodId)) { setError("That teacher already has a schedule entry during this period."); return; }
     if (inclusions.some(a => a.inclusion_teacher_id === teacherId && entries.some(e => e.id === a.schedule_entry_id && e.class_period_id === periodId))) { setError("That teacher is already assigned as inclusion support during this period."); return; }
     setSaving(true); setError(""); setSuccess("");
     const { data, error: insertError } = await db.from("master_schedule_entries").insert({
-      teacher_id: teacherId, class_period_id: periodId, entry_type: entryType,
+      school_id: schoolId, teacher_id: teacherId, class_period_id: periodId, entry_type: entryType,
       course_name: entryType === "teaching" ? course.trim() : null,
       subject: entryType === "teaching" ? subject : null,
       department: entryType === "teaching" ? department.trim() || null : null,
@@ -270,15 +327,15 @@ export default function MasterSchedulePage() {
   function sortBy(key: string) { setSort(old => ({ key, direction: old.key === key && old.direction === "asc" ? "desc" : "asc" })); }
 
   if (!authChecked) return <main className={styles.page}><div className={styles.shell}>Checking administrator access…</div></main>;
-  if (!authorized) return <main className={styles.page}><div className={styles.shell}><h1>Administrator access required</h1><p>{error || "Please sign in with an administrator account."}</p></div></main>;
+  if (!authorized) return <main className={styles.page}><div className={styles.shell}><h1>Schedule access required</h1><p>{error || "Please sign in with an authorized schedule account."}</p></div></main>;
 
   return <main className={styles.page}><div className={styles.shell}>
-    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Master Schedule</h1><p>One shared schedule for classroom teachers, availability, and inclusion coverage.</p></div><label className={styles.yearPicker}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{yearOptions.map(y=><option key={y}>{y}</option>)}</select></label></header>
+    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Master Schedule</h1><p>One shared schedule for classroom teachers, availability, and inclusion coverage.</p></div><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><label className={styles.yearPicker}>School<select value={schoolId} onChange={e=>{setSchoolId(e.target.value);setTeachers([]);setPeriods([]);setEntries([]);setInclusions([]);}}>{schools.map(school=><option key={school.id} value={school.id}>{school.name}</option>)}</select></label><label className={styles.yearPicker}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{yearOptions.map(y=><option key={y}>{y}</option>)}</select></label></div></header>
     <div className={styles.tabs}><button className={view==="schedule"?styles.active:""} onClick={()=>setView("schedule")}>Master schedule</button><button className={view==="availability"?styles.active:""} onClick={()=>setView("availability")}>Teacher availability</button><button className={view==="build"?styles.active:""} onClick={()=>setView("build")}>Build Schedule</button></div>
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
     {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{periods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
-    {view==="build" ? <BuildScheduleWorkspace year={year}/> : view==="schedule" ? <>
+    {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId}/> : view==="schedule" ? <>
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Add schedule entry</h2><p>Teaching, conference, PLC, and off-period records all live in the same schedule.</p></div></div>
         <form className={styles.entryForm} onSubmit={addEntry}>
           <label>Entry type<select value={entryType} onChange={e=>setEntryType(e.target.value as Entry["entry_type"])}><option value="teaching">Teaching</option><option value="conference">Conference</option><option value="plc">PLC</option><option value="off">Off period</option></select></label>

@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSupabase } from "@/lib/useSupabase";
 import styles from "./inclusion.module.css";
+import InclusionProgressAssistant from "./InclusionProgressAssistant";
 
-type Teacher = { id: string; name: string | null; email: string | null };
+type Teacher = { id: string; school_id: string; name: string | null; email: string | null };
 type Period = { id: string; name: string; sort_order: number | null };
-type Section = { id: string; teacher_id: string; class_period_id: string; entry_type: string; course_name: string | null; subject: string | null; department: string | null; room: string | null; school_year: string; needs_inclusion: boolean };
+type Section = { id: string; school_id: string; teacher_id: string; class_period_id: string; entry_type: string; course_name: string | null; subject: string | null; department: string | null; room: string | null; school_year: string; needs_inclusion: boolean };
 type Assignment = { id: string; schedule_entry_id: string; inclusion_teacher_id: string; class_period_id: string; school_year: string };
 type ScheduleBlock = { id: string; teacher_id: string; class_period_id: string; entry_type: string; course_name: string | null; room: string | null };
 
@@ -36,9 +38,9 @@ export default function InclusionSupportPage() {
     if (!authorized) return;
     setLoading(true); setError("");
     const [t,p,s,b,a] = await Promise.all([
-      db.from("teachers").select("id,name,email").order("name"),
+      db.from("teachers").select("id,school_id,name,email").order("name"),
       db.from("class_periods").select("id,name,sort_order").eq("is_active",true).order("sort_order"),
-      db.from("master_schedule_entries").select("id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,school_year,needs_inclusion").eq("school_year",year).eq("is_active",true).eq("entry_type","teaching"),
+      db.from("master_schedule_entries").select("id,school_id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,school_year,needs_inclusion").eq("school_year",year).eq("is_active",true).eq("entry_type","teaching"),
       db.from("master_schedule_entries").select("id,teacher_id,class_period_id,entry_type,course_name,room").eq("school_year",year).eq("is_active",true),
       db.from("inclusion_assignments").select("id,schedule_entry_id,inclusion_teacher_id,class_period_id,school_year").eq("school_year",year),
     ]);
@@ -74,7 +76,7 @@ export default function InclusionSupportPage() {
     const supportConflict=assignments.some(a=>a.inclusion_teacher_id===selectedTeacher&&a.class_period_id===section.class_period_id&&a.schedule_entry_id!==section.id);
     if(conflict||supportConflict){setError("Scheduling conflict: this inclusion teacher already has a teaching assignment during that period.");return;}
     setSaving(true);setError("");setNotice("");
-    const {data,error:insertError}=await db.from("inclusion_assignments").insert({schedule_entry_id:section.id,inclusion_teacher_id:selectedTeacher,class_period_id:section.class_period_id,school_year:year}).select("id,schedule_entry_id,inclusion_teacher_id,class_period_id,school_year").single();
+    const {data,error:insertError}=await db.from("inclusion_assignments").insert({school_id:section.school_id,schedule_entry_id:section.id,inclusion_teacher_id:selectedTeacher,class_period_id:section.class_period_id,school_year:year}).select("id,schedule_entry_id,inclusion_teacher_id,class_period_id,school_year").single();
     if(insertError)setError(insertError.message);
     else{setAssignments(old=>[...old,data]);setNotice(`${teacherName(selectedTeacher)} assigned to ${section.course_name}, ${periodName(section.class_period_id)}.`);}
     setSaving(false);
@@ -95,14 +97,15 @@ export default function InclusionSupportPage() {
   if(!authorized)return <main className={styles.page}><div className={styles.shell}><h1>Administrator access required</h1><p>{error||"Please sign in with an administrator account."}</p></div></main>;
 
   return <main className={styles.page}><div className={styles.shell}>
-    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Inclusion Support</h1><p>Assign support staff to real master-schedule sections and review their complete day.</p></div><label className={styles.year}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{["2026-27","2027-28","2028-29"].map(y=><option key={y}>{y}</option>)}</select></label></header>
+    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Inclusion Support</h1><p>Assign support staff to real master-schedule sections and review their complete day.</p><Link href="/inclusion-support/assistant" style={{color:"#6d28d9",fontWeight:700}}>Open progress review &amp; goal drafting →</Link></div><label className={styles.year}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{["2026-27","2027-28","2028-29"].map(y=><option key={y}>{y}</option>)}</select></label></header>
     <div className={styles.notice}>This workspace shares the same teacher, period, and class-section records as Master Schedule. Inclusion assignments count as teaching time. A period without a schedule record is shown as <strong>Unrecorded</strong>, not assumed available.</div>
+    <InclusionProgressAssistant schoolYear={year} />
     <section className={styles.metrics}><div><strong>{teachers.length}</strong><span>Teachers in staff directory</span></div><div><strong>{flagged.length}</strong><span>Classes flagged for review</span></div><div><strong>{assignments.length}</strong><span>Inclusion assignments</span></div><div><strong>{unfilled.length}</strong><span>Flagged without coverage</span></div></section>
     <nav className={styles.tabs}><button className={tab==="assign"?styles.active:""} onClick={()=>setTab("assign")}>Assignments</button><button className={tab==="schedules"?styles.active:""} onClick={()=>setTab("schedules")}>Teacher schedules</button><button className={tab==="coverage"?styles.active:""} onClick={()=>setTab("coverage")}>Class coverage</button></nav>
     {error&&<div className={styles.error} role="alert">{error}</div>}{notice&&<div className={styles.success} role="status">{notice}</div>}
     {loading?<p className={styles.empty}>Loading schedule data…</p>:<>
       {tab==="assign"&&<section className={styles.panel}><div className={styles.sectionHeading}><div><h2>Assign inclusion support</h2><p>Choose a classroom section and an inclusion teacher. Conflicts are checked against both regular teaching and existing inclusion assignments.</p></div></div>
-        <div className={styles.assignForm}><label>Inclusion teacher<select value={selectedTeacher} onChange={e=>setSelectedTeacher(e.target.value)}><option value="">Choose teacher</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label><label>Class section<select value={selectedSection} onChange={e=>setSelectedSection(e.target.value)}><option value="">Choose class</option>{sections.map(s=><option key={s.id} value={s.id}>{periodName(s.class_period_id)} · {s.course_name} · {teacherName(s.teacher_id)}</option>)}</select></label><button disabled={saving||!selectedTeacher||!selectedSection} onClick={assign}>{saving?"Saving…":"＋ Assign teacher"}</button></div>
+        <div className={styles.assignForm}><label>Inclusion teacher<select value={selectedTeacher} onChange={e=>setSelectedTeacher(e.target.value)}><option value="">Choose teacher</option>{teachers.filter(t=>!selectedSection||t.school_id===sections.find(section=>section.id===selectedSection)?.school_id).map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label><label>Class section<select value={selectedSection} onChange={e=>{const id=e.target.value;setSelectedSection(id);const schoolId=sections.find(section=>section.id===id)?.school_id;if(!teachers.some(teacher=>teacher.id===selectedTeacher&&teacher.school_id===schoolId))setSelectedTeacher(teachers.find(teacher=>teacher.school_id===schoolId)?.id||"");}}><option value="">Choose class</option>{sections.map(s=><option key={s.id} value={s.id}>{periodName(s.class_period_id)} · {s.course_name} · {teacherName(s.teacher_id)}</option>)}</select></label><button disabled={saving||!selectedTeacher||!selectedSection} onClick={assign}>{saving?"Saving…":"＋ Assign teacher"}</button></div>
         <div className={styles.sectionHeading}><div><h2>Current assignments</h2><p>{assigned.length} active inclusion assignments for {year}.</p></div></div>
         <div className={styles.tableWrap}><table><thead><tr><th>Period</th><th>Class</th><th>Classroom teacher</th><th>Room</th><th>Inclusion teacher</th><th></th></tr></thead><tbody>{assigned.sort((a,b)=>(periods.find(p=>p.id===a.section!.class_period_id)?.sort_order||0)-(periods.find(p=>p.id===b.section!.class_period_id)?.sort_order||0)).map(({assignment,section,teacher})=><tr key={assignment.id}><td>{periodName(section!.class_period_id)}</td><td><strong>{section!.course_name}</strong></td><td>{teacherName(section!.teacher_id)}</td><td>{section!.room||"—"}</td><td>{teacher?.name||"Unknown teacher"}</td><td><button className={styles.remove} onClick={()=>removeAssignment(assignment.id)}>Remove</button></td></tr>)}{!assigned.length&&<tr><td colSpan={6} className={styles.empty}>No inclusion assignments recorded yet.</td></tr>}</tbody></table></div>
       </section>}
