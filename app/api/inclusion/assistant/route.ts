@@ -39,9 +39,9 @@ function safeStudentText(value: unknown, limit: number, names: string[]): string
     redacted = redactLiteral(redacted, name);
   }
   return redacted
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[redacted email]")
-    .replace(/\\b[0-9a-f]{8}-[0-9a-f-]{27,}\\b/gi, "[redacted identifier]")
-    .replace(/(?:\\+?\\d[\\s().-]*){8,}/g, "[redacted phone]");
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted email]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted identifier]")
+    .replace(/(?:\+?\d[\s().-]*){8,}/g, "[redacted phone]");
 }
 
 function containsName(question: string, name: string) {");
