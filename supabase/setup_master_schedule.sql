@@ -258,3 +258,141 @@ with check ((select public.can_manage_school_schedule(school_id)));
 
 grant select, insert, update, delete on public.master_schedule_entries to authenticated;
 grant select, insert, update, delete on public.inclusion_assignments to authenticated;
+
+
+-- Secure AI context access for inclusion-support staff.
+-- Student access is derived from a signed-in teacher's active inclusion assignments
+-- joined to that student's active schedule row in the same school, section, and year.
+create or replace function public.inclusion_ai_students(
+  p_school_id uuid,
+  p_school_year text
+)
+returns table (student_id uuid, student_name text, grade_level text)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select distinct student.id, student.name, student.grade_level
+  from public.teachers teacher
+  join public.inclusion_assignments assignment
+    on assignment.inclusion_teacher_id = teacher.id
+   and assignment.school_id = teacher.school_id
+   and assignment.school_year = p_school_year
+  join public.master_schedule_entries section
+    on section.id = assignment.schedule_entry_id
+   and section.school_id = assignment.school_id
+   and section.school_year = assignment.school_year
+   and section.is_active = true
+  join public.student_schedule_entries schedule
+    on schedule.master_schedule_entry_id = section.id
+   and schedule.school_id = section.school_id
+   and schedule.school_year = section.school_year
+   and schedule.is_active = true
+  join public.students student
+    on student.id = schedule.student_id
+   and student.school_id = schedule.school_id
+   and student.is_active = true
+  where teacher.user_id = auth.uid()
+    and teacher.is_active = true
+    and teacher.school_id = p_school_id
+    and assignment.school_year = p_school_year
+  order by student.name;
+$$;
+
+create or replace function public.get_inclusion_ai_context(
+  p_student_id uuid,
+  p_school_year text
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  authorized_school_id uuid;
+  result_context jsonb;
+begin
+  select student.school_id into authorized_school_id
+  from public.teachers teacher
+  join public.inclusion_assignments assignment
+    on assignment.inclusion_teacher_id = teacher.id
+   and assignment.school_id = teacher.school_id
+   and assignment.school_year = p_school_year
+  join public.master_schedule_entries section
+    on section.id = assignment.schedule_entry_id
+   and section.school_id = assignment.school_id
+   and section.school_year = assignment.school_year
+   and section.is_active = true
+  join public.student_schedule_entries schedule
+    on schedule.master_schedule_entry_id = section.id
+   and schedule.school_id = section.school_id
+   and schedule.school_year = section.school_year
+   and schedule.is_active = true
+  join public.students student
+    on student.id = schedule.student_id
+   and student.school_id = schedule.school_id
+   and student.is_active = true
+  where teacher.user_id = auth.uid()
+    and teacher.is_active = true
+    and schedule.student_id = p_student_id
+  limit 1;
+
+  if authorized_school_id is null then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'schoolYear', p_school_year,
+    'gradeLevel', student.grade_level,
+    'goals', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'subject', goal.subject,
+        'goal', left(goal.goal_description, 1800)
+      ) order by goal.goal_number nulls last, goal.created_at)
+      from (
+        select g.subject, g.goal_description, g.goal_number, g.created_at
+        from public.goals g
+        where g.student_id = student.id
+          and g.school_id = authorized_school_id
+          and g.is_active = true
+        order by g.goal_number nulls last, g.created_at
+        limit 20
+      ) goal
+    ), '[]'::jsonb),
+    'progress', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'reviewDate', progress.review_date,
+        'recordedAt', progress.created_at,
+        'goalSubject', goal.subject,
+        'notes', left(progress.progress_notes, 1400),
+        'accommodationsUsed', left(progress.accommodations_used, 500)
+      ) order by progress.created_at desc)
+      from (
+        select wp.review_date, wp.created_at, wp.goal_id, wp.progress_notes, wp.accommodations_used
+        from public.weekly_progress wp
+        where wp.student_id = student.id
+          and wp.school_id = authorized_school_id
+        order by wp.created_at desc
+        limit 60
+      ) progress
+      left join public.goals goal
+        on goal.id = progress.goal_id
+       and goal.school_id = authorized_school_id
+    ), '[]'::jsonb)
+  )
+  into result_context
+  from public.students student
+  where student.id = p_student_id
+    and student.school_id = authorized_school_id
+    and student.is_active = true;
+
+  return result_context;
+end;
+$$;
+
+revoke all on function public.inclusion_ai_students(uuid, text) from public, anon;
+revoke all on function public.get_inclusion_ai_context(uuid, text) from public, anon;
+grant execute on function public.inclusion_ai_students(uuid, text) to authenticated;
+grant execute on function public.get_inclusion_ai_context(uuid, text) to authenticated;
