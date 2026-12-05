@@ -263,8 +263,8 @@ grant select, insert, update, delete on public.inclusion_assignments to authenti
 -- Secure AI context access for inclusion-support staff.
 -- Student access is derived from a signed-in teacher's active inclusion assignments
 -- joined to that student's active schedule row in the same school, section, and year.
-create or replace function public.inclusion_ai_students(
-  p_school_id uuid,
+drop function if exists public.inclusion_ai_students(uuid, text);
+create function public.inclusion_ai_students(
   p_school_year text
 )
 returns table (student_id uuid, student_name text, grade_level text)
@@ -295,7 +295,6 @@ as $$
    and student.is_active = true
   where teacher.user_id = auth.uid()
     and teacher.is_active = true
-    and teacher.school_id = p_school_id
     and assignment.school_year = p_school_year
   order by student.name;
 $$;
@@ -393,7 +392,7 @@ begin
 end;
 $$;
 
-revoke all on function public.inclusion_ai_students(uuid, text) from public, anon;
+revoke all on function public.inclusion_ai_students(text) from public, anon;
 revoke all on function public.get_inclusion_ai_context(uuid, text) from public, anon;
-grant execute on function public.inclusion_ai_students(uuid, text) to authenticated;
+grant execute on function public.inclusion_ai_students(text) to authenticated;
 grant execute on function public.get_inclusion_ai_context(uuid, text) to authenticated;
