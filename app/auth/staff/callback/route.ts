@@ -2,17 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
-function roleDestination(role: string, platformAdmin: boolean) {
-  if (platformAdmin) return "/platform-admin";
-  if (role === "district_admin" || role === "school_admin") return "/admin";
-  if (role === "scheduler") return "/master-schedule";
-  if (role === "counselor") return "/course-selection-admin";
-  if (role === "case_manager") return "/case-manager";
-  if (["teacher", "paraprofessional", "data_entry"].includes(role)) return "/teacher";
-  if (role === "inclusion_support") return "/inclusion-support";
-  return "/";
-}
-
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -48,5 +37,5 @@ export async function GET(request: NextRequest) {
   }
 
   const membership = (memberships || []).find((item: any) => item.school_id) || (memberships || [])[0];
-  return NextResponse.redirect(`${origin}${roleDestination(membership?.role || "viewer", platformAdmin === true)}`);
+  return NextResponse.redirect(`${origin}/dashboard`);
 }
