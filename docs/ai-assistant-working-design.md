@@ -19,8 +19,8 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 
 ### Inclusion support review and IEP goal drafting
 
-- Summarize only progress records the signed-in staff member is allowed to review.
-- Draft measurable goal language from supplied evidence, with baseline, skill, measurement method, criterion, and review window where the source data supports them.
+- Summarize only progress records the signed-in staff member is allowed to review. For data evaluation, show the dates and records used, describe trends cautiously, distinguish recorded observations from interpretation, and call out gaps or conflicting evidence.
+- Draft measurable goal language from supplied evidence, with baseline, skill, measurement method, criterion, and review window where the source data supports them. Do not invent baselines, claim causation, or make eligibility/placement decisions.
 - Link each draft to the evidence used and flag missing information instead of inventing it.
 - Keep drafts editable and require qualified staff review and an explicit save action. Do not silently change an IEP.
 
