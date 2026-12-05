@@ -52,6 +52,15 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 4. Add the three interfaces in the workflows where each audience already works.
 5. Verify authorization at the database and request-handler layers, then validate each role's end-to-end flow using non-production records.
 
+
+
+## Access-control findings to resolve before connecting AI to student records
+
+- On `main`, `app/case-manager/page.tsx` reads the full student list from the browser and filters by an optional case-manager selector. The selector is a display filter, not authorization; the page has no session or role gate.
+- The checked-in `supabase.sql` is schema documentation and defines no RLS policies. It contains `data_entry_assignments`, but the UI's optional case-manager filter does not use that mapping as an authorization boundary.
+- On `main`, the admin page verifies a session but does not independently verify the administrator role; draft PR #4 addresses that UI check. The schedule branch's SQL protects only its new schedule tables and does not establish access rules for student, goal, or progress tables.
+- Until the live database schema, RLS policies, and authenticated staff/student mappings are verified, the AI must not receive student identifiers, IEP content, progress notes, accommodations, or course records. Any service-side handler must check authorization before loading context; client-side filtering is insufficient.
+
 ## Repository findings
 
 - The default `main` branch is a weekly progress tracker; its CSV uploader advertises a `schedule` column but does not persist it.
