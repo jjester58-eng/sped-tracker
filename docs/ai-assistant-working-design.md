@@ -82,7 +82,7 @@ Treat these as three assistants with separate authorization and data boundaries.
 
 - The multi-school foundation branch contains the master schedule, inclusion coverage, and course demand/staffing planning workspace. A draft schedule assistant is on PR #6.
 - The server route checks a signed-in user, calls `is_admin()`, reads schedule data using the caller's Supabase token, and asks for a school ID before loading a school's schedule.
-- The current assistant UI does not send a school ID, and the schedule page does not select or scope by school ID. As currently written, the UI request cannot satisfy the route contract, and the page queries schedule data without the multi-school filter. Resolve this before calling the feature usable.
+- Closed draft PR #6 had a route/UI school-ID mismatch and no multi-school page scoping. Replacement draft PR #7 adds an explicit school selector, school-scoped schedule reads/writes/local demand storage, and server-side school-role checks. Its database setup adds matching school-scoped policies; it still needs a successful current build and review before use.
 - `supabase/setup_master_schedule.sql` does not include the `school_id` columns present in `types/supabase.ts` on the foundation branch. Confirm and reconcile the actual migration before applying it. Do not rely on a client-side school selector as the security boundary.
 
 ### Inclusion support staff
@@ -111,5 +111,5 @@ Treat these as three assistants with separate authorization and data boundaries.
 
 - The default `main` branch is the weekly progress tracker; its case-manager view has the access-control issue described above.
 - The checked-in `supabase.sql` is documentation, not an authoritative migration, and differs from app queries. The schedule setup SQL also needs reconciliation with the multi-school schema.
-- PR #6 is a draft and currently reports merge conflicts against `feature/elevated-multischool-foundation`. Its Vercel Preview build predates the latest school-scoping changes, and its current preview branch lacks configured preview Supabase variables. Do not treat that build as evidence of a functioning schedule assistant.
+- PR #6 was closed because it conflicted with `feature/elevated-multischool-foundation`; replacement PR #7 is an open, mergeable draft against that branch. The latest automatic Vercel build has not yet completed successfully, and its preview branch may lack configured Supabase preview variables. Do not treat a build alone as evidence of working database permissions.
 - The current Vercel production and preview settings were previously observed to use the same Supabase project. Do not point experimental AI workflows at production student records without confirming the intended staging and data-processing setup.
