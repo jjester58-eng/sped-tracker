@@ -22,8 +22,8 @@ const advanced=(name:string)=>/\b(ap|pre[ -]?ap|honors|advanced)\b/i.test(name);
 const subjectKey=(o:Offering)=>String(o.subject||o.department||"Other").trim()||"Other";
 const isMath=(o:Offering)=>/math|algebra|geometry|calculus/i.test(String(o.subject||"")+" "+String(o.department||"")+" "+o.course_name);
 const numericGrade=(value:string|null)=>{const n=Number.parseInt(value||"",10);return Number.isFinite(n)?n:null;};
-const gradeAllowed=(levels:string[]|null|undefined,grade:string)=>{if(!levels?.length)return true;const target=Number.parseInt(grade,10);return levels.some(level=>{const clean=String(level).trim();if(clean===grade)return true;const range=clean.match(/^(\\d+)\\s*[-–]\\s*(\\d+)$/);return Boolean(range&&Number.isFinite(target)&&target>=Number(range[1])&&target<=Number(range[2]));});};
-const normalizedCourse=(name:string)=>name.toLowerCase().replace(/\\b(pre[ -]?ap|ap|honors|advanced)\\b/g,"").replace(/[^a-z0-9]/g,"").trim();
+const gradeAllowed=(levels:string[]|null|undefined,grade:string)=>{if(!levels?.length)return true;const target=Number.parseInt(grade,10);return levels.some(level=>{const clean=String(level).trim();if(clean===grade)return true;const range=clean.match(/^(\d+)\s*[-–]\s*(\d+)$/);return Boolean(range&&Number.isFinite(target)&&target>=Number(range[1])&&target<=Number(range[2]));});};
+const normalizedCourse=(name:string)=>name.toLowerCase().replace(/\b(pre[ -]?ap|ap|honors|advanced)\b/g,"").replace(/[^a-z0-9]/g,"").trim();
 
 export default function CourseSelectionPage(){
  const db=useSupabase() as any,router=useRouter();
@@ -126,7 +126,7 @@ export default function CourseSelectionPage(){
      <div><small style={muted}>NEXT YEAR GRADE</small><h3 style={{margin:"5px 0"}}>{nextGrade||"—"}</h3></div>
      <div><small style={muted}>COURSE HISTORY</small><h3 style={{margin:"5px 0"}}>{history.length} course records</h3></div>
     </section>
-    {windowInfo&&<CoursePlanningAssistant schoolYear={windowInfo.school_year}/>}
+    {windowInfo&&isWindowOpen&&<CoursePlanningAssistant schoolYear={windowInfo.school_year}/>}
     {graduationProgress&&<section style={{...panel,marginBottom:16}}><h2 style={{marginTop:0}}>Graduation progress</h2><p style={muted}>{graduationPlan?.plan_name||"Your assigned graduation plan"} · {graduationProgress.school_year}</p><div style={{display:"flex",gap:24,flexWrap:"wrap"}}><b>{graduationProgress.credits_earned} / {graduationProgress.credits_required||graduationPlan?.total_credits_required||"—"} credits earned</b><b>{missingRequirements.length} required areas still need review</b></div>{missingRequirements.length>0&&<ul style={{color:"#475569",lineHeight:1.7}}>{missingRequirements.map(req=><li key={req.id}>{req.requirement_name} ({req.subject_area}){req.course_code?" · "+req.course_code:""}</li>)}</ul>}</section>}
    {!windowInfo?<section style={panel}><h2>No course selection window is open</h2><p style={muted}>Your school has not opened course selection yet. Check back when your counselor announces the registration period.</p></section>:<>
      <section style={{...panel,marginBottom:16}}>
