@@ -109,4 +109,10 @@ The administrator's question and schedule summary are sent to Vercel AI Gateway.
 
 For local development, set the server-only `AI_GATEWAY_API_KEY`. Vercel deployments may use `VERCEL_OIDC_TOKEN` when AI Gateway OIDC is enabled. The model defaults to `openai/gpt-4.1-mini`; set `SPED_TRACKER_AI_MODEL` to override it. Never expose these credentials in a `NEXT_PUBLIC_` variable.
 
-This feature covers schedule planning only. The inclusion progress/IEP assistant and student course-planning assistant are separate workflows and are not implemented in this change.
+### Student course-planning assistant
+
+The student course-planning assistant is shown during an open course-selection window. It verifies the signed-in student through `claim_student_account()`, and sends only that student's course history, the school's active catalog for the selected year, next-grade level, and current request status. It does not send the student's name, email, ID, IEP, accommodations, or staff notes. Student questions containing the known student's name, email addresses, or phone numbers are rejected. Responses are advisory; the assistant cannot save or submit course requests.
+
+The route is disabled unless the server environment variable `STUDENT_COURSE_AI_APPROVED=true` is explicitly configured. Keep it disabled until district approval covers the provider, data handling, and student access. Student context is sent to Vercel AI Gateway with zero data retention and prompt-training disallowed; AI Gateway may reject requests if no eligible provider/account configuration is available. Set the server-only `AI_GATEWAY_API_KEY` (or configured Vercel OIDC) and optional `SPED_TRACKER_AI_MODEL` as above.
+
+The inclusion-support progress and IEP-goal assistant is not implemented in this change. It needs verified staff-to-student authorization and a vetted workflow before any progress or IEP records are sent to a model.
