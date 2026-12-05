@@ -109,6 +109,8 @@ The administrator's question and schedule summary are sent to Vercel AI Gateway.
 
 For local development, set the server-only `AI_GATEWAY_API_KEY`. Vercel deployments may use `VERCEL_OIDC_TOKEN` when AI Gateway OIDC is enabled. The model defaults to `openai/gpt-4.1-mini`; set `SPED_TRACKER_AI_MODEL` to override it. Never expose these credentials in a `NEXT_PUBLIC_` variable.
 
+All assistant calls request zero data retention and disallow prompt training. ZDR routes only to eligible providers and can fail if none are available for the selected model. Vercel currently limits per-request ZDR to Pro/Enterprise teams, teams with AI Gateway credits, or teams with an active Token Pass. Confirm eligibility and provider availability before enabling an assistant.
+
 ### Student course-planning assistant
 
 The student course-planning assistant is shown during an open course-selection window. It verifies the signed-in student through `claim_student_account()`, and sends only that student's course history, the school's active catalog for the selected year, next-grade level, and current request status. It does not send the student's name, email, ID, IEP, accommodations, or staff notes. Student questions containing the known student's name, student ID patterns, email addresses, or phone numbers are rejected. Responses are advisory; the assistant cannot save or submit course requests.
