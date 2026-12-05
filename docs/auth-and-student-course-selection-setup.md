@@ -23,6 +23,8 @@ Do not put the Google Client Secret in a NEXT_PUBLIC_ environment variable or in
 
 ## Student account matching
 
+**Database prerequisite:** The checked-in migrations and setup SQL currently do not define `claim_student_account()`, the course-selection tables, or their RLS policies. The student portal and course assistant depend on these objects. Do not enable `STUDENT_COURSE_AI_APPROVED` or use student course selection against a database until a reviewed migration implements verified-email matching, one-to-one account linking, and student/counselor row-level policies. The prose below describes the required behavior; it is not evidence that the database currently enforces it.
+
 Student sign-in is not open access to a student roster. Before a student can sign in:
 
 1. An administrator creates/imports the student's record in Student Management.
@@ -52,6 +54,6 @@ Student choices are editable while the window is open. The default is six electi
 
 ## Recommendation behavior
 
-The current course suggestions are deterministic, explainable rules—not an active LLM/AI integration yet. They use recorded course history and the campus course catalog. A low recent math grade in an advanced course prioritizes a matching regular course when the catalog provides a clear regular/advanced pair; the advanced option remains selectable. If the catalog does not make the course sequence clear, the page avoids claiming an unsupported placement and leaves the decision for counselor review.
+The course-selection page's visible suggestions are deterministic, explainable rules. A separate conversational AI assistant is available only when its server approval flag is enabled. Both use recorded course history and the campus course catalog. A low recent math grade in an advanced course prioritizes a matching regular course when the catalog provides a clear regular/advanced pair; the advanced option remains selectable. If the catalog does not make the course sequence clear, the page avoids claiming an unsupported placement and leaves the decision for counselor review.
 
 No sample students, transcript rows, or demo course offerings are inserted into production.
