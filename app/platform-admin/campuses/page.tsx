@@ -90,7 +90,7 @@ export default function DistrictCampusAdministrationPage() {
         ]);
         const allowedRoles = new Set(["district_admin", "school_admin", "scheduler"]);
         const hasCampusAdminRole = (membershipsResult.data || []).some((membership: { role: string }) => allowedRoles.has(membership.role));
-        if (platformAdminResult.data !== true && (platformAdminResult.error || !hasCampusAdminRole)) {
+        if (platformAdminResult.data !== true && !hasCampusAdminRole) {
           router.replace("/"); return;
         }
         if (membershipsResult.error && platformAdminResult.data !== true) { router.replace("/"); return; }
