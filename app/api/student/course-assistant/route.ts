@@ -28,8 +28,9 @@ function isValidSchoolYear(value: string) {
   if (!match) return false;
   const startYear = Number(match[1]);
   const expectedEndYear = startYear + 1;
-  const endYear = match[2].length === 2 ? Number(String(expectedEndYear).slice(-2)) : Number(match[2]);
-  return endYear === expectedEndYear;
+  return match[2].length === 2
+    ? Number(match[2]) === expectedEndYear % 100
+    : Number(match[2]) === expectedEndYear;
 }
 
 function containsStudentName(question: string, name: string) {
