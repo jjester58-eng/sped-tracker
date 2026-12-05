@@ -103,7 +103,7 @@ export default function WorkspaceDashboard() {
           {showCalendar && <div className="milestone-panel">
             <div className="milestone-panel-head"><div><h3>Scheduling milestones</h3><p>Set the district's own target date. Estimated phase durations are planning guidance.</p></div><label>Master schedule deadline<input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></label></div>
             <div className="milestone-list">
-              {phases.map(([name, estimate], i) => <div className="milestone-row" key={name}><span className="milestone-index">{String(i+1).padStart(2,"0")}</span><strong>{name}</strong><span>{estimate}</span><label className="milestone-date-field"><span className="sr-only">Target date for {name}</span><input type="date" value={phaseDates[name] || suggestedPhaseDates[name] || deadline} onChange={e => setPhaseDates(current => ({ ...current, [name]: e.target.value }))} aria-label={`Target date for ${name}`} /></label></div>)}
+              {phases.map(([name, estimate], i) => <div className="milestone-row" key={name}><span className="milestone-index">{String(i+1).padStart(2,"0")}</span><strong>{name}</strong><span>{estimate}</span><div className="milestone-date-field"><input type="date" value={phaseDates[name] || suggestedPhaseDates[name] || deadline} onChange={e => setPhaseDates(current => ({ ...current, [name]: e.target.value }))} aria-label={`Target date for ${name}`} /></div></div>)}
             </div>
             <p className="milestone-footnote">Suggested phase target dates are calculated backward from the deadline using the midpoint of each estimate. You can change any date; real scheduling phases may overlap.</p>
           </div>}
