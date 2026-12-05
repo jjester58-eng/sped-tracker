@@ -64,7 +64,7 @@ export default function ScheduleAssistant({ schoolYear }: { schoolYear: string }
           <button type="submit" disabled={loading || !question.trim()} style={{ background: loading ? "#6b7280" : "#6d28d9", border: 0, borderRadius: 9, color: "white", cursor: loading ? "wait" : "pointer", fontWeight: 700, padding: "10px 14px" }}>
             {loading ? "Reviewing schedule…" : "Ask assistant"}
           </button>
-          <span style={{ color: "#6b7280", fontSize: 12 }}>Schedule records only. Do not include student names, IEP details, or progress notes.</span>
+          <span style={{ color: "#6b7280", fontSize: 12 }}>Only schedule records are retrieved. Your question is sent to AI Gateway; do not include student or personal details.</span>
         </div>
       </form>
       {error && <p role="alert" style={{ background: "#fef2f2", borderRadius: 8, color: "#991b1b", margin: "14px 0 0", padding: 10 }}>{error}</p>}
