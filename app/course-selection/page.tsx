@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
+import CoursePlanningAssistant from "./CoursePlanningAssistant";
 
 type Student = { id:string; school_id:string; name:string; grade_level:string|null; student_email:string|null };
 type History = { id:string; course_name:string; course_code:string|null; subject:string|null; school_year:string; final_grade:number|null; credits_earned:number; completion_status:string };
@@ -125,6 +126,7 @@ export default function CourseSelectionPage(){
      <div><small style={muted}>NEXT YEAR GRADE</small><h3 style={{margin:"5px 0"}}>{nextGrade||"—"}</h3></div>
      <div><small style={muted}>COURSE HISTORY</small><h3 style={{margin:"5px 0"}}>{history.length} course records</h3></div>
     </section>
+    {windowInfo&&<CoursePlanningAssistant schoolYear={windowInfo.school_year}/>}
     {graduationProgress&&<section style={{...panel,marginBottom:16}}><h2 style={{marginTop:0}}>Graduation progress</h2><p style={muted}>{graduationPlan?.plan_name||"Your assigned graduation plan"} · {graduationProgress.school_year}</p><div style={{display:"flex",gap:24,flexWrap:"wrap"}}><b>{graduationProgress.credits_earned} / {graduationProgress.credits_required||graduationPlan?.total_credits_required||"—"} credits earned</b><b>{missingRequirements.length} required areas still need review</b></div>{missingRequirements.length>0&&<ul style={{color:"#475569",lineHeight:1.7}}>{missingRequirements.map(req=><li key={req.id}>{req.requirement_name} ({req.subject_area}){req.course_code?" · "+req.course_code:""}</li>)}</ul>}</section>}
    {!windowInfo?<section style={panel}><h2>No course selection window is open</h2><p style={muted}>Your school has not opened course selection yet. Check back when your counselor announces the registration period.</p></section>:<>
      <section style={{...panel,marginBottom:16}}>
