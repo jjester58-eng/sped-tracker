@@ -93,7 +93,22 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
     return result;
   }, { requests: 0, sections: 0, fte: 0 });
 
-  return <section className={styles.panel}>
+  return <>
+    <ScheduleAssistant
+      schoolYear={year}
+      demandRows={rows.filter(row => row.item.trim() || row.section.trim()).map(row => ({
+        section: row.section,
+        item: row.item,
+        aDay: row.aDay,
+        bDay: row.bDay,
+        startTime: row.startTime,
+        endTime: row.endTime,
+        studentRequests: Math.max(0, Math.trunc(Number(row.studentRequests) || 0)),
+        targetSize: Math.max(0, Math.trunc(Number(row.targetSize) || 0)),
+        maxSections: Math.max(0, Math.trunc(Number(row.maxSections) || 0)),
+      }))}
+    />
+    <section className={styles.panel}>
     <div className={styles.panelHeading}>
       <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
       <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => setRows(current => [...current, makeDemandRow()])}>＋ Add course / role</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
@@ -139,7 +154,8 @@ function BuildScheduleWorkspace({ year }: { year: string }) {
       </table>
     </div>
     <p className={styles.demandFootnote}>Sections Needed = Student Requests ÷ Target Class Size, rounded up. Staff FTE Needed = Sections Needed ÷ Max Sections. A zero or blank target prevents section calculations.</p>
-  </section>;
+  </section>
+  </>;
 }
 
 export default function MasterSchedulePage() {
@@ -322,7 +338,7 @@ export default function MasterSchedulePage() {
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
     {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{periods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
-    {view==="build" ? <><ScheduleAssistant schoolYear={year}/><BuildScheduleWorkspace year={year}/></> : view==="schedule" ? <>
+    {view==="build" ? <BuildScheduleWorkspace year={year}/> : view==="schedule" ? <>
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Add schedule entry</h2><p>Teaching, conference, PLC, and off-period records all live in the same schedule.</p></div></div>
         <form className={styles.entryForm} onSubmit={addEntry}>
           <label>Entry type<select value={entryType} onChange={e=>setEntryType(e.target.value as Entry["entry_type"])}><option value="teaching">Teaching</option><option value="conference">Conference</option><option value="plc">PLC</option><option value="off">Off period</option></select></label>
