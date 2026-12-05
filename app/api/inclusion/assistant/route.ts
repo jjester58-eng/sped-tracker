@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   if (!/^[0-9a-f-]{36}$/i.test(studentId)) return jsonError("Choose an assigned student.", 400);
   if (!/^20\d{2}-\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
   if (!question || question.length > 1200) return jsonError("Enter a question of 1,200 characters or fewer.", 400);
-  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) || /(?:\+?\d[\s().-]*){8,}/.test(question)) {
+  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) || /(?:\+?\d[\s().-]*){8,}/.test(question) || /\b(?:student|pupil)\s*(?:id|name)\b/i.test(question) || /\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/i.test(question)) {
     return jsonError("Remove names, email addresses, phone numbers, and other identifying details from your question.", 400);
   }
 
