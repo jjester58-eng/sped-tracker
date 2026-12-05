@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > 65536) return jsonError("The request is too large.", 413);
 
-  let body: { question?: unknown; schoolYear?: unknown; demandRows?: unknown };
+  let body: { question?: unknown; schoolYear?: unknown; schoolId?: unknown; demandRows?: unknown };
   try {
     const rawBody = await request.text();
     if (rawBody.length > 65536) return jsonError("The request is too large.", 413);
@@ -31,13 +31,14 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return jsonError("Send a valid JSON object.", 400);
     }
-    body = parsed as { question?: unknown; schoolYear?: unknown; demandRows?: unknown };
+    body = parsed as { question?: unknown; schoolYear?: unknown; schoolId?: unknown; demandRows?: unknown };
   } catch {
     return jsonError("Send a valid JSON request.", 400);
   }
 
   const question = typeof body.question === "string" ? body.question.trim() : "";
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
+  const schoolId = typeof body.schoolId === "string" ? body.schoolId : "";
   if (!question || question.length > 1200) return jsonError("Enter a question of 1,200 characters or fewer.", 400);
   if (/\b(student|pupil|iep|accommodation|progress note|disability|diagnosis|goal)\b/i.test(question) ||
       /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) ||
@@ -94,17 +95,14 @@ export async function POST(request: Request) {
   const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
   if (adminError || isAdmin !== true) return jsonError("Administrator access is required.", 403);
 
-  const { data: memberships, error: membershipError } = await supabase
-    .from("user_memberships")
-    .select("school_id")
-    .eq("user_id", userData.user.id)
+  if (!/^[0-9a-f-]{36}$/i.test(schoolId)) return jsonError("Choose an active school.", 400);
+  const { data: school, error: schoolError } = await supabase
+    .from("schools")
+    .select("id")
+    .eq("id", schoolId)
     .eq("is_active", true)
-    .not("school_id", "is", null);
-  const schoolIds = Array.from(new Set((memberships || []).map((membership) => membership.school_id).filter(Boolean)));
-  if (membershipError || schoolIds.length !== 1) {
-    return jsonError("The schedule assistant needs one verified active school membership.", 403);
-  }
-  const schoolId = schoolIds[0];
+    .maybeSingle();
+  if (schoolError || !school) return jsonError("You do not have access to this school.", 403);
 
   const [periodResult, teacherResult, entryResult, inclusionResult] = await Promise.all([
     supabase.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("school_id", schoolId).eq("is_active", true).order("sort_order").limit(100),
