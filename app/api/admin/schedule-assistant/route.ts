@@ -10,6 +10,11 @@ function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: noStore });
 }
 
+function safeScheduleText(value: unknown, maxLength = 120): string | null {
+  if (typeof value !== "string") return null;
+  return value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, maxLength) || null;
+}
+
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization") || "";
   const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -80,7 +85,7 @@ export async function POST(request: Request) {
   const teachers = teacherResult.data || [];
   const entries = entryResult.data || [];
   const assignments = inclusionResult.data || [];
-  const periodLabels = new Map(periods.map((period, index) => [period.id, period.name || `Period ${index + 1}`]));
+  const periodLabels = new Map(periods.map((period, index) => [period.id, safeScheduleText(period.name, 40) || `Period ${index + 1}`]));
   const teacherLabels = new Map(teachers.map((teacher, index) => [teacher.id, `Staff ${index + 1}`]));
   const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
 
@@ -90,7 +95,7 @@ export async function POST(request: Request) {
     periods: periods.map((period) => ({
       period: periodLabels.get(period.id),
       start: period.start_time,
-      end: period.end_time,
+      end: safeScheduleText(period.end_time, 20),
     })),
     scheduleEntries: entries.map((entry) => ({
       staff: teacherLabels.get(entry.teacher_id) || "Unlisted staff",
@@ -108,7 +113,7 @@ export async function POST(request: Request) {
       return {
         supportStaff: teacherLabels.get(assignment.inclusion_teacher_id) || "Unlisted staff",
         period: periodLabels.get(assignment.class_period_id) || "Unlisted period",
-        section: section?.course_name || "Unknown course",
+        section: safeScheduleText(section?.course_name) || "Unknown course",
       };
     }),
   };
