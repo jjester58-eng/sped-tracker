@@ -43,7 +43,7 @@ export default function CourseSelectionPage(){
   const {data:s,error:studentError}=await db.from("students").select("id,school_id,name,grade_level,student_email").eq("id",claimRow.student_id).single();
   if(studentError)throw studentError;
   setStudent(s as Student);
-  const [{data:h,error:historyError},{data:w,error:windowError},{data:g,error:graduationError}]=await Promise.all([
+  const [{data:h,error:historyError},{data:w,error:windowError}]=await Promise.all([
    db.from("student_course_history").select("id,course_name,course_code,subject,school_year,final_grade,credits_earned,completion_status").eq("student_id",s.id).order("school_year",{ascending:false}),
    db.from("course_selection_windows").select("id,school_year,title,is_open,opens_at,closes_at,elective_choices_allowed,allow_parent_review").eq("school_id",s.school_id).eq("is_open",true).order("school_year",{ascending:false}).limit(1).maybeSingle()
   ]);
