@@ -91,8 +91,7 @@ export default function StaffLoginPage() {
       }
 
       const preferred = activeMemberships.find((item) => item.school_id) || activeMemberships[0];
-      const destination = destinationFor(preferred?.role || "viewer", platformAdmin === true);
-      router.replace(destination);
+      router.replace("/dashboard");
       router.refresh();
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : "Unable to sign in. Check your credentials and try again.");
