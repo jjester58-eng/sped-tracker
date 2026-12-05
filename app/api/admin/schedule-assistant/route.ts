@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
   const schoolId = typeof body.schoolId === "string" ? body.schoolId : "";
   if (!question || question.length > 1200) return jsonError("Enter a question of 1,200 characters or fewer.", 400);
-  if (/\b(student|pupil|iep|accommodation|progress note|disability|diagnosis|goal)\b/i.test(question) ||
+  if (/\b(iep|accommodation|progress note|disability|diagnosis|goal|student\\s+(name|id|email|phone|record|profile|data)|pupil\\s+(name|id|email|phone|record|profile|data))\\b/i.test(question) ||
       /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) ||
       /(?:\+?\d[\s().-]*){8,}/.test(question)) {
     return jsonError("This assistant is limited to schedule data. Remove student or personal details and ask about periods, staffing, rooms, or inclusion coverage.", 400);
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   });
   if (demandRows.some((row) => row === null)) return jsonError("The demand plan contains an invalid row.", 400);
   const demandText = demandRows.flatMap((row) => row ? [row.section, row.item, row.aDay, row.bDay] : []).filter(Boolean).join(" ");
-  const sensitivePattern = /\b(student|pupil|iep|accommodation|progress note|disability|diagnosis|goal)\b/i;
+  const sensitivePattern = /\b(iep|accommodation|progress note|disability|diagnosis|goal|student\\s+(name|id|email|phone|record|profile|data)|pupil\\s+(name|id|email|phone|record|profile|data))\\b/i;
   const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
   const phonePattern = /(?:\+?\d[\s().-]*){8,}/;
   if ([question, demandText].some((value) => sensitivePattern.test(value) || emailPattern.test(value) || phonePattern.test(value))) {
