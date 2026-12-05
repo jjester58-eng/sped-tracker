@@ -83,7 +83,7 @@ export default function CourseSelectionPage(){
  const groups=useMemo(()=>{const map=new Map<string,Offering[]>();eligibleOfferings.forEach(o=>{const key=subjectKey(o);map.set(key,[...(map.get(key)||[]),o]);});return Array.from(map.entries());},[eligibleOfferings]);
  const isWindowOpen=Boolean(windowInfo?.is_open&&(!windowInfo.opens_at||new Date(windowInfo.opens_at)<=new Date())&&(!windowInfo.closes_at||new Date(windowInfo.closes_at)>=new Date()));
  const electiveCount=Object.values(choices).filter(c=>c.choice_type==="elective").length;
- const canEdit=isWindowOpen&&!["approved","scheduled"].includes(requestStatus);
+ const canEdit=isWindowOpen&&["draft","returned"].includes(requestStatus);
  const setChoice=(id:string,value:string)=>{
   setChoices(current=>{const next={...current};if(value==="none"){delete next[id];return next;}
    const existing=next[id];next[id]={course_offering_id:id,choice_type:value as Choice["choice_type"],preference_rank:existing?.preference_rank||1};return next;});
@@ -168,7 +168,7 @@ export default function CourseSelectionPage(){
       {eligibleOfferings.length>0&&<p style={{...muted,fontSize:".82rem",marginTop:12}}>You may choose up to {windowInfo.elective_choices_allowed} electives and list alternate choices. Prerequisites and graduation requirements must be confirmed by your counselor.</p>}
      </section>
      <section style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-      <div><b>Ready to save your choices?</b><p style={{...muted,margin:"4px 0 0"}}>You can edit selections until the registration window closes. Submission sends them to your counselor for review.</p></div>
+      <div><b>Ready to save your choices?</b><p style={{...muted,margin:"4px 0 0"}}>Draft and returned requests can be edited while the window is open. After submission, your choices are locked until a counselor returns the request.</p></div>
       <div style={{display:"flex",gap:9}}><button disabled={!canEdit||saving} style={{...button,background:"#475569",opacity:canEdit?1:.5}} onClick={()=>save(false)}>{saving?"Saving…":"Save choices"}</button><button disabled={!canEdit||saving} style={{...button,opacity:canEdit?1:.5}} onClick={()=>save(true)}>Submit to counselor</button></div>
      </section>
     </>}
