@@ -40,6 +40,7 @@ export default function Navigation() {
                 <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>
                 <div className="nav-menu-divider" />
                 <Link href="/platform-admin" className="nav-menu-item">Platform Administration</Link>
+                <Link href="/platform-admin/campuses" className="nav-menu-item">District & Campus Setup</Link>
                 <Link href="/staff-assignments" className="nav-menu-item">Staff & Student Assignments</Link>
                 <Link href="/admin" className="nav-menu-item">School Admin</Link>
                 <Link href="/login" className="nav-menu-item">Staff Login</Link>
