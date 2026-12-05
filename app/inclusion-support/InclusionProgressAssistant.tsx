@@ -29,8 +29,13 @@ export default function InclusionProgressAssistant({ schoolYear }: { schoolYear:
         setStudents([]);
       } else {
         const rows = (data || []) as AssignedStudent[];
-        setStudents(rows);
-        setStudentId(current => rows.some(student => student.student_id === current) ? current : rows[0]?.student_id || "");
+        if (rows.length > 500) {
+          setError("Your assigned student list is too large to validate safely. Contact your administrator.");
+          setStudents([]);
+        } else {
+          setStudents(rows);
+          setStudentId(current => rows.some(student => student.student_id === current) ? current : rows[0]?.student_id || "");
+        }
       }
       setLoadingList(false);
     }
