@@ -50,7 +50,7 @@ The Counselor role receives the course_planning module. Teachers and paraprofess
 5. Open Course Selection Administration, configure the registration window, elective-choice limit, and dates, then open the window.
 6. Students sign in at /student/login and make choices at /course-selection.
 
-Student choices are editable while the window is open. The default is six elective choices. Submitted requests are reviewed by a counselor and remain separate from official student schedules until staff approve and schedule them.
+Draft and returned student requests are editable while the window is open. Submitted requests are locked until a counselor returns them. The default is six elective choices. Submitted requests are reviewed by a counselor and remain separate from official student schedules until staff approve and schedule them.
 
 ## Recommendation behavior
 
