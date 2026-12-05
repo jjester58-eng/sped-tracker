@@ -16,12 +16,35 @@ function safeText(value: unknown, limit: number): string | null {
 }
 
 
+function redactLiteral(source: string, needle: string): string {
+  if (!needle) return source;
+  const lowerSource = source.toLocaleLowerCase();
+  const lowerNeedle = needle.toLocaleLowerCase();
+  let output = "";
+  let cursor = 0;
+  while (cursor < source.length) {
+    const found = lowerSource.indexOf(lowerNeedle, cursor);
+    if (found < 0) return output + source.slice(cursor);
+    output += source.slice(cursor, found) + "[student]";
+    cursor = found + needle.length;
+  }
+  return output;
+}
+
 function safeStudentText(value: unknown, limit: number, names: string[]): string | null {
   const cleaned = safeText(value, limit);
   if (!cleaned) return null;
   let redacted = cleaned;
   for (const name of names.filter(Boolean).sort((a, b) => b.length - a.length)) {
-    const escaped = name.replace(/[\^$.*+?()[\]{}|]/g, "\\function containsName(question: string, name: string) {");
+    redacted = redactLiteral(redacted, name);
+  }
+  return redacted
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[redacted email]")
+    .replace(/\\b[0-9a-f]{8}-[0-9a-f-]{27,}\\b/gi, "[redacted identifier]")
+    .replace(/(?:\\+?\\d[\\s().-]*){8,}/g, "[redacted phone]");
+}
+
+function containsName(question: string, name: string) {");
     redacted = redacted.replace(new RegExp(escaped, "gi"), "[student]");
   }
   return redacted
