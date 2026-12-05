@@ -500,3 +500,8 @@ main, main[style], main[style*="background"] {
 .dashboard-footer{display:flex;justify-content:space-between;margin-top:2rem;padding-top:1rem;border-top:1px solid #514a5b;color:#a9a1b1;font-size:.75rem}.dashboard-footer span:first-child{font-weight:850;letter-spacing:.12em}
 @media(max-width:1100px){.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.phase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.dashboard-welcome,.milestone-panel-head{align-items:stretch;flex-direction:column}.dashboard-campus{width:100%}.dashboard-section-heading{align-items:flex-start;flex-direction:column}.milestone-list{grid-template-columns:1fr}.phase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shortcut-grid{grid-template-columns:1fr}.dashboard-preview-note{align-items:flex-start;flex-direction:column}}
+
+
+/* Editable scheduling milestone targets */
+.milestone-date-field{display:flex;justify-content:flex-end;min-width:0}
+.milestone-date-field input{width:150px;max-width:100%;padding:.38rem .45rem;font-size:.72rem}
