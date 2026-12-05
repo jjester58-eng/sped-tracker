@@ -46,7 +46,7 @@ export default function WorkspaceDashboard() {
     for (let i = phases.length - 1; i >= 0; i -= 1) {
       const [name, estimate] = phases[i];
       dates[name] = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
-      const [minimum, maximum] = estimate.match(/\\d+/g)?.map(Number) ?? [1, 1];
+      const [minimum, maximum] = estimate.match(/\d+/g)?.map(Number) ?? [1, 1];
       cursor.setDate(cursor.getDate() - Math.round((minimum + maximum) / 2));
     }
     return dates;
