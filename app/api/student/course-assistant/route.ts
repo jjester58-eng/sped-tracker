@@ -12,7 +12,7 @@ function jsonError(message: string, status: number) {
 
 function safeText(value: unknown, limit = 120): string | null {
   if (typeof value !== "string") return null;
-  return value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, limit) || null;
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, limit) || null;
 }
 
 function nextGrade(value: string | null) {
@@ -24,9 +24,9 @@ function nextGrade(value: string | null) {
 }
 
 function containsStudentName(question: string, name: string) {
-  const normalizedName = name.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  const normalizedName = name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (!normalizedName) return false;
-  const normalizedQuestion = question.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ");
+  const normalizedQuestion = question.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
   return normalizedQuestion.includes(" " + normalizedName + " ") ||
     normalizedQuestion.startsWith(normalizedName + " ") ||
     normalizedQuestion.endsWith(" " + normalizedName);
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   }
 
   const authorization = request.headers.get("authorization") || "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || token.length > 4096) return jsonError("Sign in with your student account to use this assistant.", 401);
 
   const contentLength = Number(request.headers.get("content-length") || 0);
@@ -58,8 +58,8 @@ export async function POST(request: Request) {
   const question = typeof body.question === "string" ? body.question.trim() : "";
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
   if (!question || question.length > 1000) return jsonError("Enter a question of 1,000 characters or fewer.", 400);
-  if (!/^20\\d{2}-\\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
-  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(question) || /(?:\\+?\\d[\\s().-]*){8,}/.test(question)) {
+  if (!/^20\d{2}-\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
+  if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) || /(?:\+?\d[\s().-]*){8,}/.test(question)) {
     return jsonError("Remove email addresses, phone numbers, and other personal details from your question.", 400);
   }
 
