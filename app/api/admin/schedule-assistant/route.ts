@@ -12,7 +12,7 @@ function jsonError(message: string, status: number) {
 
 function safeScheduleText(value: unknown, maxLength = 120): string | null {
   if (typeof value !== "string") return null;
-  return value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, maxLength) || null;
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength) || null;
 }
 
 export async function POST(request: Request) {
@@ -94,17 +94,17 @@ export async function POST(request: Request) {
     schoolYear,
     periods: periods.map((period) => ({
       period: periodLabels.get(period.id),
-      start: period.start_time,
+      start: safeScheduleText(period.start_time, 20),
       end: safeScheduleText(period.end_time, 20),
     })),
     scheduleEntries: entries.map((entry) => ({
       staff: teacherLabels.get(entry.teacher_id) || "Unlisted staff",
       period: periodLabels.get(entry.class_period_id) || "Unlisted period",
       type: entry.entry_type,
-      course: entry.course_name,
-      subject: entry.subject,
-      department: entry.department,
-      room: entry.room,
+      course: safeScheduleText(entry.course_name),
+      subject: safeScheduleText(entry.subject, 80),
+      department: safeScheduleText(entry.department, 80),
+      room: safeScheduleText(entry.room, 40),
       capacity: entry.capacity,
       needsInclusionReview: entry.needs_inclusion,
     })),
