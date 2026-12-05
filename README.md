@@ -105,7 +105,7 @@ The Supabase connection used by the GitHub/Vercel preview must point to the same
 
 The Schedule Builder includes an advisory assistant for authorized administrators and campus schedulers. Each request verifies the signed-in user and selected school's access on the server. Schedule records are read with the caller's Supabase token, and the database policies also scope them by school. The model receives schedule structure with pseudonymous staff labels and aggregate counts from the browser-local course-demand worksheet. It does not receive student records, staff names, email addresses, or campus notes. The assistant cannot write schedule changes.
 
-The administrator's question and schedule summary are sent to Vercel AI Gateway. Do not include student names, identifiers, IEP details, or other personal information in prompts. The request check rejects common student-data terms and email/phone patterns; it cannot recognize every name or sensitive phrase.
+The administrator's question and schedule summary are sent to Vercel AI Gateway. Do not include student names, identifiers, IEP details, or other personal information in prompts. The request check rejects IEP/progress terms, explicit student or pupil identity fields, and email/phone patterns while allowing questions about aggregate course-request counts. It cannot recognize every name or sensitive phrase.
 
 For local development, set the server-only `AI_GATEWAY_API_KEY`. Vercel deployments may use `VERCEL_OIDC_TOKEN` when AI Gateway OIDC is enabled. The model defaults to `openai/gpt-4.1-mini`; set `SPED_TRACKER_AI_MODEL` to override it. Never expose these credentials in a `NEXT_PUBLIC_` variable.
 
