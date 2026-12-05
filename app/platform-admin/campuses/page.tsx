@@ -23,11 +23,15 @@ const scheduleModels: { value: ScheduleModel; label: string; help: string }[] = 
   { value: "hybrid", label: "Hybrid", help: "A combination of daily and rotating periods" },
   { value: "custom", label: "Custom", help: "A campus-specific cycle" },
 ];
-const defaultConfig = (schoolId: string, year: string): ScheduleConfig => ({
-  school_id: schoolId, school_year: year, schedule_model: "traditional", cycle_days: 1,
-  periods_per_day: 7, periods_per_cycle: 7, max_student_courses_per_cycle: null,
-  rotation_labels: ["Daily"], is_active: true,
-});
+const defaultConfig = (schoolId: string, year: string, schoolType?: SchoolType): ScheduleConfig => {
+  const isBlockCampus = schoolType === "high_school" || schoolType === "ninth_grade_center";
+  return {
+    school_id: schoolId, school_year: year, schedule_model: isBlockCampus ? "block" : "traditional",
+    cycle_days: isBlockCampus ? 2 : 1, periods_per_day: isBlockCampus ? 4 : 7,
+    periods_per_cycle: isBlockCampus ? 8 : 7, max_student_courses_per_cycle: null,
+    rotation_labels: isBlockCampus ? ["A", "B"] : ["Daily"], is_active: true,
+  };
+};
 
 export default function DistrictCampusAdministrationPage() {
   const supabase = useSupabase();
@@ -117,9 +121,9 @@ export default function DistrictCampusAdministrationPage() {
     if (data) {
       setConfig(data as ScheduleConfig); setConfigExists(true);
     } else {
-      setConfig(defaultConfig(selectedSchoolId, schoolYear.trim())); setConfigExists(false);
+      setConfig(defaultConfig(selectedSchoolId, schoolYear.trim(), selectedSchool?.school_type)); setConfigExists(false);
     }
-  }, [db, selectedSchoolId, schoolYear]);
+  }, [db, selectedSchoolId, schoolYear, selectedSchool]);
 
   useEffect(() => {
     if (districtId && !visibleSchools.some((school) => school.id === selectedSchoolId)) {
@@ -299,6 +303,7 @@ export default function DistrictCampusAdministrationPage() {
         {!selectedSchool ? <p style={{ ...muted, marginTop: 18 }}>Select a campus above to configure its schedule.</p> : !config ? <p style={{ ...muted, marginTop: 18 }}>Loading schedule configuration…</p> : (
           <form onSubmit={saveConfig} style={{ marginTop: 18 }}>
             <p style={{ color: "#e4d6f1", fontWeight: 700, margin: "0 0 12px" }}>{selectedSchool.name} · {schoolYear}</p>
+            {!configExists && <p style={{ ...muted, margin: "0 0 12px" }}>{selectedSchool.school_type === "high_school" || selectedSchool.school_type === "ninth_grade_center" ? "Block schedule is preselected based on the campus type. Confirm the periods and rotation before saving." : selectedSchool.school_type === "junior_high" ? "Traditional schedule is preselected. Confirm whether this campus uses 7 or 8 periods per day before saving." : "Starting values are suggestions only. Confirm this campus’s schedule structure before saving."}</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
               <label>Schedule model<select style={field} value={config.schedule_model} onChange={(e) => changeModel(e.target.value as ScheduleModel)}>{scheduleModels.map((model) => <option key={model.value} value={model.value}>{model.label}</option>)}</select><span style={muted}>{scheduleModels.find((model) => model.value === config.schedule_model)?.help}</span></label>
               <label>Days in cycle<input type="number" min="1" max="14" style={field} value={config.cycle_days} onChange={(e) => updateConfig({ cycle_days: Number(e.target.value) })} /></label>
