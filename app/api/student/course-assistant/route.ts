@@ -27,9 +27,7 @@ function containsStudentName(question: string, name: string) {
   const normalizedName = name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (!normalizedName) return false;
   const normalizedQuestion = question.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
-  return normalizedQuestion.includes(" " + normalizedName + " ") ||
-    normalizedQuestion.startsWith(normalizedName + " ") ||
-    normalizedQuestion.endsWith(" " + normalizedName);
+  return (" " + normalizedQuestion + " ").includes(" " + normalizedName + " ");
 }
 
 export async function POST(request: Request) {
