@@ -69,11 +69,47 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 - On `main`, the admin page verifies a session but does not independently verify the administrator role; draft PR #4 addresses that UI check. The schedule branch's SQL protects only its new schedule tables and does not establish access rules for student, goal, or progress tables.
 - Until the live database schema, RLS policies, and authenticated staff/student mappings are verified, the AI must not receive student identifiers, IEP content, progress notes, accommodations, or course records. Any service-side handler must check authorization before loading context; client-side filtering is insufficient.
 
-## Repository findings
+## Current repository baseline
 
-- The default `main` branch is a weekly progress tracker; its CSV uploader advertises a `schedule` column but does not persist it.
-- Schedule work already exists on feature branches. `feature/connected-master-schedule` has Supabase-backed master schedule and inclusion assignment pages plus `supabase/setup_master_schedule.sql`. PR #2 merged that work into `feature/student-scheduler-baseline`, not into `main`.
-- The connected schedule SQL enables RLS and limits schedule table access to `public.is_admin()`. The pages previously set `authorized` to true on mount; draft PR #6 adds a fail-closed session and `is_admin()` check to the master schedule and Inclusion Support UI. RLS must remain the actual access boundary, and the SQL setup still must be applied and checked in the production project.
-- `feature/student-scheduler-baseline` includes staff planning and student schedule pages backed by fictional browser-local demo data. The student page explicitly says it has no login; it is not a production student account or course-request system.
-- The connected branch's package manifest has no AI SDK dependency or API route. The repository does not yet show an AI assistant.
-- PR #2 says the schedule SQL was not applied to the live Supabase project. Vercel's `edutrack` production and preview settings point to the same Supabase project, but that project is not available in the connected Supabase account. The checked-in `.env.local.example` points to a different project reference, so verify which project local development should use.
+The user's confirmed audiences are:
+1. Administrators building the master schedule.
+2. Inclusion support staff evaluating progress data and drafting IEP goals.
+3. Students planning next year's classes.
+
+Treat these as three assistants with separate authorization and data boundaries. The user's feature list is still needed to settle detailed workflows, fields, and acceptance criteria.
+
+### Schedule administrators
+
+- The multi-school foundation branch contains the master schedule, inclusion coverage, and course demand/staffing planning workspace. A draft schedule assistant is on PR #6.
+- The server route checks a signed-in user, calls `is_admin()`, reads schedule data using the caller's Supabase token, and asks for a school ID before loading a school's schedule.
+- The current assistant UI does not send a school ID, and the schedule page does not select or scope by school ID. As currently written, the UI request cannot satisfy the route contract, and the page queries schedule data without the multi-school filter. Resolve this before calling the feature usable.
+- `supabase/setup_master_schedule.sql` does not include the `school_id` columns present in `types/supabase.ts` on the foundation branch. Confirm and reconcile the actual migration before applying it. Do not rely on a client-side school selector as the security boundary.
+
+### Inclusion support staff
+
+- The existing `/inclusion-support` page manages staff-to-section coverage. It is not a student progress-review or IEP-goal drafting workflow.
+- The case-manager page reads the student list and applies a user-selectable case-manager filter in the browser. That filter is not authorization. Its student detail queries read `goals` and `weekly_progress`; the page does not verify the signed-in user's role or assigned caseload before loading them.
+- The foundation types include `case_managers.user_id`, `data_entry_assignments`, `goals`, and `weekly_progress`, but the checked-in SQL documentation has no working RLS policy definitions for these student records. Types and UI queries do not prove live database permissions.
+- Do not connect progress records, goal text, accommodations, student names, or identifiers to an AI route until a trusted staff-to-student mapping and enforced RLS policies are verified. The assistant must load the authorized caseload server-side, cite the dated records used, and save goal text only as an explicit staff-approved draft.
+
+### Students planning classes
+
+- The foundation branch has a real `/course-selection` flow, student Google sign-in, a `claim_student_account()` RPC, course history, school course offerings, and student course requests. Its current recommendations are deterministic; there is not yet an AI assistant.
+- The student page uses the claim RPC to obtain the signed-in student's record and loads course history and requests for that student. The setup guide says student RLS limits access to the student's own records.
+- The table definitions and `claim_student_account()` implementation are not in the checked-in generated types or SQL migration set. The live Supabase project is not available through the connected database account, so the claimed RLS behavior cannot be independently verified here.
+- A student assistant can be designed around that existing course-selection flow, but its server endpoint must independently verify the student claim, query only that student's own authorized course context, exclude IEP and staff notes, and keep counselor approval in the existing request process.
+
+## Shared security requirements
+
+- Verify the user's session and role on the server. Treat browser-provided role, school, staff, or student IDs as selectors, never proof of access.
+- Use the caller's authenticated Supabase client for data reads so database policies apply. Fail closed on missing, inconsistent, or unverifiable schema and permissions.
+- Keep AI credentials server-only. Send only the minimum context needed for that specific workflow, with identifiers and unrelated fields omitted.
+- Treat suggestions as drafts. Validate schedule rules deterministically; require staff review before saving goal drafts; keep student course requests in the counselor review flow.
+- Keep an audit trail for approved writes that records the responsible user and source records, without logging full prompts or sensitive record text unnecessarily.
+
+## Known repository and environment limits
+
+- The default `main` branch is the weekly progress tracker; its case-manager view has the access-control issue described above.
+- The checked-in `supabase.sql` is documentation, not an authoritative migration, and differs from app queries. The schedule setup SQL also needs reconciliation with the multi-school schema.
+- PR #6 is a draft and currently reports merge conflicts against `feature/elevated-multischool-foundation`. Its Vercel Preview build predates the latest school-scoping changes, and its current preview branch lacks configured preview Supabase variables. Do not treat that build as evidence of a functioning schedule assistant.
+- The current Vercel production and preview settings were previously observed to use the same Supabase project. Do not point experimental AI workflows at production student records without confirming the intended staging and data-processing setup.
