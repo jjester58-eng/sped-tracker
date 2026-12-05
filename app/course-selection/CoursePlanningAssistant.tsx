@@ -43,7 +43,7 @@ export default function CoursePlanningAssistant({ schoolYear }: { schoolYear: st
   }
 
   return (
-    <section aria-labelledby="course-planning-assistant-title" style={{ ...{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 16, padding: 20, marginBottom: 16 } }}>
+    <section aria-labelledby="course-planning-assistant-title" style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 16, padding: 20, marginBottom: 16 }}>
       <p style={{ color: "#1d4ed8", fontSize: 12, fontWeight: 800, letterSpacing: ".08em", margin: "0 0 5px" }}>AI COURSE PLANNING ASSISTANT</p>
       <h2 id="course-planning-assistant-title" style={{ color: "#172554", fontSize: 20, margin: "0 0 6px" }}>Explore next year’s options</h2>
       <p style={{ color: "#475569", fontSize: 14, lineHeight: 1.55, margin: "0 0 14px" }}>
