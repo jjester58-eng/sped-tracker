@@ -19,9 +19,7 @@ function containsName(question: string, name: string) {
   const normalizedName = name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (!normalizedName) return false;
   const normalizedQuestion = question.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
-  return normalizedQuestion.includes(" " + normalizedName + " ") ||
-    normalizedQuestion.startsWith(normalizedName + " ") ||
-    normalizedQuestion.endsWith(" " + normalizedName);
+  return (" " + normalizedQuestion + " ").includes(" " + normalizedName + " ");
 }
 
 export async function POST(request: Request) {
@@ -75,12 +73,19 @@ export async function POST(request: Request) {
     return jsonError("You do not have an active inclusion assignment for this student and year.", 403);
   }
 
-  const assignedStudentName = typeof context.studentName === "string" ? context.studentName : "";
-  if (containsName(question, assignedStudentName)) {
-    return jsonError("Remove the student's name and ask without identifying details.", 400);
+  const assignedStudents = await supabase.rpc("inclusion_ai_students", {
+    p_school_year: schoolYear,
+  });
+  if (assignedStudents.error) return jsonError("Student access could not be verified.", 403);
+  const knownNames = [
+    typeof context.studentName === "string" ? context.studentName : "",
+    ...(Array.isArray(assignedStudents.data) ? assignedStudents.data.map((row: any) => typeof row?.student_name === "string" ? row.student_name : "") : []),
+  ].filter(Boolean);
+  if (knownNames.some((name) => containsName(question, name))) {
+    return jsonError("Remove student names and ask without identifying details.", 400);
   }
 
-  // The name is used only for this server-side filter and is excluded from model context.
+  // Names are used only for this server-side filter and are excluded from model context.
   const safeContext = {
     schoolYear: safeText(context.schoolYear, 12),
     gradeLevel: safeText(context.gradeLevel, 12),
