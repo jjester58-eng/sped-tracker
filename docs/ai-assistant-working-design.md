@@ -35,6 +35,14 @@ Add an assistant to SPED Tracker for (1) administrators building schedules, (2) 
 
 **Open:** Confirm how students sign in, what course-planning information is available, whether counselors approve requests, and what graduation rules apply. Student course planning must not inherit staff access or query IEP/progress data.
 
+## Access matrix
+
+| Audience | AI context allowed | AI context excluded | Approval before writes |
+| --- | --- | --- | --- |
+| Schedule administrators | Schedule structure, staff/room availability, course catalog, and only the course-demand details their role is allowed to use | IEPs, accommodations, progress notes, and other sensitive student records unless an explicit schedule rule requires an authorized minimum | Administrator reviews and confirms every proposed schedule change |
+| Inclusion support staff | Progress observations, current goals, and relevant service data only for students in the staff member's verified caseload | Other students' records and unrelated personal or academic data | Qualified staff reviews and saves each goal draft; AI never edits an active IEP directly |
+| Students | Their own course catalog options, earned/required credits, and their own course requests | IEPs, accommodations, staff notes, and all other students' records | Student reviews the recommendation; counselor approval follows the school's process |
+
 ## Security and data boundaries
 
 - Enforce roles and row access in Supabase RLS and server-side request handlers; hiding a page or button in the browser is not authorization.
