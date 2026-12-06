@@ -47,6 +47,12 @@ export default function AdminPage() {
           return;
         }
 
+        const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
+        if (adminError || !isAdmin) {
+          router.replace("/");
+          return;
+        }
+
         setAuthorized(true);
         setAuthChecked(true);
       } catch {
