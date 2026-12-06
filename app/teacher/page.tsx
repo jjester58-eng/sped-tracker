@@ -158,7 +158,7 @@ export default function TeacherPage() {
         }
 
         const { data: studentData, error: studentErr } = await supabase
-          .from('students')
+          .from('scheduling_student_directory' as any)
           .select('id, name, grade_level, is_active')
           .order('name');
 
