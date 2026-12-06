@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSupabase } from "@/lib/useSupabase";
 
 export default function Navigation() {
   const supabase = useSupabase();
+  const pathname = usePathname();
+  const isPublic = pathname === "/" || pathname === "/about" || pathname === "/demo" || pathname === "/login" || pathname.startsWith("/products/");
   const [ready, setReady] = useState(false);
   const [enabledModules, setEnabledModules] = useState<Set<string>>(new Set());
   const [canManageModules, setCanManageModules] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
+    if (isPublic) return;
     let active = true;
     const loadAccess = async () => {
       try {
@@ -69,10 +73,19 @@ export default function Navigation() {
     };
     loadAccess();
     return () => { active = false; };
-  }, [supabase]);
+  }, [supabase, isPublic]);
 
   const scheduling = ready && signedIn && enabledModules.has("scheduling");
   const inclusion = ready && signedIn && enabledModules.has("inclusion");
+
+  if (isPublic) {
+    return <header className="site-nav"><div className="site-nav-inner">
+      <Link href="/" className="site-brand"><span className="site-brand-mark">✦</span><span>ElevatEd</span></Link>
+      <nav className="site-nav-links" aria-label="Main navigation">
+        <Link href="/products/students">Students</Link><Link href="/products/scheduling">Scheduling</Link><Link href="/products/inclusion">Inclusion</Link><Link href="/about">About</Link><Link href="/demo">Demo</Link><Link href="/login" className="site-login-link">Login <span aria-hidden="true">↗</span></Link>
+      </nav>
+    </div></header>;
+  }
 
   return (
     <nav className="nav">
