@@ -24,7 +24,7 @@ export default function Navigation() {
         const [{ data: platformAdmin }, { data: memberships }] = await Promise.all([
           supabase.rpc("is_platform_admin"),
           supabase.from("user_memberships")
-            .select("district_id, role, school_id")
+            .select("district_id, role, school_id, enabled_modules")
             .eq("user_id", user.id)
             .eq("is_active", true),
         ]);
@@ -43,7 +43,19 @@ export default function Navigation() {
         const { data: entitlements } = await entitlementQuery;
         const enabled = new Set<string>();
         (entitlements ?? []).forEach((item: any) => {
-          if (item.is_enabled) enabled.add(item.module_key);
+          if (!item.is_enabled) return;
+          const hasDistrictMembership = rows.some((membership: any) => membership.district_id === item.district_id);
+          const hasRoleAccess = rows.some((membership: any) =>
+            membership.district_id === item.district_id &&
+            ["district_admin", "school_admin"].includes(membership.role)
+          );
+          const hasAssignedModule = rows.some((membership: any) =>
+            membership.district_id === item.district_id &&
+            (membership.enabled_modules ?? []).includes(item.module_key)
+          );
+          if (platformAdmin || (hasDistrictMembership && (hasRoleAccess || hasAssignedModule))) {
+            enabled.add(item.module_key);
+          }
         });
         if (active) {
           setSignedIn(true);
