@@ -29,7 +29,7 @@ export default function MultiStudentPicker({
     async function loadStudents() {
       setLoading(true);
       const { data, error } = await supabase
-        .from("students")
+        .from("scheduling_student_directory" as any)
         .select("id, name, grade_level")
         .order("name");
 
