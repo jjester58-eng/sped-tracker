@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import Link from 'next/link';
 import { DEMO_SEED, type DemoState } from '@/lib/demo-data';
 
@@ -13,7 +14,7 @@ const tabs: { id: Tab; label: string }[] = [
 ];
 const today = () => new Date().toISOString().slice(0, 10);
 const newId = (prefix: string) => prefix + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
-const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #d9e0dc', borderRadius: 9, background: '#fff', color: '#25312b', font: 'inherit' };
+const inputStyle: CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #d9e0dc', borderRadius: 9, background: '#fff', color: '#25312b', font: 'inherit' };
 const buttonStyle: React.CSSProperties = { border: 0, borderRadius: 9, padding: '10px 14px', background: '#71569a', color: '#fff', fontWeight: 700, cursor: 'pointer' };
 const softButton: React.CSSProperties = { border: '1px solid #d9e0dc', borderRadius: 9, padding: '9px 12px', background: '#fff', color: '#34413a', fontWeight: 650, cursor: 'pointer' };
 const cardStyle: React.CSSProperties = { background: '#fff', border: '1px solid #e2e8e3', borderRadius: 15, padding: 20, boxShadow: '0 3px 12px rgba(30,50,40,.035)' };
@@ -56,7 +57,6 @@ export default function DemoPage() {
     if (ready) sessionStorage.setItem('elevated_demo_session_v1', JSON.stringify(data));
   }, [data, ready]);
 
-  const selectedStudent = data.students.find(s => s.id === studentId) ?? data.students[0];
   const visibleStudents = useMemo(() => data.students.filter(s => [s.name, s.grade, s.campus, s.caseManager].join(' ').toLowerCase().includes(search.toLowerCase())), [data.students, search]);
   const studentNameFor = (id: string) => data.students.find(s => s.id === id)?.name ?? 'Unknown student';
   const goalNameFor = (id: string) => data.goals.find(g => g.id === id)?.area ?? 'Goal';
@@ -66,27 +66,27 @@ export default function DemoPage() {
     setSearch(''); setNotice('Demo reset. Original sample data restored.');
     sessionStorage.removeItem('elevated_demo_session_v1');
   }
-  function addStudent(e: React.FormEvent) {
+  function addStudent(e: FormEvent) {
     e.preventDefault(); if (!studentName.trim()) return;
     const s = { id: newId('S'), name: studentName.trim(), grade: studentGrade, campus: studentCampus, caseManager: studentManager, status: 'Active' };
     setData(d => ({ ...d, students: [...d.students, s] })); setStudentId(s.id); setStudentName(''); setNotice('Sample student added to this session.');
   }
-  function addProgress(e: React.FormEvent) {
+  function addProgress(e: FormEvent) {
     e.preventDefault(); if (!progressNotes.trim()) return;
     setData(d => ({ ...d, progress: [{ id: newId('P'), studentId: progressStudent, date: today(), goal: progressGoal, notes: progressNotes.trim(), accommodations }, ...d.progress] }));
     setProgressNotes(''); setNotice('Progress entry saved in this demo session.');
   }
-  function addGoal(e: React.FormEvent) {
+  function addGoal(e: FormEvent) {
     e.preventDefault(); if (!goalDescription.trim()) return;
     setData(d => ({ ...d, goals: [...d.goals, { id: newId('G'), studentId, area: goalArea, description: goalDescription.trim(), target: goalTarget, status: 'In progress' }] }));
     setGoalDescription(''); setNotice('IEP goal added to this demo session.');
   }
-  function addSection(e: React.FormEvent) {
+  function addSection(e: FormEvent) {
     e.preventDefault(); if (!sectionCourse.trim()) return;
     setData(d => ({ ...d, sections: [...d.sections, { id: newId('C'), course: sectionCourse.trim(), teacher: sectionTeacher, period: sectionPeriod, campus: 'WHS', room: 'TBD', type: 'General Education' }] }));
     setSectionCourse(''); setNotice('Schedule section added to this demo session.');
   }
-  function addStaff(e: React.FormEvent) {
+  function addStaff(e: FormEvent) {
     e.preventDefault(); if (!staffName.trim()) return;
     setData(d => ({ ...d, staff: [...d.staff, { id: newId('T'), name: staffName.trim(), role: 'Teacher', campus: 'WHS', email: 'demo@example.edu' }] }));
     setStaffName(''); setNotice('Staff member added to this demo session.');
@@ -98,8 +98,8 @@ export default function DemoPage() {
 
   if (!ready) return <main style={{ maxWidth: 1180, margin: '40px auto', padding: 24 }}>Loading the interactive demo…</main>;
 
-  const panel = (title: string, subtitle: string, children: React.ReactNode) => <section style={{ ...cardStyle, marginBottom: 18 }}><div style={{ marginBottom: 16 }}><h2 style={{ margin: 0, fontSize: 19, color: '#26342c' }}>{title}</h2><p style={{ margin: '4px 0 0', color: '#738078', fontSize: 13 }}>{subtitle}</p></div>{children}</section>;
-  const table = (headers: string[], rows: React.ReactNode[][]) => <div style={{ overflowX: 'auto', border: '1px solid #e6ebe7', borderRadius: 10 }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead><tr>{headers.map(h => <th key={h} style={{ textAlign: 'left', padding: '11px 12px', background: '#f4f6f3', color: '#68766d', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} style={{ padding: '11px 12px', borderTop: '1px solid #edf0ed', color: '#34413a', verticalAlign: 'top' }}>{cell}</td>)}</tr>)}</tbody></table></div>;
+  const panel = (title: string, subtitle: string, children: ReactNode) => <section style={{ ...cardStyle, marginBottom: 18 }}><div style={{ marginBottom: 16 }}><h2 style={{ margin: 0, fontSize: 19, color: '#26342c' }}>{title}</h2><p style={{ margin: '4px 0 0', color: '#738078', fontSize: 13 }}>{subtitle}</p></div>{children}</section>;
+  const table = (headers: string[], rows: ReactNode[][]) => <div style={{ overflowX: 'auto', border: '1px solid #e6ebe7', borderRadius: 10 }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead><tr>{headers.map(h => <th key={h} style={{ textAlign: 'left', padding: '11px 12px', background: '#f4f6f3', color: '#68766d', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} style={{ padding: '11px 12px', borderTop: '1px solid #edf0ed', color: '#34413a', verticalAlign: 'top' }}>{cell}</td>)}</tr>)}</tbody></table></div>;
 
   return <main style={{ maxWidth: 1240, margin: '0 auto', padding: '28px 22px 56px', color: '#29362f' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
