@@ -12,7 +12,7 @@ export default function Navigation() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
           <Link href="/" className="nav-brand" style={{ textDecoration: "none" }}>
             <span className="nav-logo" aria-hidden="true">✦</span>
-            <span>ElevatEd</span>
+            <span>EduTrack</span>
           </Link>
           {isDemo ? (
             <div className="nav-links">
