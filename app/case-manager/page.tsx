@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { useSupabase } from "@/lib/useSupabase";
+import DataEntryReleasePanel from "@/app/components/DataEntryReleasePanel";
 
 type CaseManager = {
   id: string;
@@ -303,6 +304,8 @@ export default function CaseManagerPage() {
             </button>
           )}
         </div>
+
+        <DataEntryReleasePanel students={students.map((student) => ({ id: student.id, name: student.name }))} />
 
         {error && (
           <div

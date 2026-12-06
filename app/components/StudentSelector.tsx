@@ -25,7 +25,7 @@ export default function StudentSelector({ value = "", onChange }: Props) {
       setLoading(true);
       setError(null);
       const { data, error } = await supabase
-        .from("students")
+        .from("scheduling_student_directory" as any)
         .select("id, name, grade_level")
         .order("name");
       if (error) {
