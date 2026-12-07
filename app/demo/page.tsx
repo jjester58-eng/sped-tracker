@@ -41,6 +41,7 @@ export default function DemoPage() {
   const [sectionPeriod, setSectionPeriod] = useState('2A');
   const [staffName, setStaffName] = useState('');
   const [notice, setNotice] = useState('');
+  const [goalView, setGoalView] = useState<'table' | 'kanban'>('kanban');
 
   useEffect(() => {
     try {
@@ -91,9 +92,28 @@ export default function DemoPage() {
     setData(d => ({ ...d, staff: [...d.staff, { id: newId('T'), name: staffName.trim(), role: 'Teacher', campus: 'WHS', email: 'demo@example.edu' }] }));
     setStaffName(''); setNotice('Staff member added to this demo session.');
   }
-  function removeStudent(id: string) {
-    setData(d => ({ ...d, students: d.students.filter(s => s.id !== id), goals: d.goals.filter(g => g.studentId !== id), progress: d.progress.filter(p => p.studentId !== id) }));
-    setNotice('Student and related demo records removed for this session.');
+  function setStudentStatus(id: string, status: string) {
+    setData(d => ({ ...d, students: d.students.map(s => s.id === id ? { ...s, status } : s) }));
+    setNotice(`Student status changed to ${status}. Historical goals and progress were retained.`);
+  }
+  function promoteStudent(id: string) {
+    const student = data.students.find(s => s.id === id);
+    if (!student) return;
+    if (student.grade === '12') {
+      setStudentStatus(id, 'Archived');
+      setNotice(`${student.name} marked as a graduate and archived. Historical records were retained.`);
+      return;
+    }
+    const nextGrade = String(Number(student.grade) + 1);
+    setData(d => ({ ...d, students: d.students.map(s => s.id === id ? { ...s, grade: nextGrade } : s) }));
+    setNotice(`${student.name} promoted to grade ${nextGrade}. Historical records were retained.`);
+  }
+  function cycleGoalStatus(id: string) {
+    const statuses = ['In progress', 'On track', 'Needs review'];
+    setData(d => ({ ...d, goals: d.goals.map(g => {
+      if (g.id !== id) return g;
+      return { ...g, status: statuses[(statuses.indexOf(g.status) + 1) % statuses.length] };
+    }) }));
   }
 
   if (!ready) return <main style={{ maxWidth: 1180, margin: '40px auto', padding: 24 }}>Loading the interactive demo…</main>;
@@ -116,7 +136,7 @@ export default function DemoPage() {
       {panel('Explore the demo','Try the main workflows',<div style={{display:'flex',gap:10,flexWrap:'wrap'}}>{tabs.slice(1).map(t=><button key={t.id} style={softButton} onClick={()=>setTab(t.id)}>{t.label} →</button>)}</div>)}
     </>}
     {tab === 'students' && <>
-      {panel('Student roster','Search, add, and remove fictional student records',<><input aria-label="Search students" placeholder="Search by name, grade, campus, or case manager…" value={search} onChange={e=>setSearch(e.target.value)} style={{...inputStyle,marginBottom:14}}/>{table(['Student','Grade','Campus','Case manager','Status','Action'],visibleStudents.map(s=>[<strong>{s.name}</strong>,s.grade,s.campus,s.caseManager,s.status,<button style={{...softButton,color:'#a34848'}} onClick={()=>removeStudent(s.id)}>Remove</button>]))}</>)}
+      {panel('Student roster','Search, add, and remove fictional student records',<><input aria-label="Search students" placeholder="Search by name, grade, campus, or case manager…" value={search} onChange={e=>setSearch(e.target.value)} style={{...inputStyle,marginBottom:14}}/>{table(['Student','Grade','Campus','Case manager','Status','Lifecycle actions'],visibleStudents.map(s=>[<strong>{s.name}</strong>,s.grade,s.campus,s.caseManager,s.status,<div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button style={softButton} onClick={()=>setStudentStatus(s.id,s.status==='Active'?'Inactive':'Active')}>{s.status==='Active'?'Deactivate':'Reactivate'}</button><button style={softButton} onClick={()=>promoteStudent(s.id)}>{s.grade==='12'?'Graduate & archive':'Promote grade'}</button><button style={{...softButton,color:'#a34848'}} onClick={()=>setStudentStatus(s.id,'Archived')}>Archive</button></div>]))}</>)}
       {panel('Add a student','This record exists only in your current demo session',<form onSubmit={addStudent} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,alignItems:'end'}}><label>Name<input required value={studentName} onChange={e=>setStudentName(e.target.value)} style={inputStyle}/></label><label>Grade<select value={studentGrade} onChange={e=>setStudentGrade(e.target.value)} style={inputStyle}>{['6','7','8','9','10','11','12'].map(x=><option key={x}>{x}</option>)}</select></label><label>Campus<select value={studentCampus} onChange={e=>setStudentCampus(e.target.value)} style={inputStyle}>{['WHS','NGC','Hall','Tison'].map(x=><option key={x}>{x}</option>)}</select></label><label>Case manager<select value={studentManager} onChange={e=>setStudentManager(e.target.value)} style={inputStyle}>{data.staff.filter(s=>s.role==='Case Manager'||s.role==='Inclusion Specialist').map(s=><option key={s.id}>{s.name}</option>)}</select></label><button style={buttonStyle}>Add student</button></form>)}
     </>}
     {tab === 'progress' && <>
