@@ -265,7 +265,7 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
     return content.trim();
   } catch (error) {
     if (error instanceof AIServiceError) {
-      await input.audit?.({
+      await input.audit({
         ...baseAudit,
         outcome: "error",
         outputCharacters: 0,
