@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 
 export type AIAssistantId =
   | "schedule"
-  | "inclusion_progress"
+  | "sped_progress"
   | "student_course_planning"
   | "district_intelligence";
 
@@ -145,8 +145,8 @@ export async function createVerifiedAIContext(input: {
 
 /**
  * Shared, advisory-only completion. Authorization is deliberately supplied by
- * the route through a resolver until the district AI-entitlement schema is
- * reviewed and implemented. A missing/failed resolver must deny access.
+ * the route through a resolver and the district approval/rate-limit controls.
+ * A missing/failed resolver must deny access.
  */
 export async function runAICompletion(input: CompletionInput): Promise<string> {
   assertServerRuntime();
@@ -202,20 +202,18 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
     throw new AIServiceError("You are not authorized to use this assistant.", 403, "AI_ACCESS_DENIED");
   }
 
-  if (input.checkRateLimit) {
-    let withinLimit = false;
-    try {
-      withinLimit = await input.checkRateLimit({
-        userId: context.user.id,
-        districtId: context.districtId,
-        assistant: context.assistant,
-      });
-    } catch {
-      throw new AIServiceError("AI usage limits could not be verified.", 503, "RATE_LIMIT_UNAVAILABLE");
-    }
-    if (!withinLimit) {
-      throw new AIServiceError("AI usage limit reached. Try again later.", 429, "AI_RATE_LIMITED");
-    }
+  let withinLimit = false;
+  try {
+    withinLimit = await input.checkRateLimit({
+      userId: context.user.id,
+      districtId: context.districtId,
+      assistant: context.assistant,
+    });
+  } catch {
+    throw new AIServiceError("AI usage limits could not be verified.", 503, "RATE_LIMIT_UNAVAILABLE");
+  }
+  if (!withinLimit) {
+    throw new AIServiceError("AI usage limit reached. Try again later.", 429, "AI_RATE_LIMITED");
   }
 
   const apiKey = requiredEnv("AI_GATEWAY_API_KEY");
@@ -257,7 +255,7 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
       throw new AIServiceError("The AI provider returned an invalid response.", 502, "AI_INVALID_RESPONSE");
     }
 
-    await input.audit?.({
+    await input.audit({
       ...baseAudit,
       outcome: "success",
       outputCharacters: content.length,
