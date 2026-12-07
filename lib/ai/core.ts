@@ -185,7 +185,7 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
   if (
     !decision.allowed ||
     decision.districtId !== context.districtId ||
-    (context.schoolId && decision.schoolId && decision.schoolId !== context.schoolId)
+    (decision.schoolId ?? null) !== context.schoolId
   ) {
     await input.audit?.({
       ...baseAudit,
