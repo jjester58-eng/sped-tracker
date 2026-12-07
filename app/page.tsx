@@ -23,8 +23,12 @@ export default function HomePage() {
           <div className="home-kicker"><span className="home-kicker-mark">✦</span> Scheduling, support, and student progress</div>
           <h1>One connected view<br /><span>of every student.</span></h1>
           <p className="home-intro">A unified workspace for student schedules, course planning, caseload management, meetings, and progress monitoring—bringing the information your team needs into one place.</p>
-          <div className="home-hero-note"><span className="home-note-dot" />Built for the people who work with students every day</div>\n          <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "24px" }}>\n            <Link href="/demo" className="btn btn-primary">Explore the interactive demo →</Link>\n            <Link href="/admin/login" className="btn btn-ghost">Admin sign in</Link>\n          </div>\n          <p style={{ marginTop: "10px", color: "var(--text-muted)", fontSize: "0.78rem" }}>Try every workspace with fictional sample data. No account required.</p>
-        </section>
+          <div className="home-hero-note"><span className="home-note-dot" />Built for the people who work with students every day</div>
+          <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "24px" }}>
+            <Link href="/demo" className="btn btn-primary">Explore the interactive demo →</Link>
+            <Link href="/admin/login" className="btn btn-ghost">Admin sign in</Link>
+          </div>
+          <p style={{ marginTop: "10px", color: "var(--text-muted)", fontSize: "0.78rem" }}>Try every workspace with fictional sample data. No account required.</p>        </section>
         <section className="workspace-section" aria-label="Choose a workspace">
           <div className="workspace-heading">
             <div><p className="section-eyebrow">YOUR WORKSPACES</p><h2>Where would you like to start?</h2></div>
