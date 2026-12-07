@@ -28,7 +28,8 @@ export default function HomePage() {
             <Link href="/demo" className="btn btn-primary">Explore the interactive demo →</Link>
             <Link href="/admin/login" className="btn btn-ghost">Admin sign in</Link>
           </div>
-          <p style={{ marginTop: "10px", color: "var(--text-muted)", fontSize: "0.78rem" }}>Try every workspace with fictional sample data. No account required.</p>        </section>
+          <p style={{ marginTop: "10px", color: "var(--text-muted)", fontSize: "0.78rem" }}>Try every workspace with fictional sample data. No account required.</p>
+        </section>
         <section className="workspace-section" aria-label="Choose a workspace">
           <div className="workspace-heading">
             <div><p className="section-eyebrow">YOUR WORKSPACES</p><h2>Where would you like to start?</h2></div>
