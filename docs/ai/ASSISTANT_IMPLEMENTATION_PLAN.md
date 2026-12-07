@@ -57,7 +57,7 @@ A package entitlement such as `ai_assistants` is not, by itself, proof that a di
 
 - [x] Establish a dedicated AI implementation branch from the current PR #17 security-remediation head.
 - [x] Port the shared AI service foundation onto that branch.
-- [ ] Design and add district assistant approvals, model allowlists, budgets, usage metering, and audit persistence.
+- [x] Draft district assistant approvals, exact model allowlists, request quotas, and metadata-only audit persistence in a disabled-by-default migration (review/testing still required).
 - [ ] Implement and test the Schedule Assistant route using synthetic or pseudonymized schedule-only context.
 - [ ] Add the Schedule Assistant UI to the authenticated scheduling workspace.
 - [ ] Implement the SPED Progress Assistant route with current-case-manager authorization and strict one-student data scope.
@@ -65,10 +65,10 @@ A package entitlement such as `ai_assistants` is not, by itself, proof that a di
 - [ ] Demonstrate both assistants with fictional records.
 - [ ] Complete privacy/vendor review and role-based staging tests before enabling any live student-data workflow.
 
-## Current limitations
+## District AI control migration draft\n\nThe branch includes `20261207110000_add_district_ai_assistant_controls.sql`. It adds per-district, per-assistant approval and enablement, exact model allowlists, request quotas, and metadata-only usage/audit records. `begin_ai_assistant_request` checks district entitlement, approval, role/module scope, school scope, and (for SPED) current student case-manager scope before reserving a request. `finish_ai_assistant_request` records success/error metadata. Direct client access to usage records is revoked.\n\nThe quotas are request-count limits, not dollar/token budgets. Actual token/cost metering and budget enforcement still need a verified Gateway usage response and billing limits. The migration has not been applied to any database and requires SQL review plus clean staging tests.\n\n## Current limitations
 
 - This branch contains the shared service foundation, not a functioning assistant UI or enabled route yet.
-- The shared service is intentionally gated by `AI_GLOBAL_ENABLED=true`, and the default configuration remains false.
+- The shared service is intentionally gated by `AI_GLOBAL_ENABLED=true`, and the default configuration remains false.\n- The shared service now requires each route to provide both a durable rate-limit callback and an audit callback; routes must not bypass the database controls.
 - District-specific AI approval, durable usage controls, and audit persistence still need schema and implementation.
 - Existing schedule and case-manager screens must be checked for campus and student scoping before any AI route is connected to their data.
 - Do not merge this branch, apply migrations to production, or enable AI for live district data until the security and approval gates above pass.
