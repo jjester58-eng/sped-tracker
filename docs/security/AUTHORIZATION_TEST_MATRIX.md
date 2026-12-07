@@ -41,6 +41,7 @@ Create separate authenticated accounts for each row. Do not simulate all roles u
 For every sensitive table and RPC, assert denial or zero rows for unauthorized operations:
 
 - Anonymous reads and writes to all student, IEP, progress, meeting, enrollment, lifecycle, and assignment tables.
+- Administrator login and protected-page access when `public.is_admin()` returns false or errors; both must fail closed and the session must not retain administrator access.
 - Teacher with no assignment attempts to read or submit progress for any student.
 - Teacher with unreleased assignment attempts to read or submit progress.
 - Released teacher attempts to read another student in the same campus or another district.
@@ -52,7 +53,7 @@ For every sensitive table and RPC, assert denial or zero rows for unauthorized o
 - Student attempts to change the student ID, school ID, or request ownership on course-selection rows.
 - Staff attempts to update another student's progress or reassign a progress row to another student.
 - Any authenticated user attempts direct INSERT into `weekly_progress`, including explicit column-list inserts against every formerly granted column; table-level and column-level INSERT must both be denied. Only the validated public RPC should create a record.
-- Any client attempts direct execution of internal implementation functions in the `private` schema; only explicitly granted RLS helpers and public RPC wrappers should be executable.
+- Any client attempts direct execution of internal implementation functions in the `private` schema, including `private.submit_weekly_progress` and `private.submit_weekly_progress_batch`; those must be denied. Only explicitly granted RLS helpers and public RPC wrappers should be executable.
 - A former meeting owner/creator whose case-manager assignment is removed attempts to read, update, and delete the meeting; all must be denied.
 - After a student is reassigned, the new case manager can read and manage the student's existing meeting history, while the former case manager cannot.
 - A case manager attempts to read or modify a meeting whose `student_id` belongs to another campus or whose `school_id` does not match the student; the operation must be denied.
