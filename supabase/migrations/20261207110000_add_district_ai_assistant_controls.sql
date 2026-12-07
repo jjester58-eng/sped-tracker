@@ -23,6 +23,44 @@ create table if not exists public.district_ai_assistant_settings (
   )
 );
 
+
+create or replace function public.stamp_district_ai_assistant_approval()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if tg_op = 'INSERT' then
+    if new.data_use_approved then
+      new.approved_by := auth.uid();
+      new.approved_at := now();
+    else
+      new.approved_by := null;
+      new.approved_at := null;
+    end if;
+  else
+    if new.data_use_approved and not old.data_use_approved then
+      new.approved_by := auth.uid();
+      new.approved_at := now();
+    elsif new.data_use_approved then
+      new.approved_by := old.approved_by;
+      new.approved_at := old.approved_at;
+    else
+      new.approved_by := null;
+      new.approved_at := null;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$function$;
+
+revoke all on function public.stamp_district_ai_assistant_approval() from public, anon, authenticated;
+drop trigger if exists district_ai_assistant_approval_stamp on public.district_ai_assistant_settings;
+create trigger district_ai_assistant_approval_stamp
+  before insert or update on public.district_ai_assistant_settings
+  for each row execute function public.stamp_district_ai_assistant_approval();
+
 comment on table public.district_ai_assistant_settings is
   'District-specific AI assistant enablement and documented data-use approval. All assistants default off.';
 comment on column public.district_ai_assistant_settings.approval_reference is
