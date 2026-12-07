@@ -55,7 +55,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.stamp_district_ai_assistant_approval() from public, anon, authenticated;
+revoke all on function public.stamp_district_ai_assistant_approval() from public, anon;
+grant execute on function public.stamp_district_ai_assistant_approval() to authenticated;
 drop trigger if exists district_ai_assistant_approval_stamp on public.district_ai_assistant_settings;
 create trigger district_ai_assistant_approval_stamp
   before insert or update on public.district_ai_assistant_settings
