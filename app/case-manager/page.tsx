@@ -69,6 +69,8 @@ export default function CaseManagerPage() {
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [sampleTask, setSampleTask] = useState<"summary" | "alignment" | "draft">("summary");
+  const [showSampleOutput, setShowSampleOutput] = useState(false);
 
   const filteredReports = useMemo(() => {
     return reports.filter((report) => {
@@ -306,6 +308,83 @@ export default function CaseManagerPage() {
         </div>
 
         <DataEntryReleasePanel students={students.map((student) => ({ id: student.id, name: student.name }))} />
+
+        <section
+          aria-labelledby="sped-assistant-preview-title"
+          style={{
+            background: "linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)",
+            border: "1px solid #c7d2fe",
+            borderRadius: "1rem",
+            padding: "1.35rem 1.5rem",
+            marginBottom: "1.5rem",
+            color: "#172554",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
+            <div style={{ maxWidth: "48rem" }}>
+              <div style={{ color: "#4338ca", fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                ElevatEd AI · Special Education
+              </div>
+              <h2 id="sped-assistant-preview-title" style={{ margin: "0.35rem 0", color: "#172554", fontSize: "1.25rem", fontWeight: 800 }}>
+                SPED Progress Assistant
+              </h2>
+              <p style={{ margin: 0, color: "#334155", fontSize: "0.9rem", lineHeight: 1.55 }}>
+                Preview how a case manager can summarize evidence, check alignment to an IEP goal, and prepare neutral progress language. Start with fictional records—no student information is used in this walkthrough.
+              </p>
+            </div>
+            <a
+              href="/ai-assistants"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: "0.65rem", padding: "0.65rem 0.9rem", background: "#312e81", color: "#ffffff", fontWeight: 700, fontSize: "0.85rem", textDecoration: "none", whiteSpace: "nowrap" }}
+            >
+              Open AI workspace →
+            </a>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "1rem", marginTop: "1rem" }}>
+            <div style={{ background: "#ffffff", border: "1px solid #dbeafe", borderRadius: "0.75rem", padding: "1rem" }}>
+              <div style={{ color: "#64748b", fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>Fictional student · Grade 7</div>
+              <div style={{ color: "#0f172a", fontSize: "1.05rem", fontWeight: 800, marginTop: "0.25rem" }}>Jordan R. (sample only)</div>
+              <div style={{ color: "#334155", fontSize: "0.82rem", marginTop: "0.6rem", fontWeight: 700 }}>Reading comprehension goal</div>
+              <p style={{ color: "#475569", fontSize: "0.82rem", lineHeight: 1.5, margin: "0.25rem 0 0" }}>
+                Given a grade-level passage, identify the main idea and two supporting details in 4 of 5 opportunities across three consecutive probes.
+              </p>
+              <div style={{ marginTop: "0.8rem", paddingTop: "0.7rem", borderTop: "1px solid #e2e8f0", color: "#475569", fontSize: "0.8rem", lineHeight: 1.55 }}>
+                <strong>Recent sample evidence:</strong> 2/5, 3/5, 3/5, 4/5 correct responses. Text-to-speech and a graphic organizer were recorded on the last two probes.
+              </div>
+            </div>
+            <div style={{ background: "#ffffff", border: "1px solid #dbeafe", borderRadius: "0.75rem", padding: "1rem" }}>
+              <label htmlFor="sped-sample-task" style={{ display: "block", color: "#334155", fontWeight: 700, fontSize: "0.82rem", marginBottom: "0.4rem" }}>Choose a walkthrough</label>
+              <select
+                id="sped-sample-task"
+                value={sampleTask}
+                onChange={(event) => { setSampleTask(event.target.value as "summary" | "alignment" | "draft"); setShowSampleOutput(false); }}
+                style={{ width: "100%", padding: "0.65rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "0.55rem", color: "#0f172a", background: "#ffffff", fontSize: "0.88rem" }}
+              >
+                <option value="summary">Summarize progress evidence</option>
+                <option value="alignment">Compare evidence to the goal</option>
+                <option value="draft">Draft progress report language</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowSampleOutput(true)}
+                style={{ width: "100%", marginTop: "0.75rem", padding: "0.7rem 0.9rem", border: 0, borderRadius: "0.6rem", background: "#4338ca", color: "#ffffff", fontWeight: 700, cursor: "pointer" }}
+              >
+                Show fictional example
+              </button>
+              {showSampleOutput && (
+                <div role="status" aria-live="polite" style={{ marginTop: "0.85rem", border: "1px solid #c7d2fe", borderRadius: "0.65rem", padding: "0.85rem", background: "#eef2ff", color: "#1e1b4b" }}>
+                  <div style={{ fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "#4338ca" }}>Illustrative sample output · Not generated by live AI</div>
+                  {sampleTask === "summary" && <p style={{ margin: "0.45rem 0 0", fontSize: "0.85rem", lineHeight: 1.6 }}>The recorded probes show improvement from 2/5 to 4/5 correct responses. The most recent result meets the 4-of-5 criterion for one probe, but the evidence does not yet demonstrate the goal's requirement across three consecutive probes. Continue collecting comparable probes and record which supports were used.</p>}
+                  {sampleTask === "alignment" && <div style={{ marginTop: "0.45rem", fontSize: "0.85rem", lineHeight: 1.6 }}><p style={{ margin: "0 0 0.4rem" }}><strong>Evidence present:</strong> scores are recorded for four probes, with a recent result of 4/5.</p><p style={{ margin: 0 }}><strong>Evidence still needed:</strong> confirmation that the student identifies the main idea and two supporting details, and that the 4-of-5 criterion is sustained for three consecutive probes.</p></div>}
+                  {sampleTask === "draft" && <p style={{ margin: "0.45rem 0 0", fontSize: "0.85rem", lineHeight: 1.6 }}>Across four recorded probes, Jordan's performance increased from 2/5 to 4/5 correct responses. The most recent probe met the numerical criterion; however, additional consecutive data points are needed to determine whether the goal criterion has been sustained. Text-to-speech and a graphic organizer were documented during the two most recent probes.</p>}
+                </div>
+              )}
+            </div>
+          </div>
+          <p style={{ margin: "0.85rem 0 0", color: "#475569", fontSize: "0.75rem", lineHeight: 1.5 }}>
+            This is a fixed fictional walkthrough to demonstrate the workflow. It does not call an AI model, access Supabase, or save anything. The live assistant is separately gated by district approval, entitlement, user permissions, and privacy review.
+          </p>
+        </section>
 
         {error && (
           <div
