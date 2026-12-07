@@ -185,8 +185,18 @@ export default function DemoPage(){
    <p style={{fontSize:11,color:"#7b8494",textAlign:"center",margin:"13px 0"}}>Demo uses fictional student and staff records only. All changes are stored in this browser's local storage. No Supabase connection, authentication, district records, or live schedule publishing is used.</p>
   </div>
   <style jsx global>{`
-   .demo-page select,.demo-page option,.demo-page input,.demo-page textarea {color:#111827!important;background-color:#fff!important}
-   .demo-page select option {color:#111827!important;background:#fff!important}
+   /* Keep the demo's light workspace readable even when global dark-workspace rules are loaded. */
+   main.demo-page[style] { background:#f1f3f7!important; color:#172033!important; }
+   .demo-page > div > div > div > section { background:#f8fafc!important; color:#172033!important; }
+   .demo-page section h1,.demo-page section h2,.demo-page section h3,.demo-page section h4,
+   .demo-page section p,.demo-page section label,.demo-page section span,
+   .demo-page section th,.demo-page section td,.demo-page section b,
+   .demo-page section strong { color:inherit; }
+   .demo-page section input,.demo-page section select,.demo-page section textarea,
+   .demo-page section option { color:#111827!important; background-color:#fff!important; color-scheme:light; }
+   .demo-page section input::placeholder,.demo-page section textarea::placeholder { color:#64748b!important; opacity:1; }
+   .demo-page section button { color:#334155; }
+   .demo-page section button:disabled { color:#64748b!important; opacity:.65; }
    @media(max-width:850px){.demo-page .elevated-shell{grid-template-columns:1fr}}
    @media(max-width:850px){main > div > div > div:nth-child(2) > div:nth-child(2){grid-template-columns:1fr!important}}
    @media(max-width:620px){main > div > div > div:nth-child(2) > div:nth-child(2) > aside{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}main > div > div > div:nth-child(2) > div:nth-child(2) > section{padding:14px!important}}
