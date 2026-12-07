@@ -141,6 +141,8 @@ export async function POST(request: Request) {
     const teachers = teacherResult.data || [];
     const entries = entryResult.data || [];
     const assignments = inclusionResult.data || [];
+    const scheduleText = [...periods.map((row: any) => row.name), ...entries.flatMap((row: any) => [row.course_name, row.subject, row.department, row.room])].filter((value): value is string => typeof value === "string").join(" ");
+    if (looksSensitive(scheduleText)) return jsonError("Some schedule fields appear to contain student or personal information. Remove those details before using the assistant.", 400);
     const periodLabels = new Map(periods.map((period: any, index: number) => [period.id, safeText(period.name, 40) || `Period ${index + 1}`]));
     const staffLabels = new Map(teachers.map((teacher: any, index: number) => [teacher.id, `Staff ${index + 1}`]));
     const entryById = new Map(entries.map((entry: any) => [entry.id, entry]));
