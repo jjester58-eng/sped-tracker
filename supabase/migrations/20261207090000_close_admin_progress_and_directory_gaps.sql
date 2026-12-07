@@ -7,6 +7,22 @@
 -- validated SECURITY DEFINER RPC, which derives school/case-manager/staff IDs.
 DROP POLICY IF EXISTS weekly_progress_insert_assigned_student ON public.weekly_progress;
 REVOKE INSERT ON TABLE public.weekly_progress FROM PUBLIC, anon, authenticated;
+-- Column-level grants survive a table-level REVOKE, so explicitly remove the
+-- per-column INSERT grants present on the existing Weatherford schema.
+REVOKE INSERT (
+  accommodations_used,
+  case_manager_id,
+  class_id,
+  created_at,
+  entered_by_id,
+  entered_by_user_id,
+  goal_id,
+  id,
+  progress_notes,
+  review_date,
+  school_id,
+  student_id
+) ON TABLE public.weekly_progress FROM PUBLIC, anon, authenticated;
 
 -- Progress records are append-only for data-entry staff. Only a current
 -- school admin or the student's current case manager may correct a record.
@@ -83,20 +99,74 @@ USING (
       FROM public.students s
       WHERE s.id = meetings.student_id
         AND s.school_id = meetings.school_id
-        AND s.case_manager_id = meetings.case_manager_id
     )
   )
   OR (
     student_id IS NULL
-    AND private.has_school_access(school_id, 'case_management')
+    AND case_manager_id IS NOT NULL
+    AND private.can_manage_meeting(school_id, NULL, case_manager_id)
+  )
+);
+
+-- Former owners must not retain update/delete rights after reassignment.
+-- The current case manager can manage the student's meeting history even if
+-- the row records a prior case_manager_id; unassigned meetings stay tied to
+-- their active case-manager record. School admins retain full control.
+DROP POLICY IF EXISTS meetings_owner_delete ON public.meetings;
+CREATE POLICY meetings_owner_delete
+ON public.meetings
+FOR DELETE TO authenticated
+USING (
+  private.is_school_admin(school_id)
+  OR (
+    student_id IS NOT NULL
+    AND private.is_student_case_manager(student_id)
     AND EXISTS (
-      SELECT 1
-      FROM public.case_managers cm
-      WHERE cm.id = meetings.case_manager_id
-        AND cm.school_id = meetings.school_id
-        AND cm.user_id = (SELECT auth.uid())
-        AND cm.is_active = true
+      SELECT 1 FROM public.students s
+      WHERE s.id = meetings.student_id AND s.school_id = meetings.school_id
     )
+  )
+  OR (
+    student_id IS NULL
+    AND case_manager_id IS NOT NULL
+    AND private.can_manage_meeting(school_id, NULL, case_manager_id)
+  )
+);
+
+DROP POLICY IF EXISTS meetings_owner_update ON public.meetings;
+CREATE POLICY meetings_owner_update
+ON public.meetings
+FOR UPDATE TO authenticated
+USING (
+  private.is_school_admin(school_id)
+  OR (
+    student_id IS NOT NULL
+    AND private.is_student_case_manager(student_id)
+    AND EXISTS (
+      SELECT 1 FROM public.students s
+      WHERE s.id = meetings.student_id AND s.school_id = meetings.school_id
+    )
+  )
+  OR (
+    student_id IS NULL
+    AND case_manager_id IS NOT NULL
+    AND private.can_manage_meeting(school_id, NULL, case_manager_id)
+  )
+)
+WITH CHECK (
+  private.is_school_admin(school_id)
+  OR (
+    student_id IS NOT NULL
+    AND private.is_student_case_manager(student_id)
+    AND EXISTS (
+      SELECT 1 FROM public.students s
+      WHERE s.id = meetings.student_id AND s.school_id = meetings.school_id
+    )
+  )
+  OR (
+    student_id IS NULL
+    AND case_manager_id IS NOT NULL
+    AND private.can_manage_meeting(school_id, NULL, case_manager_id)
   )
 );
 
