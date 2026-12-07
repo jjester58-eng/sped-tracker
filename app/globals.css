@@ -464,3 +464,34 @@ main, main[style], main[style*="background"] {
   color: #64748b !important;
   opacity: 1;
 }
+
+
+/* GLOBAL DROPDOWN READABILITY FIX — dropdown text must remain dark on light menus. */
+select,
+select:focus,
+select:active,
+select option,
+select optgroup {
+  color: #111827 !important;
+  background-color: #ffffff !important;
+  color-scheme: light;
+}
+select:disabled,
+select option:disabled {
+  color: #6b7280 !important;
+}
+/* Custom accessible dropdown/listbox menus used by UI libraries. */
+[role="listbox"],
+[role="listbox"] [role="option"],
+[role="menu"],
+[role="menu"] [role="menuitem"],
+[data-radix-select-content],
+[data-radix-select-item],
+[data-radix-popper-content-wrapper] [role="option"] {
+  color: #111827 !important;
+}
+[role="listbox"],
+[role="menu"],
+[data-radix-select-content] {
+  background-color: #ffffff !important;
+}
