@@ -33,7 +33,8 @@ Create separate authenticated accounts for each row. Do not simulate all roles u
 - Released teacher/paraprofessional can read only the minimal directory information and progress information allowed for their released student assignments.
 - Released staff can submit progress through `public.submit_weekly_progress_batch`.
 - A student with portal entitlement can read their own permitted graduation and course-selection records.
-- A student can never read another student's records, even within the same district.
+- A student with portal entitlement can create/update/delete only their own draft course-request items while the selection window is open; submission locks further student edits.
+- A student can never read or modify another student's records, even within the same district.
 
 ## Required negative tests
 
