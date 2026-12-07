@@ -6,7 +6,7 @@
 -- 1. Remove the direct INSERT path. Staff progress entry must go through the
 -- validated SECURITY DEFINER RPC, which derives school/case-manager/staff IDs.
 DROP POLICY IF EXISTS weekly_progress_insert_assigned_student ON public.weekly_progress;
-REVOKE INSERT ON TABLE public.weekly_progress FROM anon, authenticated;
+REVOKE INSERT ON TABLE public.weekly_progress FROM PUBLIC, anon, authenticated;
 
 -- Progress records are append-only for data-entry staff. Only a current
 -- school admin or the student's current case manager may correct a record.
@@ -160,6 +160,95 @@ WITH CHECK (
     school_id,
     ARRAY['graduation_tracking']::text[],
     'student_portal'
+  )
+);
+
+
+-- Extend the student_portal entitlement to the read-only catalog and
+-- graduation-plan records that student self-service screens depend on.
+DROP POLICY IF EXISTS entitlement_gate_course_offerings ON public.course_offerings;
+CREATE POLICY entitlement_gate_course_offerings
+ON public.course_offerings
+AS RESTRICTIVE
+FOR ALL TO authenticated
+USING (
+  private.has_school_module_access_any(
+    school_id,
+    ARRAY['scheduling', 'course_planning']::text[],
+    'student_portal'
+  )
+)
+WITH CHECK (
+  private.has_school_module_access_any(
+    school_id,
+    ARRAY['scheduling', 'course_planning']::text[]
+  )
+);
+
+DROP POLICY IF EXISTS entitlement_gate_course_selection_windows ON public.course_selection_windows;
+CREATE POLICY entitlement_gate_course_selection_windows
+ON public.course_selection_windows
+AS RESTRICTIVE
+FOR ALL TO authenticated
+USING (
+  private.has_school_module_access_any(
+    school_id,
+    ARRAY['course_planning']::text[],
+    'student_portal'
+  )
+)
+WITH CHECK (
+  private.has_school_module_access_any(
+    school_id,
+    ARRAY['course_planning']::text[]
+  )
+);
+
+DROP POLICY IF EXISTS entitlement_gate_graduation_plans ON public.graduation_plans;
+CREATE POLICY entitlement_gate_graduation_plans
+ON public.graduation_plans
+AS RESTRICTIVE
+FOR ALL TO authenticated
+USING (
+  private.has_school_module_access_any(
+    school_id,
+    ARRAY['graduation_tracking', 'course_planning']::text[],
+    'student_portal'
+  )
+)
+WITH CHECK (
+  private.has_school_module_access_any(
+    school_id,
+    ARRAY['graduation_tracking', 'course_planning']::text[]
+  )
+);
+
+DROP POLICY IF EXISTS entitlement_gate_graduation_requirements ON public.graduation_requirements;
+CREATE POLICY entitlement_gate_graduation_requirements
+ON public.graduation_requirements
+AS RESTRICTIVE
+FOR ALL TO authenticated
+USING (
+  EXISTS (
+    SELECT 1
+    FROM public.graduation_plans gp
+    WHERE gp.id = graduation_requirements.graduation_plan_id
+      AND private.has_school_module_access_any(
+        gp.school_id,
+        ARRAY['graduation_tracking']::text[],
+        'student_portal'
+      )
+  )
+)
+WITH CHECK (
+  EXISTS (
+    SELECT 1
+    FROM public.graduation_plans gp
+    WHERE gp.id = graduation_requirements.graduation_plan_id
+      AND private.has_school_module_access_any(
+        gp.school_id,
+        ARRAY['graduation_tracking']::text[]
+      )
   )
 );
 
