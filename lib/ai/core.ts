@@ -238,6 +238,7 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
         ],
         max_tokens: Math.min(Math.max(input.maxOutputTokens ?? 700, 1), MAX_OUTPUT_TOKENS),
         temperature: 0.2,
+        providerOptions: { gateway: { zeroDataRetention: true, disallowPromptTraining: true } },
       }),
     });
 
