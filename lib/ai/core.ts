@@ -49,8 +49,8 @@ type CompletionInput = {
   maxOutputTokens?: number;
   timeoutMs?: number;
   resolveAccess: AccessResolver;
-  audit?: (event: AIAuditEvent) => Promise<void>;
-  checkRateLimit?: (input: {
+  audit: (event: AIAuditEvent) => Promise<void>;
+  checkRateLimit: (input: {
     userId: string;
     districtId: string;
     assistant: AIAssistantId;
@@ -193,7 +193,7 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
     decision.districtId !== context.districtId ||
     (decision.schoolId ?? null) !== context.schoolId
   ) {
-    await input.audit?.({
+    await input.audit({
       ...baseAudit,
       outcome: "denied",
       outputCharacters: 0,
