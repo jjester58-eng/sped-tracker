@@ -7,6 +7,7 @@ import { useSupabase } from "@/lib/useSupabase";
 type Membership = { district_id: string; school_id: string | null; role: string; enabled_modules: string[] };
 type School = { id: string; district_id: string; name: string; school_code: string | null };
 type AssistantSetting = { district_id: string; assistant_key: string; is_enabled: boolean; data_use_approved: boolean; model_allowlist: string[] };
+type AccessibleStudent = { id: string; name: string; school_id: string };
 type DemandRow = { section?: string; item?: string; aDay?: string; bDay?: string; startTime?: string; endTime?: string; studentRequests?: string; targetSize?: string; maxSections?: string };
 
 const YEARS = ["2026-27", "2027-28", "2028-29"];
@@ -25,6 +26,12 @@ export default function AIAssistantsPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [settings, setSettings] = useState<AssistantSetting[]>([]);
+  const [accessibleStudents, setAccessibleStudents] = useState<AccessibleStudent[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [spedTask, setSpedTask] = useState("summary");
+  const [spedLoading, setSpedLoading] = useState(false);
+  const [spedAnswer, setSpedAnswer] = useState("");
+  const [spedError, setSpedError] = useState("");
   const [moduleEnabled, setModuleEnabled] = useState<string[]>([]);
   const [platformAdmin, setPlatformAdmin] = useState(false);
   const [setupError, setSetupError] = useState("");
@@ -80,14 +87,15 @@ export default function AIAssistantsPage() {
     setSchools(visibleSchools);
     setSchoolId(current => current && visibleSchools.some(s => s.id === current) ? current : visibleSchools[0]?.id || "");
 
-    if (districtIds.length) {
+    const effectiveDistrictIds = districtIds.length ? districtIds : Array.from(new Set(visibleSchools.map(s => s.district_id)));
+    if (effectiveDistrictIds.length) {
       const [{ data: aiRows, error: aiError }, { data: entitlements, error: entitlementError }] = await Promise.all([
         (supabase as any).from("district_ai_assistant_settings")
           .select("district_id,assistant_key,is_enabled,data_use_approved,model_allowlist")
-          .in("district_id", districtIds),
+          .in("district_id", effectiveDistrictIds),
         (supabase as any).from("district_module_entitlements")
           .select("district_id,is_enabled")
-          .in("district_id", districtIds)
+          .in("district_id", effectiveDistrictIds)
           .eq("module_key", "ai_assistants"),
       ]);
       if (aiError) setSetupError("District AI controls are not installed in this environment yet. Assistants remain disabled.");
@@ -110,11 +118,46 @@ export default function AIAssistantsPage() {
     && (m.school_id === null || m.school_id === schoolId)
   );
   const scheduleSetting = settings.find(s => s.district_id === selectedSchool?.district_id && s.assistant_key === "schedule");
+  const spedSetting = settings.find(s => s.district_id === selectedSchool?.district_id && s.assistant_key === "sped_progress");
+  const canUseSped = platformAdmin || selectedMemberships.some(m => ["district_admin", "school_admin", "case_manager"].includes(m.role) && (m.school_id === null || m.school_id === schoolId));
+  const selectedStudent = accessibleStudents.find(s => s.id === selectedStudentId);
+  const spedReady = Boolean(selectedSchool && selectedStudent && canUseSped && moduleEnabled.includes(selectedSchool.district_id) && spedSetting?.is_enabled && spedSetting?.data_use_approved && Array.isArray(spedSetting.model_allowlist) && spedSetting.model_allowlist.length);
   const scheduleReady = Boolean(
     selectedSchool && canUseSchedule && moduleEnabled.includes(selectedSchool.district_id)
     && scheduleSetting?.is_enabled && scheduleSetting?.data_use_approved
     && Array.isArray(scheduleSetting.model_allowlist) && scheduleSetting.model_allowlist.length
   );
+
+  useEffect(() => {
+    if (!selectedSchool || !canUseSped) {
+      setAccessibleStudents([]);
+      setSelectedStudentId("");
+      return;
+    }
+    let active = true;
+    const loadStudents = async () => {
+      const { data, error: studentError } = await (supabase as any)
+        .from("students")
+        .select("id,name,school_id")
+        .eq("school_id", selectedSchool.id)
+        .eq("is_active", true)
+        .order("name")
+        .limit(500);
+      if (!active) return;
+      if (studentError) {
+        setAccessibleStudents([]);
+        setSelectedStudentId("");
+        setSpedError("Assigned student records could not be loaded for this account.");
+        return;
+      }
+      const rows = (data || []) as AccessibleStudent[];
+      setAccessibleStudents(rows);
+      setSelectedStudentId(current => current && rows.some(s => s.id === current) ? current : rows[0]?.id || "");
+      setSpedError("");
+    };
+    void loadStudents();
+    return () => { active = false; };
+  }, [selectedSchool?.id, canUseSped, supabase]);
 
   async function askAssistant() {
     if (!selectedSchool || !scheduleReady || questionLoading) return;
@@ -153,6 +196,31 @@ export default function AIAssistantsPage() {
       setError(err instanceof Error ? err.message : "The Schedule Assistant could not respond.");
     } finally {
       setQuestionLoading(false);
+    }
+  }
+
+  async function askSpedAssistant() {
+    if (!selectedSchool || !selectedStudent || !spedReady || spedLoading) return;
+    setSpedLoading(true);
+    setSpedAnswer("");
+    setSpedError("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (sessionError || !token) throw new Error("Your session expired. Sign in again.");
+      const response = await fetch("/api/ai/sped-progress", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ districtId: selectedSchool.district_id, schoolId: selectedSchool.id, studentId: selectedStudent.id, task: spedTask }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The SPED Progress Assistant could not respond.");
+      setSpedAnswer(result.answer || "");
+    } catch (err) {
+      setSpedError(err instanceof Error ? err.message : "The SPED Progress Assistant could not respond.");
+    } finally {
+      setSpedLoading(false);
     }
   }
 
@@ -207,13 +275,35 @@ export default function AIAssistantsPage() {
       <section style={styles.panel}>
         <div style={styles.kicker}>ASSISTANT 02 · SPECIAL EDUCATION</div>
         <h2 style={styles.panelTitle}>SPED Progress Assistant</h2>
-        <p style={styles.body}>This is the next assistant in the build sequence. It will help case managers summarize documented progress, compare observations with measurable IEP goal criteria, and identify gaps in the evidence before drafting progress language.</p>
+        <p style={styles.body}>Summarize documented progress, compare observations with measurable IEP goal criteria, and identify evidence gaps before drafting progress language.</p>
         <div style={styles.featureGrid}>
           <div><strong>Evidence summaries</strong><span>Organize dated observations and progress measures.</span></div>
           <div><strong>Goal alignment</strong><span>Compare evidence with the wording and criteria of an existing goal.</span></div>
           <div><strong>Progress drafts</strong><span>Draft neutral language that the case manager edits and approves.</span></div>
         </div>
-        <div style={styles.notice}><strong>Human review required.</strong> It will not determine eligibility, placement, services, or goal changes, and it will never write directly into an official IEP or progress record. We will first demonstrate it with fictional student records.</div>
+        <div style={styles.grid}>
+          <label style={styles.label}>Assigned student
+            <select value={selectedStudentId} onChange={e => { setSelectedStudentId(e.target.value); setSpedAnswer(""); setSpedError(""); }} style={styles.input}>
+              {accessibleStudents.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
+            </select>
+          </label>
+          <label style={styles.label}>Review task
+            <select value={spedTask} onChange={e => setSpedTask(e.target.value)} style={styles.input}>
+              <option value="summary">Summarize progress evidence</option>
+              <option value="alignment">Compare evidence to IEP goals</option>
+              <option value="draft">Draft progress language</option>
+            </select>
+          </label>
+        </div>
+        {!canUseSped && <div style={styles.notice}>This assistant is available to a student's current case manager or an authorized school/district administrator.</div>}
+        {canUseSped && !accessibleStudents.length && <div style={styles.notice}>No active student records are currently available to this account at this campus.</div>}
+        {selectedSchool && selectedStudent && !spedReady && <div style={styles.notice}><strong>Not enabled yet.</strong> SPED use requires district approval for student-data processing, the AI module entitlement, an approved model, current student assignment, and the global AI switch.</div>}
+        <button type="button" disabled={!spedReady || spedLoading} onClick={() => void askSpedAssistant()} style={{ ...styles.primary, opacity: !spedReady || spedLoading ? 0.55 : 1, cursor: !spedReady || spedLoading ? "not-allowed" : "pointer" }}>
+          {spedLoading ? "Reviewing progress evidence…" : "Review selected student's progress"}
+        </button>
+        {spedError && <div role="alert" style={styles.error}>{spedError}</div>}
+        {spedAnswer && <div role="status" style={styles.answer}><strong>SPED progress review · Draft only</strong><p style={{ whiteSpace: "pre-wrap", margin: "8px 0 0" }}>{spedAnswer}</p></div>}
+        <div style={styles.notice}><strong>Human review required.</strong> The assistant reads only the selected student's active goals and recent progress entries. It redacts direct identifiers, but free-text notes may still contain indirect identifiers. It will not determine eligibility, placement, services, or goal changes, and it never writes directly into an official IEP or progress record.</div>
       </section>
 
       <p style={styles.footer}>AI is disabled by default. No student records are sent to an AI provider by this page unless the district-specific approval, entitlement, role, and usage controls are all in place.</p>
