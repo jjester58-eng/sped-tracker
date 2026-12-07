@@ -1,5 +1,3 @@
-import "server-only";
-
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
 export type AIAssistantId =
@@ -76,6 +74,12 @@ const MAX_OUTPUT_TOKENS = 1_200;
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_TIMEOUT_MS = 30_000;
 
+function assertServerRuntime(): void {
+  if (typeof window !== "undefined") {
+    throw new AIServiceError("The AI service is server-only.", 500, "SERVER_ONLY");
+  }
+}
+
 function requiredEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) throw new AIServiceError("AI service is not configured.", 503, "AI_NOT_CONFIGURED");
@@ -102,6 +106,7 @@ export async function createVerifiedAIContext(input: {
   schoolId?: string | null;
   assistant: AIAssistantId;
 }): Promise<AIRequestContext> {
+  assertServerRuntime();
   if (process.env.AI_GLOBAL_ENABLED !== "true") {
     throw new AIServiceError("AI features are currently disabled.", 503, "AI_DISABLED");
   }
@@ -144,6 +149,7 @@ export async function createVerifiedAIContext(input: {
  * reviewed and implemented. A missing/failed resolver must deny access.
  */
 export async function runAICompletion(input: CompletionInput): Promise<string> {
+  assertServerRuntime();
   const startedAt = Date.now();
   const { context } = input;
   const inputCharacters = input.system.length + input.userMessage.length;
