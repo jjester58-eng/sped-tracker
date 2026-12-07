@@ -19,7 +19,7 @@ create table if not exists public.district_ai_assistant_settings (
   updated_at timestamptz not null default now(),
   constraint district_ai_assistant_settings_unique unique (district_id, assistant_key),
   constraint district_ai_approval_complete check (
-    not data_use_approved or (approved_at is not null and approved_by is not null)
+    not data_use_approved or (approved_at is not null and approved_by is not null and nullif(btrim(approval_reference), '') is not null)
   )
 );
 
