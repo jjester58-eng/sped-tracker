@@ -1,0 +1,7 @@
+# Shared ElevatEd AI Core
+# Keep disabled until district-scoped approval, rate limits, audit storage,
+# route authorization, and provider privacy review are complete.
+AI_GLOBAL_ENABLED=false
+AI_GATEWAY_API_KEY=
+# Comma-separated exact model IDs approved for this deployment.
+AI_ALLOWED_MODELS=
