@@ -93,8 +93,8 @@ export async function POST(request: Request) {
     if (!model) return jsonError("The district has not approved a usable model.", 403);
 
     const [goalResult, progressResult] = await Promise.all([
-      db.from("goals").select("id,goal_number,goal_description,subject").eq("school_id", schoolId).eq("student_id", studentId).eq("is_active", true).order("goal_number").limit(10),
-      db.from("weekly_progress").select("goal_id,progress_notes,accommodations_used,review_date,created_at").eq("school_id", schoolId).eq("student_id", studentId).order("created_at", { ascending: false }).limit(10),
+      db.from("goals").select("id,goal_number,goal_description,subject").eq("school_id", schoolId).eq("student_id", studentId).eq("is_active", true).order("goal_number").limit(8),
+      db.from("weekly_progress").select("goal_id,progress_notes,accommodations_used,review_date,created_at").eq("school_id", schoolId).eq("student_id", studentId).order("created_at", { ascending: false }).limit(8),
     ]);
     if (goalResult.error || progressResult.error) {
       return jsonError("The authorized progress evidence could not be loaded.", 503);
@@ -108,15 +108,15 @@ export async function POST(request: Request) {
     ];
     const goals = (goalResult.data || []).map((goal: any, index: number) => ({
       label: `Goal ${goal.goal_number ?? index + 1}`,
-      area: redactDirectIdentifiers(goal.subject, identifiers),
-      measurableCriteria: redactDirectIdentifiers(goal.goal_description, identifiers),
+      area: redactDirectIdentifiers(goal.subject, identifiers, 80),
+      measurableCriteria: redactDirectIdentifiers(goal.goal_description, identifiers, 500),
     }));
     const goalLabels = new Map((goalResult.data || []).map((goal: any, index: number) => [goal.id, `Goal ${goal.goal_number ?? index + 1}`]));
     const progress = (progressResult.data || []).map((entry: any) => ({
       goal: goalLabels.get(entry.goal_id) || "Not linked to an active goal",
       date: entry.review_date || (typeof entry.created_at === "string" ? entry.created_at.slice(0, 10) : "Date not recorded"),
-      observation: redactDirectIdentifiers(entry.progress_notes, identifiers),
-      accommodationsRecorded: redactDirectIdentifiers(entry.accommodations_used, identifiers),
+      observation: redactDirectIdentifiers(entry.progress_notes, identifiers, 400),
+      accommodationsRecorded: redactDirectIdentifiers(entry.accommodations_used, identifiers, 180),
     })).filter((entry: any) => entry.observation || entry.accommodationsRecorded);
 
     const system = [
