@@ -1,0 +1,1 @@
+create policy "student_status_history_admin_write" on public.student_status_history for all to authenticated using (private.is_school_admin(school_id)) with check (private.is_school_admin(school_id));
