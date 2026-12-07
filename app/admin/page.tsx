@@ -43,7 +43,18 @@ export default function AdminPage() {
         } = await supabase.auth.getSession();
 
         if (!session) {
-          router.push("/admin/login");
+          router.replace("/admin/login");
+          return;
+        }
+
+        // A valid session is not sufficient for administrator access.
+        // Re-check the database authorization on every protected-page load.
+        const { data: isAuthorized, error: authorizationError } =
+          await supabase.rpc("is_admin");
+
+        if (authorizationError || isAuthorized !== true) {
+          await supabase.auth.signOut();
+          router.replace("/admin/login");
           return;
         }
 
