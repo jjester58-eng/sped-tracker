@@ -50,9 +50,11 @@ For every sensitive table and RPC, assert denial or zero rows for unauthorized o
 - Student without student-portal entitlement attempts self-service reads and writes.
 - Student attempts to change the student ID, school ID, or request ownership on course-selection rows.
 - Staff attempts to update another student's progress or reassign a progress row to another student.
-- Any authenticated user attempts direct INSERT into `weekly_progress`; only the validated RPC should be able to create a record.
-- Any client attempts direct execution of internal implementation functions in the `private` schema.
-- A meeting creator whose role/assignment is removed attempts to read the meeting afterward.
+- Any authenticated user attempts direct INSERT into `weekly_progress`, including explicit column-list inserts against every formerly granted column; table-level and column-level INSERT must both be denied. Only the validated public RPC should create a record.
+- Any client attempts direct execution of internal implementation functions in the `private` schema; only explicitly granted RLS helpers and public RPC wrappers should be executable.
+- A former meeting owner/creator whose case-manager assignment is removed attempts to read, update, and delete the meeting; all must be denied.
+- After a student is reassigned, the new case manager can read and manage the student's existing meeting history, while the former case manager cannot.
+- A case manager attempts to read or modify a meeting whose `student_id` belongs to another campus or whose `school_id` does not match the student; the operation must be denied.
 
 ## Mutation / tampering tests
 
