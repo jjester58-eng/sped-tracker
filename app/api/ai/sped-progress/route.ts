@@ -29,8 +29,8 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function redactDirectIdentifiers(value: unknown, identifiers: string[]) {
-  let text = clean(value, 900);
+function redactDirectIdentifiers(value: unknown, identifiers: string[], max = 500) {
+  let text = clean(value, max);
   for (const identifier of identifiers.filter(Boolean).sort((a, b) => b.length - a.length)) {
     if (identifier.length < 3) continue;
     text = text.replace(new RegExp(escapeRegExp(identifier), "gi"), "[student identifier]");
