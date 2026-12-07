@@ -1,7 +1,9 @@
+
 DROP POLICY IF EXISTS data_entry_people_case_manager_read ON public.data_entry_people;
 CREATE POLICY data_entry_people_case_manager_read
 ON public.data_entry_people
-FOR SELECT TO authenticated
+FOR SELECT
+TO authenticated
 USING (
   EXISTS (
     SELECT 1

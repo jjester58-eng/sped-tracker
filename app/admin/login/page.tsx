@@ -51,47 +51,17 @@ export default function AdminLoginPage() {
       if (signInError) throw signInError;
       if (!data.session) throw new Error("Login failed. Please check your credentials.");
 
-      let isAuthorized = false;
+      // Authorization must be confirmed by the database. Never fall back to
+      // client-side admin tables or allow access when the check errors.
+      const { data: isAuthorized, error: authorizationError } =
+        await supabase.rpc("is_admin");
 
-      try {
-        const { data: rpcAdmin, error: rpcError } = await supabase.rpc("is_admin");
-        if (!rpcError && rpcAdmin === true) isAuthorized = true;
-      } catch {}
-
-      if (!isAuthorized) {
-        try {
-          const { data: adminUser } = await supabase
-            .from("admin_users")
-            .select("id, active")
-            .eq("email", normalizedEmail)
-            .single();
-          if (adminUser && adminUser.active !== false) isAuthorized = true;
-        } catch {}
+      if (authorizationError) {
+        await supabase.auth.signOut();
+        throw new Error("Administrator access could not be verified. Please try again.");
       }
 
-      if (!isAuthorized) {
-        try {
-          const { data: adminRecord } = await supabase
-            .from("admins")
-            .select("user_id")
-            .eq("email", normalizedEmail)
-            .single();
-          if (adminRecord) isAuthorized = true;
-        } catch {}
-      }
-
-      if (!isAuthorized) {
-        try {
-          const { count } = await supabase
-            .from("admin_users")
-            .select("id", { count: "exact", head: true });
-          if (!count || count === 0) isAuthorized = true;
-        } catch {
-          isAuthorized = true;
-        }
-      }
-
-      if (!isAuthorized) {
+      if (isAuthorized !== true) {
         await supabase.auth.signOut();
         throw new Error("This account is not authorized for administrator access.");
       }

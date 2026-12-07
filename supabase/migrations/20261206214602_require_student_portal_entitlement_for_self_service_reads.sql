@@ -1,9 +1,14 @@
+
 CREATE OR REPLACE FUNCTION private.is_student_portal_self(p_student_id uuid)
 RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
 AS $function$
   SELECT EXISTS (
-    SELECT 1 FROM public.students s
+    SELECT 1
+    FROM public.students s
     WHERE s.id = p_student_id
       AND private.is_student_self(s.id)
       AND private.has_school_module_access_any(s.school_id, ARRAY[]::text[], 'student_portal')
@@ -13,7 +18,8 @@ REVOKE ALL ON FUNCTION private.is_student_portal_self(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.is_student_portal_self(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.can_access_student(p_student_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
   SELECT private.is_platform_admin()
     OR private.is_student_portal_self(p_student_id)
@@ -25,7 +31,8 @@ AS $function$
 $function$;
 
 CREATE OR REPLACE FUNCTION private.can_access_progress_student(p_student_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
   SELECT private.is_platform_admin()
     OR private.is_student_portal_self(p_student_id)
@@ -60,8 +67,8 @@ REVOKE ALL ON FUNCTION private.get_scheduling_student_directory() FROM PUBLIC, a
 GRANT EXECUTE ON FUNCTION private.get_scheduling_student_directory() TO authenticated;
 
 DROP POLICY IF EXISTS graduation_plans_read_scoped ON public.graduation_plans;
-CREATE POLICY graduation_plans_read_scoped ON public.graduation_plans
-FOR SELECT TO authenticated
+CREATE POLICY graduation_plans_read_scoped
+ON public.graduation_plans FOR SELECT TO authenticated
 USING (
   private.is_school_admin(school_id)
   OR private.has_school_access(school_id, 'course_planning')
@@ -73,8 +80,8 @@ USING (
 );
 
 DROP POLICY IF EXISTS graduation_requirements_read_scoped ON public.graduation_requirements;
-CREATE POLICY graduation_requirements_read_scoped ON public.graduation_requirements
-FOR SELECT TO authenticated
+CREATE POLICY graduation_requirements_read_scoped
+ON public.graduation_requirements FOR SELECT TO authenticated
 USING (
   EXISTS (
     SELECT 1 FROM public.graduation_plans gp
@@ -92,8 +99,8 @@ USING (
 );
 
 DROP POLICY IF EXISTS student_course_items_read_scoped ON public.student_course_request_items;
-CREATE POLICY student_course_items_read_scoped ON public.student_course_request_items
-FOR SELECT TO authenticated
+CREATE POLICY student_course_items_read_scoped
+ON public.student_course_request_items FOR SELECT TO authenticated
 USING (
   EXISTS (
     SELECT 1 FROM public.student_course_requests r
@@ -107,11 +114,12 @@ USING (
 );
 
 DROP POLICY IF EXISTS student_course_items_student_delete ON public.student_course_request_items;
-CREATE POLICY student_course_items_student_delete ON public.student_course_request_items
-FOR DELETE TO authenticated
+CREATE POLICY student_course_items_student_delete
+ON public.student_course_request_items FOR DELETE TO authenticated
 USING (
   EXISTS (
-    SELECT 1 FROM public.student_course_requests r
+    SELECT 1
+    FROM public.student_course_requests r
     JOIN public.course_selection_windows w ON w.id = r.window_id
     WHERE r.id = student_course_request_items.request_id
       AND r.status IN ('draft', 'returned')
@@ -123,8 +131,8 @@ USING (
 );
 
 DROP POLICY IF EXISTS student_course_items_student_insert ON public.student_course_request_items;
-CREATE POLICY student_course_items_student_insert ON public.student_course_request_items
-FOR INSERT TO authenticated
+CREATE POLICY student_course_items_student_insert
+ON public.student_course_request_items FOR INSERT TO authenticated
 WITH CHECK (
   EXISTS (
     SELECT 1
@@ -146,8 +154,8 @@ WITH CHECK (
 );
 
 DROP POLICY IF EXISTS student_course_items_student_update ON public.student_course_request_items;
-CREATE POLICY student_course_items_student_update ON public.student_course_request_items
-FOR UPDATE TO authenticated
+CREATE POLICY student_course_items_student_update
+ON public.student_course_request_items FOR UPDATE TO authenticated
 USING (
   EXISTS (
     SELECT 1
@@ -182,8 +190,8 @@ WITH CHECK (
 );
 
 DROP POLICY IF EXISTS student_course_requests_read_scoped ON public.student_course_requests;
-CREATE POLICY student_course_requests_read_scoped ON public.student_course_requests
-FOR SELECT TO authenticated
+CREATE POLICY student_course_requests_read_scoped
+ON public.student_course_requests FOR SELECT TO authenticated
 USING (
   private.is_student_portal_self(student_id)
   OR private.is_school_admin(school_id)
@@ -191,8 +199,8 @@ USING (
 );
 
 DROP POLICY IF EXISTS student_course_requests_student_insert ON public.student_course_requests;
-CREATE POLICY student_course_requests_student_insert ON public.student_course_requests
-FOR INSERT TO authenticated
+CREATE POLICY student_course_requests_student_insert
+ON public.student_course_requests FOR INSERT TO authenticated
 WITH CHECK (
   private.is_student_portal_self(student_id)
   AND status = 'draft'

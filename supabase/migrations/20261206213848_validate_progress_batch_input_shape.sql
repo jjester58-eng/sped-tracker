@@ -1,3 +1,4 @@
+
 CREATE OR REPLACE FUNCTION private.submit_weekly_progress_batch(
   p_entries jsonb,
   p_review_date date DEFAULT CURRENT_DATE
@@ -20,6 +21,7 @@ BEGIN
   IF jsonb_array_length(p_entries) < 1 OR jsonb_array_length(p_entries) > 100 THEN
     RAISE EXCEPTION 'Submit between 1 and 100 progress entries at a time' USING ERRCODE = '22023';
   END IF;
+
   FOR v_entry IN SELECT value FROM jsonb_array_elements(p_entries)
   LOOP
     PERFORM private.submit_weekly_progress(

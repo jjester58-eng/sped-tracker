@@ -1,3 +1,4 @@
+
 CREATE OR REPLACE FUNCTION private.can_manage_data_entry_assignment(p_assignment_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -9,7 +10,9 @@ AS $function$
     SELECT 1
     FROM public.data_entry_assignments a
     JOIN public.schools sch ON sch.id = a.school_id AND sch.is_active = true
-    LEFT JOIN public.students s ON s.id = a.student_id AND s.school_id = a.school_id
+    LEFT JOIN public.students s
+      ON s.id = a.student_id
+     AND s.school_id = a.school_id
     WHERE a.id = p_assignment_id
       AND a.is_active = true
       AND (
