@@ -216,12 +216,12 @@ export async function runAICompletion(input: CompletionInput): Promise<string> {
     throw new AIServiceError("AI usage limit reached. Try again later.", 429, "AI_RATE_LIMITED");
   }
 
-  const apiKey = requiredEnv("AI_GATEWAY_API_KEY");
   const timeoutMs = Math.min(Math.max(input.timeoutMs ?? DEFAULT_TIMEOUT_MS, 1_000), MAX_TIMEOUT_MS);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    const apiKey = requiredEnv("AI_GATEWAY_API_KEY");
     const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: {
