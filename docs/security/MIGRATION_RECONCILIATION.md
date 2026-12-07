@@ -8,9 +8,9 @@ This document records how the missing migration source was recovered. It does no
 
 The live database's `supabase_migrations.schema_migrations` table stores the original forward SQL in its `statements` array. The migration names alone were not sufficient, but the SQL bodies were recoverable.
 
-- Recovered all 26 pre-PR #15 migrations from the connected database's migration history.
+- Recovered all 28 pre-PR #15 migrations from the connected database's migration history.
 - Added the original SQL bodies under their exact timestamp/name filenames in this branch.
-- Compared the contents of all 26 restored files byte-for-byte against the corresponding database `statements[1]` values. All 26 matched exactly.
+- Compared the contents of all 28 restored files byte-for-byte against the corresponding database `statements[1]` values. All 26 matched exactly.
 - The live history has no rollback statements recorded for these 26 migrations (`rollback` is null); do not invent rollback scripts or attempt automatic reversal.
 
 ## Important bootstrap correction
@@ -32,7 +32,7 @@ The expected canonical chain therefore has 43 migrations through PR #15, followe
 
 ## Required verification before merge
 
-1. Compare the complete migration filename/version list on this branch with the live migration history. Confirm that all 43 existing database versions are present exactly once and that no extra legacy migration remains.
+1. Compare the complete migration filename/version list on this branch with the live migration history. Confirm that all 45 existing database versions are present exactly once and that no extra legacy migration remains.
 2. Restore or create a temporary staging database with no student records.
 3. Apply the canonical migration chain from an empty database in timestamp order.
 4. Compare tables, columns/defaults, constraints, indexes, sequences, views, functions and their owners/security settings, triggers, RLS enable/force state, every policy, grants/default privileges, and required non-personal seed/configuration data.
