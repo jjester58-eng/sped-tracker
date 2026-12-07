@@ -74,8 +74,10 @@ export async function POST(request: Request) {
     const aDay = safeText(row.aDay, 20);
     const bDay = safeText(row.bDay, 20);
     if ([section, course, aDay, bDay].some((value) => value && looksSensitive(value))) return null;
-    const numeric = (value: unknown, max: number) =>
-      typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(max, Math.trunc(value))) : 0;
+    const numeric = (value: unknown, max: number) => {
+      const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : 0;
+      return Number.isFinite(parsed) ? Math.max(0, Math.min(max, Math.trunc(parsed))) : 0;
+    };
     return {
       section,
       course,
@@ -230,7 +232,7 @@ export async function POST(request: Request) {
           p_output_characters: event.outputCharacters,
           p_duration_ms: Math.max(0, Math.min(60000, Math.trunc(event.durationMs))),
         });
-        if (error) throw new Error("AI audit completion could not be recorded.");
+        if (error || data !== true) throw new Error("AI audit completion could not be recorded.");
       },
     });
 
