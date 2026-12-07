@@ -226,7 +226,7 @@ export async function POST(request: Request) {
       },
       audit: async (event) => {
         if (!eventId) return;
-        const { error } = await db.rpc("finish_ai_assistant_request", {
+        const { data, error } = await db.rpc("finish_ai_assistant_request", {
           p_event_id: eventId,
           p_outcome: event.outcome === "success" ? "success" : "error",
           p_output_characters: event.outputCharacters,
