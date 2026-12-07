@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       "Do not reproduce student identifiers or contact details.",
     ].join(" ");
 
-    const userMessage = `${task}\n\nFictional-free, authorized single-student evidence context (direct identifiers redacted):\n${JSON.stringify({ activeGoals: goals, recentProgressEntries: progress })}`;
+    const userMessage = `${task}\n\nAuthorized single-student evidence context (direct identifiers redacted):\n${JSON.stringify({ activeGoals: goals, recentProgressEntries: progress })}`;
     const inputCharacters = system.length + userMessage.length;
     let eventId: string | null = null;
 
