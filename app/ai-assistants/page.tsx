@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
 
@@ -22,7 +22,6 @@ export default function AIAssistantsPage() {
   const supabase = useSupabase();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [settings, setSettings] = useState<AssistantSetting[]>([]);
@@ -50,7 +49,6 @@ export default function AIAssistantsPage() {
       router.replace("/admin/login");
       return;
     }
-    setUserId(userData.user.id);
     const { data: platformFlag } = await supabase.rpc("is_platform_admin");
     setPlatformAdmin(platformFlag === true);
     const { data: memberRows, error: membershipError } = await (supabase as any)
