@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./schedule.module.css";
 import CsvDataTools from "../components/CsvDataTools";
 import { validateMasterSchedulePlacement } from "@/lib/scheduling/validation";
+import { buildScheduleScenario, type ScheduleScenario, type ScenarioDemandRow, type ScenarioPeriod, type ScenarioTeacher, type ScenarioExistingEntry } from "@/lib/scheduling/scenario";
 
 type Teacher = { id: string; name: string | null; email: string | null };
 type School = { id: string; district_id: string; name: string; school_code: string | null };
@@ -55,9 +56,16 @@ function minutesBetween(start: string, end: string) {
   return difference > 0 ? difference : 0;
 }
 
-function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: string }) {
+function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEntries }: {
+  year: string;
+  schoolId: string;
+  periods: ScenarioPeriod[];
+  teachers: ScenarioTeacher[];
+  existingEntries: ScenarioExistingEntry[];
+}) {
   const [rows, setRows] = useState<DemandRow[]>([]);
   const [loadedKey, setLoadedKey] = useState("");
+  const [scenario, setScenario] = useState<ScheduleScenario | null>(null);
   const storageKey = `${DEMAND_STORAGE_KEY}-${schoolId}-${year}`;
 
   useEffect(() => {
@@ -67,6 +75,7 @@ function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: st
     } catch {
       setRows([]);
     }
+    setScenario(null);
     setLoadedKey(storageKey);
   }, [storageKey]);
 
@@ -81,8 +90,13 @@ function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: st
   }
 
   function updateRow(id: string, field: keyof DemandRow, value: string) {
+    setScenario(null);
     setRows(current => current.map(row => row.id === id ? { ...row, [field]: value } : row));
   }
+
+  const generateScenario = () => {
+    setScenario(buildScheduleScenario({ demandRows: rows as ScenarioDemandRow[], periods, teachers, existingEntries }));
+  };
 
   const totals = rows.reduce((result, row) => {
     const requests = Math.max(0, Number(row.studentRequests) || 0);
@@ -98,7 +112,7 @@ function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: st
   return <section className={styles.panel}>
     <div className={styles.panelHeading}>
       <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
-      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => setRows(current => [...current, makeDemandRow()])}>＋ Add course / role</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
+      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => { setScenario(null); setRows(current => [...current, makeDemandRow()]); }}>＋ Add course / role</button><button className={styles.addDemandButton} type="button" onClick={generateScenario} disabled={!rows.length || !periods.length}>Generate draft scenario</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
     </div>
     <div className={styles.demandNotice}>This is a planning workspace. Your entries are saved in this browser for the selected school year and do not change the live Master Schedule.</div>
     <div className={styles.demandMetrics}>
@@ -141,6 +155,32 @@ function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: st
       </table>
     </div>
     <p className={styles.demandFootnote}>Sections Needed = Student Requests ÷ Target Class Size, rounded up. Staff FTE Needed = Sections Needed ÷ Max Sections. A zero or blank target prevents section calculations.</p>
+    {scenario && <section className={styles.scenarioPanel} aria-live="polite">
+      <div className={styles.panelHeading}>
+        <div><h2>Draft schedule scenario</h2><p>Suggested period placements based on aggregate demand and unassigned teacher-period capacity.</p></div>
+        <button className={styles.remove} type="button" onClick={() => setScenario(null)}>Clear scenario</button>
+      </div>
+      <div className={styles.demandMetrics}>
+        <div><strong>{scenario.totalSections}</strong><span>Sections proposed</span></div>
+        <div><strong>{scenario.placedSections}</strong><span>Staff capacity found</span></div>
+        <div><strong>{scenario.staffingGaps}</strong><span>Staffing gaps</span></div>
+        <div><strong>{scenario.invalidRows}</strong><span>Rows needing correction</span></div>
+      </div>
+      <div className={styles.scenarioTableWrap}>
+        <table className={styles.scenarioTable}>
+          <thead><tr><th>Course</th><th>Section</th><th>Suggested period</th><th>Staff free before placement</th><th>Review status</th></tr></thead>
+          <tbody>{scenario.placements.map(item => <tr key={item.id}>
+            <td><strong>{item.course}</strong><small>{item.department || "Department not specified"}</small></td>
+            <td>{item.sectionNumber ? item.sectionNumber + " of " + item.sectionsRequired : "—"}</td>
+            <td>{item.periodName || "No period available"}</td>
+            <td>{item.availableStaffBeforePlacement}</td>
+            <td><span className={item.status === "capacity_available" ? styles.scenarioReady : styles.scenarioWarning}>{item.status === "capacity_available" ? "Capacity found" : item.status === "invalid_demand" ? "Needs correction" : item.status === "no_periods" ? "No periods" : "Staffing gap"}</span><small>{item.note}</small></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className={styles.demandNotice}><strong>Not ready to publish.</strong> The planner does not assign named teachers, verify course qualifications, reserve rooms, or check student-level requests and prerequisites. It creates a reviewable starting point only.</div>
+      <ul className={styles.scenarioAssumptions}>{scenario.assumptions.map(item => <li key={item}>{item}</li>)}</ul>
+    </section>}
   </section>;
 }
 
@@ -337,7 +377,7 @@ export default function MasterSchedulePage() {
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
     {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{visiblePeriods.map(p=><option key={p.id} value={p.id}>{displayPeriodName(p.id)}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
-    {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId}/> : view==="schedule" ? <>
+    {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId} periods={visiblePeriods} teachers={teachers} existingEntries={entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id) }))}/> : view==="schedule" ? <>
       {isABCampus && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><h2>WHS / NGC A-B rotation</h2><p>Daily Periods 1 and 8; A-day Periods 2, 4, 6; B-day Periods 3, 5, 7.</p></div>
           {!hasABPeriods && <button type="button" className={styles.addDemandButton} onClick={async () => {
