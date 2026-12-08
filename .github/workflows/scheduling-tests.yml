@@ -14,7 +14,10 @@ on:
     branches:
       - "feature/scheduling-skyward-ai"
     paths:
+      - "app/**"
       - "lib/scheduling/**"
+      - "tests/scheduling/**"
+      - "docs/scheduling/**"
       - "tests/scheduling/**"
       - "package.json"
       - "package-lock.json"
