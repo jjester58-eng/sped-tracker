@@ -25,6 +25,7 @@ export type ScenarioExistingEntry = {
   teacher_id: string;
   class_period_id: string;
   period_name: string;
+  entry_type?: string;
 };
 
 export type ScenarioPlacement = {
@@ -76,7 +77,7 @@ export function buildScheduleScenario(input: {
   const placements: ScenarioPlacement[] = [];
   const assumptions = [
     "This is a draft period-and-staff-capacity scenario, not a publishable master schedule.",
-    "One available teacher is provisionally reserved for each proposed section; teacher qualifications and course certifications are not known or checked.",
+    "One available teacher-capacity slot is provisionally reserved for each proposed section. The row Max Sections value is used as a per-teacher teaching-load ceiling; qualifications and course certifications are not known or checked.",
     "Room inventory, student-level course requests, prerequisites, lunch, travel, and individual student conflicts are not evaluated.",
     "Existing schedule entries are treated as occupied teacher periods. Missing records are not assumed to be available.",
   ];
@@ -120,6 +121,12 @@ export function buildScheduleScenario(input: {
 
       const ranked = candidates.map(period => {
         const availableTeachers = input.teachers.filter(teacher => {
+          const existingTeachingLoad = input.existingEntries.filter(entry =>
+            entry.teacher_id === teacher.id && (entry.entry_type || "teaching") === "teaching"
+          ).length;
+          const proposedTeachingLoad = reserved.filter(item => item.teacherId === teacher.id).length;
+          const loadLimit = Math.max(0, Number(row.maxSections) || 0);
+          const withinTeachingLoad = loadLimit <= 0 || existingTeachingLoad + proposedTeachingLoad < loadLimit;
           const occupiedByExisting = input.existingEntries.some(entry =>
             entry.teacher_id === teacher.id &&
             meetingSlotsOverlap(period.id, period.name, entry.class_period_id, entry.period_name)
@@ -128,7 +135,7 @@ export function buildScheduleScenario(input: {
             item.teacherId === teacher.id &&
             meetingSlotsOverlap(period.id, period.name, item.periodId, item.periodName)
           );
-          return !occupiedByExisting && !occupiedByDraft;
+          return withinTeachingLoad && !occupiedByExisting && !occupiedByDraft;
         });
         const draftLoad = placements.filter(item => item.periodId === period.id).length;
         return { period, availableTeachers, draftLoad };
