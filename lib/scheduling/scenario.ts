@@ -104,8 +104,12 @@ export function buildScheduleScenario(input: {
       if (!preferences.length) return true;
       const pattern = rotation(period.name);
       const allowedPattern = pattern === "daily" || (pattern === "a" && Boolean(row.aDay.trim())) || (pattern === "b" && Boolean(row.bDay.trim()));
-      const preferredText = pattern === "a" ? row.aDay : pattern === "b" ? row.bDay : preferences.some(value => matchesPreference(period, value));
-      return allowedPattern && (pattern === "daily" ? preferredText : !preferences.length || matchesPreference(period, pattern === "a" ? row.aDay : row.bDay));
+      const preferredText = !preferences.length || (pattern === "a"
+        ? matchesPreference(period, row.aDay)
+        : pattern === "b"
+          ? matchesPreference(period, row.bDay)
+          : preferences.some(value => matchesPreference(period, value)));
+      return allowedPattern && preferredText;
     });
     const candidates = preferredCandidates.length ? preferredCandidates : periods;
 
