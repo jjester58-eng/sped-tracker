@@ -1,353 +1,273 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import styles from "./master-grid.module.css";
-import CsvDataTools from "../components/CsvDataTools";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useSupabase } from "@/lib/useSupabase";
+import { validateMasterSchedulePlacement } from "@/lib/scheduling/validation";
 
-type Lock = { id: string; kind: string; day: "Both" | "A Day" | "B Day"; period: string; details: string };
-type SourceTeacher = { id: string; departments?: string; teacher?: string; targetLoad?: string; lockedInfo?: Lock[] };
-type GridRow = {
-  id: string; departments: string; teacher: string; room: string; campus: string; lunchWave: string;
-  targetLoad: number; locks: Lock[]; cells: Record<string, string>;
+type School={id:string;district_id:string;name:string;school_code:string|null};
+type Teacher={id:string;name:string|null;email:string|null};
+type Period={id:string;name:string;sort_order:number|null;start_time:string|null;end_time:string|null};
+type Entry={
+  id:string;school_id:string;teacher_id:string;class_period_id:string;
+  entry_type:"teaching"|"conference"|"plc"|"off";
+  course_name:string|null;subject:string|null;department:string|null;room:string|null;
+  capacity:number|null;school_year:string;is_active:boolean;
 };
-type Slot = { id: string; title: string; time: string; detail: string; day: "daily" | "a" | "b"; period?: string; load: boolean };
+type EntryPatch=Partial<Pick<Entry,"teacher_id"|"class_period_id"|"course_name"|"subject"|"department"|"room"|"capacity">>;
+const years=["2026-27","2027-28","2028-29"];
+const page:CSSProperties={maxWidth:1600,margin:"0 auto",padding:"28px 20px 70px",color:"#f5f1f8"};
+const panel:CSSProperties={background:"#393541",border:"1px solid #514a5b",borderRadius:13,padding:16,marginTop:16};
+const control:CSSProperties={width:"100%",minWidth:100,padding:"8px 9px",border:"1px solid #81768e",borderRadius:7,background:"#fff",color:"#292431",font:"inherit"};
+const button:CSSProperties={border:"1px solid #a98acb",borderRadius:8,background:"#8064a8",color:"#fff",padding:"9px 13px",fontWeight:800,cursor:"pointer"};
+const label:CSSProperties={display:"grid",gap:5,fontSize:12,fontWeight:800,color:"#ded5e7"};
+const periodColor=(name:string)=>/^A Day/i.test(name)?"#294b70":/^B Day/i.test(name)?"#67436e":"#45594b";
+const typeLabel=(type:Entry["entry_type"])=>({teaching:"Teaching",conference:"Conference",plc:"PLC",off:"Off period"}[type]);
 
-const YEAR_OPTIONS = ["2026-27", "2027-28", "2028-29"];
-const ASSIGNMENT_KEY = "spedtracker-teacher-course-assignments";
-const GRID_KEY = "spedtracker-master-grid";
-const SLOTS: Slot[] = [
-  { id: "p1", title: "Period 1", time: "8:15–9:05", detail: "50m Daily", day: "daily", period: "P1", load: true },
-  { id: "p2", title: "Period 2", time: "9:10–10:40", detail: "90m A-Day", day: "a", period: "P2", load: true },
-  { id: "p3", title: "Period 3", time: "9:10–10:40", detail: "90m B-Day", day: "b", period: "P3", load: true },
-  { id: "advisory", title: "Advisory", time: "10:45–11:20", detail: "35m Daily", day: "daily", load: false },
-  { id: "p4", title: "Period 4", time: "11:25–1:30", detail: "A-Day + Lunch", day: "a", period: "P4", load: true },
-  { id: "p5", title: "Period 5", time: "11:25–1:30", detail: "B-Day + Lunch", day: "b", period: "P5", load: true },
-  { id: "p6", title: "Period 6", time: "1:35–3:05", detail: "90m A-Day", day: "a", period: "P6", load: true },
-  { id: "p7", title: "Period 7", time: "1:35–3:05", detail: "90m B-Day", day: "b", period: "P7", load: true },
-  { id: "p8", title: "Period 8", time: "3:10–4:00", detail: "50m Daily", day: "daily", period: "P8", load: true },
-];
+export default function MasterGridPage(){
+  const supabase=useSupabase();const router=useRouter();const searchParams=useSearchParams();const db=supabase as any;
+  const [schools,setSchools]=useState<School[]>([]);
+  const [schoolId,setSchoolId]=useState(searchParams.get("schoolId")||"");
+  const [year,setYear]=useState(searchParams.get("schoolYear")||"2026-27");
+  const [teachers,setTeachers]=useState<Teacher[]>([]);const [periods,setPeriods]=useState<Period[]>([]);
+  const [originalEntries,setOriginalEntries]=useState<Entry[]>([]);const [draftEntries,setDraftEntries]=useState<Entry[]>([]);
+  const [removedIds,setRemovedIds]=useState<string[]>([]);
+  const [authorized,setAuthorized]=useState(false);const [checked,setChecked]=useState(false);
+  const [loading,setLoading]=useState(false);const [saving,setSaving]=useState(false);
+  const [mode,setMode]=useState<"view"|"edit">("view");const [search,setSearch]=useState("");
+  const [selectedId,setSelectedId]=useState("");const [draggedId,setDraggedId]=useState("");
+  const [message,setMessage]=useState("");const [error,setError]=useState("");
+  const [addOpen,setAddOpen]=useState(false);
+  const [newTeacher,setNewTeacher]=useState("");const [newPeriod,setNewPeriod]=useState("");
+  const [newCourse,setNewCourse]=useState("");const [newSubject,setNewSubject]=useState("Math");
+  const [newDepartment,setNewDepartment]=useState("");const [newRoom,setNewRoom]=useState("");const [newCapacity,setNewCapacity]=useState("28");
 
-function makeRow(): GridRow {
-  return { id: "grid-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), departments: "", teacher: "", room: "", campus: "WHS", lunchWave: "", targetLoad: 6, locks: [], cells: {} };
-}
+  useEffect(()=>{let active=true;(async()=>{
+    try{
+      const {data:{user},error:userError}=await supabase.auth.getUser();if(userError||!user){router.replace("/admin/login");return;}
+      const [{data:platformAdmin,error:platformError},{data:memberships,error:membershipError}]=await Promise.all([
+        db.rpc("is_platform_admin"),db.from("user_memberships").select("district_id,school_id,role").eq("user_id",user.id).eq("is_active",true)
+      ]);
+      if(platformError||membershipError)throw new Error("Master schedule permissions could not be verified.");
+      const adminRows=(memberships||[]).filter((m:any)=>["district_admin","school_admin"].includes(m.role));
+      const districtIds=Array.from(new Set(adminRows.map((m:any)=>m.district_id)));
+      if(!platformAdmin&&!districtIds.length)throw new Error("Master schedule access requires district or campus administrator access.");
+      let entQuery=db.from("district_module_entitlements").select("district_id").eq("module_key","scheduling").eq("is_enabled",true);
+      if(!platformAdmin)entQuery=entQuery.in("district_id",districtIds);
+      const {data:entitlements,error:entError}=await entQuery;if(entError)throw new Error("Scheduling module access could not be verified.");
+      const enabled=new Set((entitlements||[]).map((e:any)=>e.district_id));
+      let schoolQuery=db.from("schools").select("id,district_id,name,school_code").eq("is_active",true).order("name");
+      if(!platformAdmin)schoolQuery=schoolQuery.in("district_id",districtIds);
+      const {data:schoolRows,error:schoolError}=await schoolQuery;if(schoolError)throw new Error("Authorized campuses could not be loaded.");
+      const allowed=(schoolRows||[]).filter((s:School)=>enabled.has(s.district_id)&&(platformAdmin||adminRows.some((m:any)=>m.district_id===s.district_id&&(m.school_id===null||m.school_id===s.id))));
+      if(!allowed.length)throw new Error("No campus with an enabled Scheduling module is assigned to your account.");
+      const requested=allowed.find(s=>s.id===searchParams.get("schoolId"));
+      if(active){setSchools(allowed);setSchoolId(requested?.id||allowed[0].id);setAuthorized(true);}
+    }catch(e:any){if(active)setError(e?.message||"You are not authorized to edit this schedule.");}
+    finally{if(active)setChecked(true);}
+  })();return()=>{active=false;};},[supabase,router]);
 
-function slotsForLock(lock: Lock): string[] {
-  const period = Number(String(lock.period || "").replace(/[^0-9]/g, ""));
-  if (!period) return [];
-  if (period === 1 || period === 8) return ["p" + period];
-  if (period === 2) return lock.day === "Both" ? ["p2", "p3"] : [lock.day === "B Day" ? "p3" : "p2"];
-  if (period === 4) return lock.day === "Both" ? ["p4", "p5"] : [lock.day === "B Day" ? "p5" : "p4"];
-  if (period === 6) return lock.day === "Both" ? ["p6", "p7"] : [lock.day === "B Day" ? "p7" : "p6"];
-  if (period === 3 || period === 5 || period === 7) return ["p" + period];
-  return [];
-}
+  const load=useCallback(async()=>{
+    if(!authorized||!schoolId)return;
+    setLoading(true);setError("");setMessage("");
+    const [tr,pr,er]=await Promise.all([
+      db.from("teachers").select("id,name,email").eq("school_id",schoolId).eq("is_active",true).order("name"),
+      db.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("school_id",schoolId).eq("is_active",true).order("sort_order"),
+      db.from("master_schedule_entries").select("id,school_id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,is_active").eq("school_id",schoolId).eq("school_year",year).eq("is_active",true),
+    ]);
+    const failure=tr.error||pr.error||er.error;
+    if(failure)setError(failure.message||"Unable to load the master schedule.");
+    const entries=(er.data||[]) as Entry[];
+    setTeachers(tr.data||[]);setPeriods(pr.data||[]);setOriginalEntries(entries);setDraftEntries(entries.map(e=>({...e})));
+    setRemovedIds([]);setSelectedId("");setDraggedId("");setLoading(false);
+  },[authorized,schoolId,year]);
+  useEffect(()=>{load();},[load]);
 
-function fromAssignments(year: string): GridRow[] {
-  try {
-    const saved = localStorage.getItem(ASSIGNMENT_KEY + "-" + year);
-    const teachers = saved ? JSON.parse(saved) as SourceTeacher[] : [];
-    return teachers.map((teacher, index) => ({
-      id: teacher.id || "grid-import-" + index,
-      departments: teacher.departments || "",
-      teacher: teacher.teacher || "",
-      room: "", campus: "WHS", lunchWave: "",
-      targetLoad: Math.max(0, Number(teacher.targetLoad) || 6),
-      locks: Array.isArray(teacher.lockedInfo) ? teacher.lockedInfo : [],
-      cells: {},
-    }));
-  } catch { return []; }
-}
+  const selectedSchool=schools.find(s=>s.id===schoolId);
+  const isABCampus=/^(WHS|NGC)$/i.test((selectedSchool?.school_code||"").trim())||/\b(WHS|NGC)\b/i.test(selectedSchool?.name||"");
+  const hasABPeriods=periods.filter(p=>/^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)).length>=8;
+  const gridPeriods=isABCampus&&hasABPeriods?periods.filter(p=>/^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)):periods;
+  const periodName=(id:string)=>periods.find(p=>p.id===id)?.name||"Unknown period";
+  const teacherName=(id:string)=>teachers.find(t=>t.id===id)?.name||"Unassigned";
+  const activeDraft=draftEntries.filter(e=>!removedIds.includes(e.id)&&e.is_active);
+  const dirty=removedIds.length>0||draftEntries.some(e=>e.id.startsWith("draft-")||JSON.stringify(e)!==JSON.stringify(originalEntries.find(o=>o.id===e.id)));
+  const visibleTeachers=teachers.filter(t=>!search.trim()||(t.name||"").toLowerCase().includes(search.toLowerCase())||activeDraft.some(e=>e.teacher_id===t.id&&[e.course_name,e.room,e.department].join(" ").toLowerCase().includes(search.toLowerCase())));
+  const cellEntries=(teacherId:string,periodId:string)=>activeDraft.filter(e=>e.teacher_id===teacherId&&e.class_period_id===periodId);
+  const selectedEntry=activeDraft.find(e=>e.id===selectedId)||null;
 
-export default function MasterGridPage() {
-  const [year, setYear] = useState("2026-27");
-  const [rows, setRows] = useState<GridRow[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [selected, setSelected] = useState<{ rowId: string; slotId: string } | null>(null);
-  const [editing, setEditing] = useState<{ rowId: string; slotId: string } | null>(null);
-  const [editValue, setEditValue] = useState("");
-  const [clipboard, setClipboard] = useState<{ value: string; cut: boolean; source?: { rowId: string; slotId: string } } | null>(null);
-  const [message, setMessage] = useState("");
-  const [search, setSearch] = useState("");
-  const [campusFilter, setCampusFilter] = useState("all");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(GRID_KEY + "-" + year);
-      setRows(saved ? JSON.parse(saved) as GridRow[] : fromAssignments(year));
-    } catch { setRows(fromAssignments(year)); }
-    setSelected(null); setEditing(null); setLoaded(true);
-  }, [year]);
-
-  useEffect(() => {
-    if (loaded) localStorage.setItem(GRID_KEY + "-" + year, JSON.stringify(rows));
-  }, [rows, loaded, year]);
-
-  const visibleRows = useMemo(() => rows.filter(row =>
-    (campusFilter === "all" || row.campus === campusFilter) &&
-    (!search.trim() || (row.teacher + " " + row.departments + " " + row.room).toLowerCase().includes(search.trim().toLowerCase()))
-  ), [rows, search, campusFilter]);
-
-  const gridCsvHeaders = ["Department(s)","Teacher Name","Room","Campus","Lunch Wave","Target Load","Locked Constraints (JSON)",...SLOTS.map(slot=>slot.title)];
-  function importGridCsv(records:Record<string,string>[],mode:"append"|"replace"){
-    const imported=records.map(record=>{
-      const row=makeRow();
-      row.departments=record["Department(s)"]||"";
-      row.teacher=record["Teacher Name"]||"";
-      row.room=record["Room"]||"";
-      row.campus=record["Campus"]||"WHS";
-      row.lunchWave=record["Lunch Wave"]||"";
-      row.targetLoad=Math.max(0,Number(record["Target Load"])||6);
-      try{const locks=JSON.parse(record["Locked Constraints (JSON)"]||"[]");if(Array.isArray(locks))row.locks=locks.map((lock:any)=>({id:"lock-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),kind:lock.kind||"Other",day:lock.day||"A Day",period:lock.period||"P1",details:lock.details||""}));}catch{}
-      SLOTS.forEach(slot=>{const value=record[slot.title];if(value)row.cells[slot.id]=value;});
-      return row;
-    }).filter(row=>row.teacher.trim());
-    setRows(current=>mode==="append"?[...current,...imported]:imported);
+  function validationIssues(candidate:Entry,ignoreId?:string){
+    return validateMasterSchedulePlacement({
+      id:candidate.id,teacher_id:candidate.teacher_id,class_period_id:candidate.class_period_id,
+      period_name:periodName(candidate.class_period_id),room:candidate.room,entry_type:candidate.entry_type
+    },activeDraft.map(e=>({...e,period_name:periodName(e.class_period_id)})),ignoreId);
   }
 
-  function updateRow(rowId: string, patch: Partial<GridRow>) {
-    setRows(current => current.map(row => row.id === rowId ? { ...row, ...patch } : row));
+  function updateEntry(id:string,patch:EntryPatch){
+    const current=activeDraft.find(e=>e.id===id);if(!current)return;
+    const candidate={...current,...patch};
+    const issues=validationIssues(candidate,id);
+    if(issues.length){setError(issues.map(i=>i.message).join(" "));return;}
+    setError("");setMessage("");
+    setDraftEntries(rows=>rows.map(e=>e.id===id?candidate:e));
   }
 
-  function lockedValue(row: GridRow, slotId: string): string | null {
-    const lock = row.locks.find(item => slotsForLock(item).includes(slotId));
-    if (!lock) return null;
-    return lock.details.trim() || (lock.kind === "Coaching" ? "COACH" : lock.kind.toUpperCase());
+  function moveEntry(entryId:string,destinationTeacher:string,destinationPeriod:string){
+    const entry=activeDraft.find(e=>e.id===entryId);if(!entry)return;
+    if(entry.teacher_id===destinationTeacher&&entry.class_period_id===destinationPeriod)return;
+    const candidate={...entry,teacher_id:destinationTeacher,class_period_id:destinationPeriod};
+    const issues=validationIssues(candidate,entryId);
+    if(issues.length){setError("Move blocked: "+issues.map(i=>i.message).join(" "));return;}
+    setDraftEntries(rows=>rows.map(e=>e.id===entryId?candidate:e));
+    setSelectedId(entryId);setDraggedId("");setError("");setMessage("Draft move ready. Select Save Changes to write it to the campus schedule.");
   }
 
-  function beginEdit(row: GridRow, slot: Slot) {
-    if (lockedValue(row, slot.id)) { setMessage("That period is locked by a teacher constraint. Remove or change the constraint on Teacher Course Assignments first."); return; }
-    setSelected({ rowId: row.id, slotId: slot.id });
-    setEditing({ rowId: row.id, slotId: slot.id });
-    setEditValue(row.cells[slot.id] || "");
-    setMessage("");
+  function addDraftSection(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(!newTeacher||!newPeriod||!newCourse.trim()||!newRoom.trim()){setError("Choose a teacher and period, and enter a course and room.");return;}
+    const candidate:Entry={id:"draft-"+Date.now(),school_id:schoolId,teacher_id:newTeacher,class_period_id:newPeriod,entry_type:"teaching",course_name:newCourse.trim(),subject:newSubject,department:newDepartment.trim()||null,room:newRoom.trim(),capacity:Math.max(1,Math.min(60,Number(newCapacity)||28)),school_year:year,is_active:true};
+    const issues=validationIssues(candidate);
+    if(issues.length){setError(issues.map(i=>i.message).join(" "));return;}
+    setDraftEntries(rows=>[...rows,candidate]);setSelectedId(candidate.id);setAddOpen(false);
+    setNewCourse("");setNewDepartment("");setNewRoom("");setMessage("New section added to the draft grid. Save Changes to write it to the database.");
   }
 
-  function saveEdit() {
-    if (!editing) return;
-    const row = rows.find(item => item.id === editing.rowId);
-    if (row && lockedValue(row, editing.slotId)) { setMessage("This period is locked and cannot be edited."); setEditing(null); return; }
-    if (/^athletics\s*\(/i.test(editValue.trim()) && !["p1", "p8"].includes(editing.slotId)) {
-      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
-      return;
+  function removeDraftEntry(id:string){
+    const entry=activeDraft.find(e=>e.id===id);if(!entry)return;
+    if(entry.id.startsWith("draft-"))setDraftEntries(rows=>rows.filter(e=>e.id!==id));
+    else setRemovedIds(ids=>[...ids,id]);
+    setSelectedId("");setMessage("Section removed from the draft. Save Changes to deactivate it.");
+  }
+
+  function validateAll(){
+    const issues:string[]=[];
+    for(const entry of activeDraft){
+      const conflicts=validationIssues(entry,entry.id);
+      if(conflicts.length)issues.push((entry.course_name||typeLabel(entry.entry_type))+": "+conflicts.map(i=>i.message).join(" "));
+      if(entry.entry_type==="teaching"&&(!entry.course_name?.trim()||!entry.room?.trim()))issues.push("Teaching sections need a course name and room.");
     }
-    updateRow(editing.rowId, { cells: { ...(row?.cells || {}), [editing.slotId]: editValue.trim() } });
-    setEditing(null);
+    return issues;
   }
 
-  function updateCell(rowId: string, slotId: string, value: string) {
-    const row = rows.find(item => item.id === rowId);
-    if (!row || lockedValue(row, slotId)) return;
-    if (/^athletics\s*\(/i.test(value.trim()) && !["p1", "p8"].includes(slotId)) {
-      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
-      return;
-    }
-    setRows(current => current.map(item => item.id === rowId
-      ? { ...item, cells: { ...item.cells, [slotId]: value } }
-      : item));
-    setMessage("");
-  }
-
-  function handleCellKeyDown(event: ReactKeyboardEvent<HTMLInputElement>, rowIndex: number, slotId: string) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const next = visibleRows[rowIndex + 1];
-      if (next) document.querySelector<HTMLInputElement>(`[data-grid-cell="${next.id}|${slotId}"]`)?.focus();
-      else event.currentTarget.blur();
-    }
-  }
-
-  function moveValue(source: { rowId: string; slotId: string }, destination: { rowId: string; slotId: string }, cut = false) {
-    const sourceRow = rows.find(row => row.id === source.rowId);
-    const destinationRow = rows.find(row => row.id === destination.rowId);
-    if (!sourceRow || !destinationRow) return;
-    if (source.rowId === destination.rowId && source.slotId === destination.slotId) return;
-    if (destinationRow.cells[destination.slotId]) { setMessage("Move blocked: the destination already contains an assignment."); return; }
-    if (lockedValue(destinationRow, destination.slotId)) { setMessage("Move blocked: the destination is a locked period."); return; }
-    const value = sourceRow.cells[source.slotId] || "";
-    if (!value) return;
-    if (/^athletics\s*\(/i.test(value) && !["p1", "p8"].includes(destination.slotId)) {
-      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
-      return;
-    }
-    setRows(current => current.map(row => {
-      if (row.id === source.rowId && row.id === destination.rowId) {
-        const cells = { ...row.cells, [destination.slotId]: value };
-        if (cut) delete cells[source.slotId];
-        return { ...row, cells };
+  async function saveDraft(){
+    if(!dirty||saving)return;
+    const issues=validateAll();
+    if(issues.length){setError(issues.join(" "));return;}
+    setSaving(true);setError("");setMessage("");
+    try{
+      for(const id of removedIds){
+        const {error:removeError}=await db.from("master_schedule_entries").update({is_active:false}).eq("id",id).eq("school_id",schoolId).eq("school_year",year).select("id").single();
+        if(removeError)throw removeError;
       }
-      if (row.id === source.rowId && cut) { const cells = { ...row.cells }; delete cells[source.slotId]; return { ...row, cells }; }
-      if (row.id === destination.rowId) return { ...row, cells: { ...row.cells, [destination.slotId]: value } };
-      return row;
-    }));
-    setSelected(destination); setMessage(cut ? "Assignment moved." : "Assignment copied.");
-  }
-
-  function copySelected(cut: boolean) {
-    if (!selected) return;
-    const row = rows.find(item => item.id === selected.rowId);
-    const value = row?.cells[selected.slotId] || "";
-    if (!value) return;
-    setClipboard({ value, cut, source: cut ? selected : undefined });
-    setMessage(cut ? "Assignment ready to move. Select a destination and paste." : "Assignment copied. Select a destination and paste.");
-  }
-
-  function pasteSelected() {
-    if (!selected || !clipboard) return;
-    const destinationRow = rows.find(item => item.id === selected.rowId);
-    if (!destinationRow || lockedValue(destinationRow, selected.slotId)) { setMessage("Paste blocked: the destination is locked."); return; }
-    if (clipboard.cut && clipboard.source?.rowId === selected.rowId && clipboard.source?.slotId === selected.slotId) return;
-    if (destinationRow.cells[selected.slotId] && !(clipboard.cut && clipboard.source?.rowId === selected.rowId && clipboard.source?.slotId === selected.slotId)) {
-      setMessage("Paste blocked: the destination already contains an assignment.");
-      return;
-    }
-    if (/^athletics\s*\(/i.test(clipboard.value) && !["p1", "p8"].includes(selected.slotId)) {
-      setMessage("Athletics assignments are restricted to Period 1 or Period 8.");
-      return;
-    }
-    if (clipboard.cut && clipboard.source) {
-      const source = clipboard.source;
-      setRows(current => current.map(row => {
-        if (row.id === destinationRow.id && row.id === source.rowId) {
-          const cells = { ...row.cells, [selected.slotId]: clipboard.value };
-          delete cells[source.slotId];
-          return { ...row, cells };
+      for(const entry of activeDraft){
+        if(entry.id.startsWith("draft-")){
+          const {error:insertError}=await db.from("master_schedule_entries").insert({
+            school_id:schoolId,teacher_id:entry.teacher_id,class_period_id:entry.class_period_id,entry_type:entry.entry_type,
+            course_name:entry.course_name,subject:entry.subject,department:entry.department,room:entry.room,capacity:entry.capacity,
+            school_year:year,is_active:true
+          });
+          if(insertError)throw insertError;
+        }else{
+          const original=originalEntries.find(o=>o.id===entry.id);
+          if(!original||JSON.stringify(original)===JSON.stringify(entry))continue;
+          const {error:updateError}=await db.from("master_schedule_entries").update({
+            teacher_id:entry.teacher_id,class_period_id:entry.class_period_id,entry_type:entry.entry_type,
+            course_name:entry.course_name,subject:entry.subject,department:entry.department,room:entry.room,capacity:entry.capacity
+          }).eq("id",entry.id).eq("school_id",schoolId).eq("school_year",year).select("id").single();
+          if(updateError)throw updateError;
         }
-        if (row.id === source.rowId) {
-          const cells = { ...row.cells };
-          delete cells[source.slotId];
-          return { ...row, cells };
-        }
-        if (row.id === destinationRow.id) return { ...row, cells: { ...row.cells, [selected.slotId]: clipboard.value } };
-        return row;
-      }));
-      setClipboard(null);
-    } else {
-      updateRow(destinationRow.id, { cells: { ...destinationRow.cells, [selected.slotId]: clipboard.value } });
-    }
-    setMessage("Assignment pasted. Load totals have been recalculated.");
+      }
+      await load();setMessage("Schedule changes saved. The grid is now showing the saved campus schedule.");
+    }catch(saveError:any){setError(saveError?.message||"A schedule change could not be saved. Refresh to reconcile the saved records.");await load();}
+    finally{setSaving(false);}
   }
 
-  useEffect(() => {
-    function handleKeys(event: globalThis.KeyboardEvent) {
-      if ((event.target as HTMLElement)?.tagName === "INPUT" || (event.target as HTMLElement)?.tagName === "TEXTAREA") return;
-      if (!(event.ctrlKey || event.metaKey)) return;
-      if (event.key.toLowerCase() === "c") { event.preventDefault(); copySelected(false); }
-      if (event.key.toLowerCase() === "x") { event.preventDefault(); copySelected(true); }
-      if (event.key.toLowerCase() === "v") { event.preventDefault(); pasteSelected(); }
-    }
-    window.addEventListener("keydown", handleKeys);
-    return () => window.removeEventListener("keydown", handleKeys);
-  });
-
-  function refreshTeachers() {
-    const incoming = fromAssignments(year);
-    setRows(current => {
-      const existing = new Map(current.map(row => [row.id, row]));
-      return incoming.map(row => {
-        const prior = existing.get(row.id);
-        return prior ? { ...row, ...prior, departments: row.departments || prior.departments, teacher: row.teacher || prior.teacher, targetLoad: row.targetLoad, locks: row.locks } : row;
-      }).concat(current.filter(row => !incoming.some(item => item.id === row.id)));
-    });
-    setMessage("Teacher list refreshed. Existing grid entries were preserved.");
+  function discardDraft(){
+    if(!dirty||window.confirm("Discard all unsaved master schedule changes?")){setDraftEntries(originalEntries.map(e=>({...e})));setRemovedIds([]);setSelectedId("");setError("");setMessage("Unsaved changes discarded.");}
   }
 
-  function loadCount(row: GridRow) {
-    return SLOTS.filter(slot => {
-      if (!slot.load) return false;
-      const lock = row.locks.find(item => slotsForLock(item).includes(slot.id));
-      if (lock) return lock.kind === "Coaching";
-      const value = (row.cells[slot.id] || "").trim().toLowerCase();
-      return Boolean(value) && !["conf", "conference", "plc", "travel", "off", "off period", "coach"].includes(value);
-    }).length;
-  }
+  if(!checked)return <main style={page}>Checking administrator access…</main>;
+  if(!authorized)return <main style={page}><h1>Master schedule access required</h1><p>{error||"Sign in with an authorized district or campus administrator account."}</p><Link href="/admin/login">Go to login</Link></main>;
 
-  return <main className={styles.page}>
-    <div className={styles.shell}>
-      <header className={styles.header}>
-        <div><span className={styles.kicker}>WEATHERFORD HIGH SCHOOL · GRADES 10–12</span><h1>Master Grid (With Teachers)</h1><p>Editable teacher schedule grid. Drag, cut, copy, paste, and adjust assignments while watching the load check.</p></div>
-        <label className={styles.yearPicker}>School year<select value={year} onChange={event => setYear(event.target.value)}>{YEAR_OPTIONS.map(item => <option key={item}>{item}</option>)}</select></label>
-      </header>
-      <div className={styles.toolbar}>
-        <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Filter teacher or department…" aria-label="Filter teacher or department" />
-        <select value={campusFilter} onChange={event => setCampusFilter(event.target.value)} aria-label="Filter campus"><option value="all">All campuses</option><option>WHS</option><option>NGC</option><option>Outback</option><option>CTE</option></select>
-        <button type="button" onClick={refreshTeachers}>↻ Refresh teacher assignments</button>
-        <button type="button" onClick={() => setRows(current => [...current, makeRow()])}>＋ Add teacher row</button><CsvDataTools filename={"master-grid-with-teachers-"+year} headers={gridCsvHeaders} onImport={importGridCsv}/>
+  return <main style={page}>
+    <header style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:18,flexWrap:"wrap"}}>
+      <div><small style={{color:"#c4a8df",fontWeight:800,letterSpacing:2}}>ELEVATED · MASTER SCHEDULE</small><h1 style={{fontSize:38,margin:"8px 0"}}>Master Schedule Grid</h1><p style={{color:"#c9c1d0",margin:0}}>One campus schedule with a read-only view and a separate editable sheet.</p></div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+        <label style={label}>Campus<select style={control} value={schoolId} onChange={e=>{if(dirty&&!window.confirm("Discard unsaved changes and switch campus?"))return;setSchoolId(e.target.value);}}>{schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label style={label}>School year<select style={control} value={year} onChange={e=>{if(dirty&&!window.confirm("Discard unsaved changes and switch school year?"))return;setYear(e.target.value);}}>{years.map(y=><option key={y}>{y}</option>)}</select></label>
       </div>
-      <div className={styles.instructions}>Click any open schedule cell and type directly. Press <b>Tab</b> to move across cells or <b>Enter</b> to move down the same period. Drag a populated cell to another open period. Use <b>Ctrl+C</b>, <b>Ctrl+X</b>, and <b>Ctrl+V</b> for copy, cut, and paste. Locked constraints cannot be overwritten.</div>
-      {message && <div className={styles.message} role="status">{message}</div>}
-      <div className={styles.tableWrap}>
-        <table className={styles.grid}>
-          <thead>
-            <tr className={styles.groupRow}>
-              <th colSpan={5}>WEATHERFORD HS (10–12)</th>
-              <th>DAILY BOOKEND</th><th>A DAY BLOCK</th><th>B DAY BLOCK</th><th>DAILY ADVISORY</th><th>A DAY LUNCH BLOCK</th><th>B DAY LUNCH BLOCK</th><th>A DAY BLOCK</th><th>B DAY BLOCK</th><th>DAILY BOOKEND</th>
-              <th colSpan={3}>DYNAMIC LOAD CHECK (EXCL. ADVISORY)</th>
-            </tr>
-            <tr className={styles.headerRow}>
-              <th rowSpan={2}>Dept</th><th rowSpan={2}>Teacher Name</th><th rowSpan={2}>Room</th><th rowSpan={2}>Campus / NGC</th><th rowSpan={2}>Lunch Wave</th>
-              {SLOTS.map(slot => <th key={slot.id} className={slot.day === "daily" ? styles.dailyHead : slot.day === "a" ? styles.aHead : styles.bHead}><strong>{slot.title}</strong><span>{slot.time}</span><small>{slot.detail}</small></th>)}
-              <th rowSpan={2}>Scheduled Sections</th><th rowSpan={2}>Target Load (Roster)</th><th rowSpan={2}>Load Variance (0 = Full)</th>
-            </tr>
-            <tr className={styles.subHeader}>
-              {SLOTS.map(slot => <th key={slot.id}>{slot.id === "advisory" ? "Class / Duty" : slot.day === "daily" ? "Daily Bookend" : slot.day === "a" ? "A-Day Block" : "B-Day Block"}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {visibleRows.map(row => {
-              const scheduled = loadCount(row);
-              const variance = scheduled - row.targetLoad;
-              return <tr key={row.id}>
-                <td><input aria-label="Department" value={row.departments} onChange={event => updateRow(row.id, { departments: event.target.value })} placeholder="Dept" /></td>
-                <td><input aria-label="Teacher name" value={row.teacher} onChange={event => updateRow(row.id, { teacher: event.target.value })} placeholder="Teacher name" /></td>
-                <td><input aria-label="Room" value={row.room} onChange={event => updateRow(row.id, { room: event.target.value })} placeholder="Room" /></td>
-                <td><select aria-label="Campus" value={row.campus} onChange={event => updateRow(row.id, { campus: event.target.value })}><option>WHS</option><option>NGC</option><option>Outback</option><option>CTE</option><option>WHS &amp; NGC</option></select></td>
-                <td><input aria-label="Lunch wave" value={row.lunchWave} onChange={event => updateRow(row.id, { lunchWave: event.target.value })} placeholder="A1 / A2 / B1 / B2" /></td>
-                {SLOTS.map(slot => {
-                  const locked = lockedValue(row, slot.id);
-                  const value = locked || row.cells[slot.id] || "";
-                  return <td key={slot.id}
-                    className={locked ? styles.lockedCell : slot.id === "advisory" ? styles.advisoryCell : ""}
-                    onDragStart={event => {
-                      if (!row.cells[slot.id]) { event.preventDefault(); return; }
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", row.id + "|" + slot.id);
-                    }}
-                    onDragOver={event => { if (!locked) event.preventDefault(); }}
-                    onDrop={event => {
-                      event.preventDefault();
-                      const [sourceRow, sourceSlot] = event.dataTransfer.getData("text/plain").split("|");
-                      if (sourceRow && sourceSlot) moveValue(
-                        { rowId: sourceRow, slotId: sourceSlot },
-                        { rowId: row.id, slotId: slot.id },
-                        true
-                      );
-                    }}
-                    title={locked ? "Locked constraint: " + value : "Type directly · drag this assignment to move it"}>
-                    <input
-                      className={styles.scheduleInput}
-                      draggable={!locked && Boolean(row.cells[slot.id])}
-                      data-grid-cell={row.id + "|" + slot.id}
-                      aria-label={row.teacher + " " + slot.title + " assignment"}
-                      value={value}
-                      disabled={Boolean(locked)}
-                      placeholder={locked ? "" : "＋"}
-                      onFocus={event => { setSelected({ rowId: row.id, slotId: slot.id }); event.currentTarget.select(); }}
-                      onChange={event => updateCell(row.id, slot.id, event.target.value)}
-                      onKeyDown={event => handleCellKeyDown(event, visibleRows.findIndex(item => item.id === row.id), slot.id)}
-                    />
-                  </td>;
-                })}
-                <td className={styles.numberCell}>{scheduled}</td>
-                <td><input className={styles.loadInput} aria-label="Target load" type="number" min="0" max="8" value={row.targetLoad} onChange={event => updateRow(row.id, { targetLoad: Math.max(0, Number(event.target.value) || 0) })} /></td>
-                <td className={variance === 0 ? styles.balanced : variance > 0 ? styles.over : styles.under}>{variance > 0 ? "+" : ""}{variance}</td>
-              </tr>;
+    </header>
+    <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:18}}>
+      <button style={{...button,background:mode==="view"?"#5c4775":"#514a5b"}} onClick={()=>setMode("view")}>Read-only view</button>
+      <button style={{...button,background:mode==="edit"?"#5c4775":"#514a5b"}} onClick={()=>setMode("edit")}>Editable sheet</button>
+      <span style={{marginLeft:"auto",color:"#c9c1d0",fontSize:12}}>{selectedSchool?.name||"Campus"} · {year} · {activeDraft.length} active entries</span>
+    </div>
+    {error&&<div role="alert" style={{...panel,borderColor:"#a44b58",color:"#ffe0e0"}}>{error}</div>}
+    {message&&<div role="status" style={{...panel,borderColor:"#4f8a68",color:"#d8ffe7"}}>{message}</div>}
+    <section style={panel}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+        <div><h2 style={{margin:0,fontSize:19}}>{mode==="view"?"Read-only master schedule":"Editable schedule sheet"}</h2><p style={{margin:"5px 0 0",fontSize:12,color:"#c9c1d0"}}>{mode==="view"?"Inspect assignments by teacher and period. No changes can be made in this view.":"Drag a section card to another teacher/period cell. Conflicts are checked before a move is accepted."}</p></div>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          <input style={{...control,width:240}} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search teacher, course, room…"/>
+          <button style={{...button,background:"transparent"}} onClick={load} disabled={loading}>{loading?"Loading…":"Refresh"}</button>
+          {mode==="edit"&&<><button style={{...button,background:"transparent"}} onClick={discardDraft} disabled={!dirty||saving}>Discard</button><button style={{...button,background:"#397453"}} onClick={saveDraft} disabled={!dirty||saving}>{saving?"Saving…":"Save Changes"}</button><button style={button} onClick={()=>setAddOpen(v=>!v)}>＋ Add Section</button></>}
+        </div>
+      </div>
+      {isABCampus&&!hasABPeriods&&<p style={{margin:"12px 0 0",padding:10,borderRadius:8,background:"#55442f",color:"#ffe4b8",fontSize:12}}>A/B periods are not fully configured for this campus yet. The grid is showing the current period records as stored.</p>}
+      <div style={{overflowX:"auto",marginTop:16,border:"1px solid #5a5263",borderRadius:10}}>
+        <table style={{width:"100%",minWidth:Math.max(980,gridPeriods.length*180+220),borderCollapse:"collapse",fontSize:12}}>
+          <thead><tr style={{background:"#494352",textAlign:"left"}}><th style={{padding:11,minWidth:180,position:"sticky",left:0,zIndex:2,background:"#494352"}}>Teacher</th>
+            {gridPeriods.map(p=><th key={p.id} style={{padding:10,minWidth:170,verticalAlign:"top",background:periodColor(p.name)}}><strong style={{display:"block",color:"#fff"}}>{p.name}</strong><small style={{color:"#e5ddec"}}>{p.start_time&&p.end_time?p.start_time+"–"+p.end_time:"Schedule period"}</small></th>)}
+          </tr></thead>
+          <tbody>{visibleTeachers.map(teacher=><tr key={teacher.id}>
+            <th style={{padding:10,textAlign:"left",verticalAlign:"top",background:"#302d38",borderBottom:"1px solid #514a5b",position:"sticky",left:0,zIndex:1}}><strong style={{color:"#fff"}}>{teacher.name||"Unnamed teacher"}</strong><div style={{color:"#bdb4c8",fontSize:10,marginTop:3}}>{activeDraft.filter(e=>e.teacher_id===teacher.id&&e.entry_type==="teaching").length} teaching sections</div></th>
+            {gridPeriods.map(period=>{
+              const cell=cellEntries(teacher.id,period.id);
+              return <td key={period.id} onDragOver={event=>{if(mode==="edit")event.preventDefault();}} onDrop={event=>{if(mode!=="edit")return;event.preventDefault();if(draggedId)moveEntry(draggedId,teacher.id,period.id);}}
+                style={{padding:7,verticalAlign:"top",height:112,minWidth:170,background:mode==="edit"?"#332f3b":"#393541",borderBottom:"1px solid #514a5b",borderLeft:"1px solid #514a5b",outline:mode==="edit"?"1px dashed #746980":"none"}}>
+                {cell.map(entry=><div key={entry.id} draggable={mode==="edit"} onDragStart={()=>setDraggedId(entry.id)} onClick={()=>mode==="edit"&&setSelectedId(entry.id)}
+                  style={{padding:8,marginBottom:6,borderRadius:8,border:"1px solid "+(selectedId===entry.id?"#d5b6f0":"#726780"),background:selectedId===entry.id?"#554465":"#45404d",cursor:mode==="edit"?"grab":"default",opacity:removedIds.includes(entry.id)?.35:1}}>
+                  <strong style={{display:"block",color:"#fff",fontSize:12}}>{entry.course_name||typeLabel(entry.entry_type)}</strong>
+                  <span style={{display:"block",color:"#e4dce9",fontSize:10,marginTop:3}}>{entry.room||typeLabel(entry.entry_type)}{entry.capacity?" · "+entry.capacity+" seats":""}</span>
+                  {entry.department&&<span style={{display:"block",color:"#c9c1d0",fontSize:10}}>{entry.department}</span>}
+                  {mode==="edit"&&<small style={{display:"block",color:"#d6c3e8",marginTop:4}}>Drag to move · click to edit</small>}
+                </div>)}
+                {!cell.length&&mode==="edit"&&<div style={{color:"#7f768a",fontSize:11,textAlign:"center",paddingTop:22}}>Drop section here</div>}
+              </td>;
             })}
-            {!visibleRows.length && <tr><td colSpan={17} className={styles.emptyState}>No teachers listed. Add teachers on Teacher Course Assignments, then select “Refresh teacher assignments,” or add a row here.</td></tr>}
+          </tr>)}
+          {!visibleTeachers.length&&<tr><td colSpan={gridPeriods.length+1} style={{padding:24,textAlign:"center",color:"#c9c1d0"}}>{loading?"Loading schedule…":"No teachers match this search."}</td></tr>}
           </tbody>
         </table>
       </div>
-      
-      <footer>SPED TRACKER · MASTER GRID (WITH TEACHERS) · {year}</footer>
-    </div>
+      <p style={{color:"#a99fb3",fontSize:11,margin:"12px 0 0"}}>Saved schedule records are the shared source for this view and Student Scheduler. This grid does not publish to Skyward.</p>
+    </section>
+    {mode==="edit"&&selectedEntry&&<section style={panel}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><div><h2 style={{margin:0,fontSize:18}}>Edit selected section</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#c9c1d0"}}>Changes remain in this browser draft until Save Changes is selected.</p></div><button style={{...button,background:"transparent"}} onClick={()=>setSelectedId("")}>Close</button></div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginTop:14}}>
+        <label style={label}>Teacher<select style={control} value={selectedEntry.teacher_id} onChange={e=>updateEntry(selectedEntry.id,{teacher_id:e.target.value})}>{teachers.map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label>
+        <label style={label}>Period<select style={control} value={selectedEntry.class_period_id} onChange={e=>updateEntry(selectedEntry.id,{class_period_id:e.target.value})}>{gridPeriods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label style={label}>Course / Activity<input style={control} value={selectedEntry.course_name||""} onChange={e=>updateEntry(selectedEntry.id,{course_name:e.target.value})}/></label>
+        <label style={label}>Subject<input style={control} value={selectedEntry.subject||""} onChange={e=>updateEntry(selectedEntry.id,{subject:e.target.value})}/></label>
+        <label style={label}>Department<input style={control} value={selectedEntry.department||""} onChange={e=>updateEntry(selectedEntry.id,{department:e.target.value})}/></label>
+        <label style={label}>Room<input style={control} value={selectedEntry.room||""} onChange={e=>updateEntry(selectedEntry.id,{room:e.target.value})}/></label>
+        <label style={label}>Capacity<input style={control} type="number" min="1" max="60" value={selectedEntry.capacity??28} onChange={e=>updateEntry(selectedEntry.id,{capacity:Math.max(1,Math.min(60,Number(e.target.value)||1))})}/></label>
+      </div>
+      <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginTop:14}}><span style={{fontSize:11,color:"#c9c1d0"}}>{selectedEntry.id.startsWith("draft-")?"New unsaved section":"Existing saved section"}</span><button style={{...button,background:"#713f48"}} onClick={()=>removeDraftEntry(selectedEntry.id)}>Remove from draft</button></div>
+    </section>}
+    {mode==="edit"&&addOpen&&<section style={panel}>
+      <h2 style={{margin:"0 0 12px",fontSize:18}}>Add a teaching section</h2>
+      <form onSubmit={addDraftSection} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,alignItems:"end"}}>
+        <label style={label}>Teacher<select required style={control} value={newTeacher} onChange={e=>setNewTeacher(e.target.value)}><option value="">Choose teacher</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label>
+        <label style={label}>Period<select required style={control} value={newPeriod} onChange={e=>setNewPeriod(e.target.value)}><option value="">Choose period</option>{gridPeriods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label style={label}>Course<input required style={control} value={newCourse} onChange={e=>setNewCourse(e.target.value)} placeholder="Course name"/></label>
+        <label style={label}>Subject<select style={control} value={newSubject} onChange={e=>setNewSubject(e.target.value)}>{["Math","English Language Arts","Science","Social Studies","CTE","Fine Arts","Physical Education","World Languages","Other"].map(v=><option key={v}>{v}</option>)}</select></label>
+        <label style={label}>Department<input style={control} value={newDepartment} onChange={e=>setNewDepartment(e.target.value)}/></label>
+        <label style={label}>Room<input required style={control} value={newRoom} onChange={e=>setNewRoom(e.target.value)}/></label>
+        <label style={label}>Capacity<input style={control} type="number" min="1" max="60" value={newCapacity} onChange={e=>setNewCapacity(e.target.value)}/></label>
+        <button style={button} type="submit">Add to draft</button>
+      </form>
+    </section>}
+    <footer style={{marginTop:26,paddingTop:14,borderTop:"1px solid #514a5b",fontSize:10,color:"#a99fb3",letterSpacing:1}}>ELEVATED · MASTER SCHEDULE · {year}</footer>
   </main>;
 }
