@@ -56,7 +56,7 @@ function minutesBetween(start: string, end: string) {
   return difference > 0 ? difference : 0;
 }
 
-function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEntries }: {
+function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers, existingEntries }: {
   year: string;
   schoolId: string;
   districtId: string;
@@ -156,7 +156,7 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
   return <section className={styles.panel}>
     <div className={styles.panelHeading}>
       <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
-      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => { setScenario(null); setRows(current => [...current, makeDemandRow()]); }}>＋ Add course / role</button><button className={styles.addDemandButton} type="button" onClick={generateScenario} disabled={!rows.length || !periods.length}>Generate draft scenario</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
+      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => { setScenario(null); setAiReview(""); setRows(current => [...current, makeDemandRow()]); }}>＋ Add course / role</button><button className={styles.addDemandButton} type="button" onClick={generateScenario} disabled={!rows.length || !periods.length}>Generate draft scenario</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
     </div>
     <div className={styles.demandNotice}>This is a planning workspace. Your entries are saved in this browser for the selected school year and do not change the live Master Schedule.</div>
     <div className={styles.demandMetrics}>
@@ -191,7 +191,7 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
               <td><input aria-label="Max Sections (6-of-8 Load)" type="number" min="1" value={row.maxSections} onChange={e => updateRow(row.id, "maxSections", e.target.value)} /></td>
               <td className={styles.calculatedCell}>{fte.toFixed(2)}</td>
               <td><input aria-label="Campus, travel, or lunch notes" value={row.campusNotes} onChange={e => updateRow(row.id, "campusNotes", e.target.value)} placeholder="Campus / constraints" /></td>
-              <td><button className={styles.remove} type="button" aria-label={`Remove ${row.item || "course"}`} onClick={() => setRows(current => current.filter(item => item.id !== row.id))}>Remove</button></td>
+              <td><button className={styles.remove} type="button" aria-label={`Remove ${row.item || "course"}`} onClick={() => { setScenario(null); setAiReview(""); setRows(current => current.filter(item => item.id !== row.id)); }}>Remove</button></td>
             </tr>;
           })}
           {!rows.length && <tr><td colSpan={14} className={styles.empty}>No planning rows yet. Select “Add course / role” to start building the schedule.</td></tr>}
