@@ -75,6 +75,7 @@ function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers,
   const [demandMessage, setDemandMessage] = useState("");
   const [demandError, setDemandError] = useState("");
   const supabase = useSupabase();
+  const db = supabase as any;
   const storageKey = `${DEMAND_STORAGE_KEY}-${schoolId}-${year}`;
 
   useEffect(() => {
@@ -113,21 +114,21 @@ function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers,
     if (!schoolId || !year || loadingDemand) return;
     setLoadingDemand(true); setDemandMessage(""); setDemandError("");
     try {
-      const { data: windowRow, error: windowError } = await supabase.from("course_selection_windows")
+      const { data: windowRow, error: windowError } = await db.from("course_selection_windows")
         .select("id").eq("school_id", schoolId).eq("school_year", year).maybeSingle();
       if (windowError) throw windowError;
       if (!windowRow) throw new Error("No course selection window exists for this campus and school year yet.");
-      const { data: requestRows, error: requestError } = await supabase.from("student_course_requests")
+      const { data: requestRows, error: requestError } = await db.from("student_course_requests")
         .select("id,status").eq("window_id", windowRow.id).in("status", ["submitted","under_review","approved","scheduled"]);
       if (requestError) throw requestError;
       const requestIds = (requestRows || []).map((row: any) => row.id);
       if (!requestIds.length) throw new Error("There are no submitted or approved student course requests to load yet.");
-      const { data: requestItems, error: itemError } = await supabase.from("student_course_request_items")
+      const { data: requestItems, error: itemError } = await db.from("student_course_request_items")
         .select("request_id,course_offering_id,choice_type").in("request_id", requestIds);
       if (itemError) throw itemError;
       const courseIds = Array.from(new Set((requestItems || []).map((item: any) => item.course_offering_id)));
       if (!courseIds.length) throw new Error("Submitted requests do not contain any course selections.");
-      const { data: catalog, error: catalogError } = await supabase.from("course_offerings")
+      const { data: catalog, error: catalogError } = await db.from("course_offerings")
         .select("id,course_name,course_code,department,subject,period_rule,schedule_model,prerequisites")
         .in("id", courseIds).eq("school_id", schoolId).eq("school_year", year);
       if (catalogError) throw catalogError;
