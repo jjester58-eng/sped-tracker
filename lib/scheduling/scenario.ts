@@ -98,7 +98,6 @@ export function buildScheduleScenario(input: {
     }
 
     const sectionsRequired = Math.ceil(requests / target);
-    const maxSections = Math.max(0, Number(row.maxSections) || 0);
     const preferences = [row.aDay, row.bDay].filter(Boolean);
     const preferredCandidates = periods.filter(period => {
       if (!preferences.length) return true;
@@ -111,6 +110,7 @@ export function buildScheduleScenario(input: {
           : preferences.some(value => matchesPreference(period, value)));
       return allowedPattern && preferredText;
     });
+    const usedFallback = preferences.length > 0 && preferredCandidates.length === 0;
     const candidates = preferredCandidates.length ? preferredCandidates : periods;
 
     for (let sectionNumber = 1; sectionNumber <= sectionsRequired; sectionNumber++) {
@@ -167,9 +167,11 @@ export function buildScheduleScenario(input: {
         periodName: chosen.period.name,
         availableStaffBeforePlacement: chosen.availableTeachers.length,
         status: hasStaffCapacity ? "capacity_available" : "staffing_gap",
-        note: hasStaffCapacity
-          ? "One staff-capacity slot is available. Course qualification and room still require human review."
-          : "No unassigned staff capacity was found in this period; choose another period or add staffing.",
+        note: usedFallback
+          ? "The requested A/B slot was not found; this is a fallback period. " + (hasStaffCapacity ? "Staff capacity exists, but course qualification and room still require review." : "No unassigned staff capacity was found here.")
+          : hasStaffCapacity
+            ? "One staff-capacity slot is available. Course qualification and room still require human review."
+            : "No unassigned staff capacity was found in this period; choose another period or add staffing.",
       });
     }
   }
