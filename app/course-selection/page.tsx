@@ -34,7 +34,6 @@ export default function CourseSelectionPage(){
   const [items,setItems]=useState<Item[]>([]);
   const [selectedCourse,setSelectedCourse]=useState("");
   const [choiceType,setChoiceType]=useState<"required"|"elective"|"alternate">("elective");
-  const [studentNotes,setStudentNotes]=useState("");
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
@@ -86,7 +85,6 @@ export default function CourseSelectionPage(){
       if(!active)return;
       setCourses(catalog||[]);
       setRequest(existing||null);
-      setStudentNotes(existing?.student_notes||"");
       if(existing?.id){
         const {data:requestItems,error:itemError}=await db.from("student_course_request_items").select("id,request_id,course_offering_id,choice_type,preference_rank").eq("request_id",existing.id).order("preference_rank");
         if(itemError)setError(itemError.message);else setItems(requestItems||[]);
@@ -140,15 +138,6 @@ export default function CourseSelectionPage(){
     setSaving(false);
   }
 
-  async function saveNotes(){
-    if(!request||!editable)return;
-    setSaving(true);setError("");setMessage("");
-    const {error:updateError}=await db.from("student_course_requests").update({student_notes:studentNotes}).eq("id",request.id);
-    if(updateError)setError(updateError.message);
-    else setMessage("Your note was saved.");
-    setSaving(false);
-  }
-
   async function submitRequest(){
     if(!request||!items.length||saving)return;
     setSaving(true);setError("");setMessage("");
@@ -177,11 +166,11 @@ export default function CourseSelectionPage(){
           <button style={primary} onClick={addCourse} disabled={!selectedCourse||saving}>Add course</button>
         </div>}
         {editable&&<label style={{...field,marginTop:10}}>Select course<select style={control} value={selectedCourse} onChange={e=>setSelectedCourse(e.target.value)}><option value="">Choose a course…</option>{eligibleCourses.filter(c=>!items.some(i=>i.course_offering_id===c.id)).map(c=><option key={c.id} value={c.id}>{c.course_name}{c.course_code?" · "+c.course_code:""}{c.department?" · "+c.department:""}</option>)}</select></label>}
-        <div style={{marginTop:20,overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}><thead><tr style={{textAlign:"left",background:"#f1f5f9"}}>{["Priority","Course","Type","Prerequisite / Notes",...(editable?[""]:[])].map(h=><th key={h} style={{padding:10,color:"#334155"}}>{h}</th>)}{editable&&<th style={{padding:10}}>Action</th>}</tr></thead><tbody>
+        <div style={{marginTop:20,overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}><thead><tr style={{textAlign:"left",background:"#f1f5f9"}}>{["Priority","Course","Type","Prerequisite / Notes",].map(h=><th key={h} style={{padding:10,color:"#334155"}}>{h}</th>)}{editable&&<th style={{padding:10}}>Action</th>}</tr></thead><tbody>
           {items.map((item,index)=>{const course=itemCourse(item.course_offering_id);return <tr key={item.id}><td style={{padding:10,borderBottom:"1px solid #e2e8f0"}}>{item.preference_rank}</td><td style={{padding:10,borderBottom:"1px solid #e2e8f0"}}><strong>{course?.course_name||"Course unavailable"}</strong><div style={{color:"#64748b",fontSize:12}}>{course?.course_code||course?.department||""}</div></td><td style={{padding:10,borderBottom:"1px solid #e2e8f0"}}>{item.choice_type}</td><td style={{padding:10,borderBottom:"1px solid #e2e8f0",color:"#64748b"}}>{course?.prerequisites||"No prerequisite listed"}</td>{editable&&<td style={{padding:10,borderBottom:"1px solid #e2e8f0"}}><button onClick={()=>removeItem(item)} disabled={saving} style={{border:"1px solid #cbd5e1",borderRadius:7,padding:"6px 9px",background:"#fff",color:"#991b1b"}}>Remove</button></td>}</tr>;})}
           {!items.length&&<tr><td colSpan={5} style={{padding:22,textAlign:"center",color:"#64748b"}}>No courses selected yet.</td></tr>}
         </tbody></table></div>
-        {editable&&<><label style={{...field,marginTop:18}}>Note for your counselor<textarea style={{...control,minHeight:84}} value={studentNotes} onChange={e=>setStudentNotes(e.target.value)} placeholder="Optional: explain a course interest or scheduling concern."/></label><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",marginTop:12,flexWrap:"wrap"}}><button onClick={saveNotes} disabled={!request||saving} style={{...primary,background:"#475569"}}>Save note</button><button onClick={submitRequest} disabled={!request||!items.length||saving} style={primary}>{saving?"Submitting…":"Submit course requests"}</button></div></>}
+        {editable&&<><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button onClick={submitRequest} disabled={!request||!items.length||saving} style={primary}>{saving?"Submitting…":"Submit course requests"}</button></div></>}
         {!editable&&<p style={{color:"#64748b"}}>Your request is locked while it is being reviewed. Contact your counselor if something needs to change.</p>}
       </>}
     </section>}
