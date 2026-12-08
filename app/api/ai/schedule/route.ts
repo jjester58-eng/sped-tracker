@@ -45,6 +45,7 @@ export async function POST(request: Request) {
     questionKey?: unknown;
     question?: unknown;
     demandRows?: unknown;
+    scenarioPlacements?: unknown;
   };
   try {
     const raw = await request.text();
@@ -97,6 +98,35 @@ export async function POST(request: Request) {
   });
   if (demandRows.some((row) => row === null)) {
     return jsonError("The demand plan contains personal or unsupported text. Remove it and try again.", 400);
+  }
+
+  const rawPlacements = Array.isArray(body.scenarioPlacements) ? body.scenarioPlacements : [];
+  if (rawPlacements.length > 100) return jsonError("The draft scenario must contain 100 placements or fewer.", 422);
+  const scenarioPlacements = rawPlacements.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const row = item as Record<string, unknown>;
+    const course = safeText(row.course, 80);
+    const department = safeText(row.department, 50);
+    const period = safeText(row.periodName, 50);
+    if ([course, department, period].some((value) => value && looksSensitive(value))) return null;
+    const integer = (value: unknown, max: number) => {
+      const parsed = typeof value === "number" ? value : 0;
+      return Number.isFinite(parsed) ? Math.max(0, Math.min(max, Math.trunc(parsed))) : 0;
+    };
+    const allowedStatuses = ["capacity_available", "staffing_gap", "no_periods", "invalid_demand"];
+    const status = typeof row.status === "string" && allowedStatuses.includes(row.status) ? row.status : "invalid_demand";
+    return {
+      course,
+      department,
+      sectionNumber: integer(row.sectionNumber, 1000),
+      sectionsRequired: integer(row.sectionsRequired, 1000),
+      suggestedPeriod: period,
+      estimatedAvailableStaff: integer(row.availableStaffBeforePlacement, 500),
+      status,
+    };
+  });
+  if (scenarioPlacements.some((row) => row === null)) {
+    return jsonError("The draft scenario contains personal or unsupported text. Remove it and try again.", 400);
   }
 
   try {
@@ -172,6 +202,7 @@ export async function POST(request: Request) {
         needsInclusionReview: entry.needs_inclusion === true,
       })),
       courseDemandPlan: demandRows.filter((row): row is NonNullable<typeof row> => row !== null),
+      draftScenario: scenarioPlacements.filter((row): row is NonNullable<typeof row> => row !== null),
       inclusionAssignments: assignments.map((assignment: any) => {
         const entry = entryById.get(assignment.schedule_entry_id) as any;
         return {
@@ -190,6 +221,7 @@ export async function POST(request: Request) {
       "A missing schedule record means unrecorded, not available.",
       "When period labels use Daily, A Day, or B Day prefixes, Daily overlaps both A and B; A Day overlaps only A Day; B Day overlaps only B Day for the same underlying period.",
       "Separate observed facts, calculations, assumptions, and recommendations.",
+      "If a draft scenario is supplied, critique it only. Treat estimated staff capacity as a planning signal, not a confirmed assignment or qualification.",
       "Identify missing information and conflicts that require human verification.",
       "Do not invent district rules, course prerequisites, staffing qualifications, or feasibility.",
       "You are advisory only. Never claim to have changed or published a schedule.",
