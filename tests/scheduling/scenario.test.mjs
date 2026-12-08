@@ -62,3 +62,21 @@ test("planner flags invalid demand and missing periods without writing records",
   });
   assert.equal(empty.placements[0].status, "no_periods");
 });
+
+test("planner respects the row's per-teacher section-load ceiling", () => {
+  const loadEntries = [
+    { id: "e1", teacher_id: "t1", class_period_id: "p1", period_name: "Daily - Period 1", entry_type: "teaching" },
+    { id: "e2", teacher_id: "t1", class_period_id: "p3", period_name: "Daily - Period 3", entry_type: "teaching" },
+    { id: "e3", teacher_id: "t1", class_period_id: "p4", period_name: "Daily - Period 4", entry_type: "teaching" },
+    { id: "e4", teacher_id: "t1", class_period_id: "p5", period_name: "Daily - Period 5", entry_type: "teaching" },
+    { id: "e5", teacher_id: "t1", class_period_id: "p6", period_name: "Daily - Period 6", entry_type: "teaching" },
+    { id: "e6", teacher_id: "t1", class_period_id: "p7", period_name: "Daily - Period 7", entry_type: "teaching" },
+  ];
+  const result = buildScheduleScenario({
+    demandRows: [demand({ aDay: "P2", bDay: "", studentRequests: "25", maxSections: "6" })],
+    periods: [{ id: "a-2", name: "A Day - Period 2", sort_order: 2 }],
+    teachers: [teachers[0]],
+    existingEntries: loadEntries,
+  });
+  assert.equal(result.placements[0].status, "staffing_gap");
+});
