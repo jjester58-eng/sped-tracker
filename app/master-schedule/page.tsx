@@ -59,6 +59,7 @@ function minutesBetween(start: string, end: string) {
 function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEntries }: {
   year: string;
   schoolId: string;
+  districtId: string;
   periods: ScenarioPeriod[];
   teachers: ScenarioTeacher[];
   existingEntries: ScenarioExistingEntry[];
@@ -66,6 +67,10 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
   const [rows, setRows] = useState<DemandRow[]>([]);
   const [loadedKey, setLoadedKey] = useState("");
   const [scenario, setScenario] = useState<ScheduleScenario | null>(null);
+  const [aiReview, setAiReview] = useState("");
+  const [aiReviewError, setAiReviewError] = useState("");
+  const [aiReviewLoading, setAiReviewLoading] = useState(false);
+  const supabase = useSupabase();
   const storageKey = `${DEMAND_STORAGE_KEY}-${schoolId}-${year}`;
 
   useEffect(() => {
@@ -76,6 +81,8 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
       setRows([]);
     }
     setScenario(null);
+    setAiReview("");
+    setAiReviewError("");
     setLoadedKey(storageKey);
   }, [storageKey]);
 
@@ -87,16 +94,52 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
   function importDemandCsv(records:Record<string,string>[],mode:"append"|"replace"){
     const imported=records.map(record=>({id:`demand-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,section:record["Section"]||"",item:record["Item / Course / Role"]||"",aDay:record["A Day Slot"]||"",bDay:record["B Day Slot"]||"",startTime:record["Start Time"]||"",endTime:record["End Time"]||"",studentRequests:record["Student Requests"]||"",targetSize:record["Target Class Size"]||"25",maxSections:record["Max Sections (6-of-8 Load)"]||"6",campusNotes:record["Campus / Travel / Lunch Notes"]||""})).filter(row=>row.item.trim()||row.section.trim());
     setScenario(null);
+    setAiReview("");
     setRows(current=>mode==="append"?[...current,...imported]:imported);
   }
 
   function updateRow(id: string, field: keyof DemandRow, value: string) {
     setScenario(null);
+    setAiReview("");
     setRows(current => current.map(row => row.id === id ? { ...row, [field]: value } : row));
   }
 
   const generateScenario = () => {
+    setAiReview("");
+    setAiReviewError("");
     setScenario(buildScheduleScenario({ demandRows: rows as ScenarioDemandRow[], periods, teachers, existingEntries }));
+  };
+
+  const reviewScenarioWithAI = async () => {
+    if (!scenario || aiReviewLoading) return;
+    setAiReviewLoading(true);
+    setAiReview("");
+    setAiReviewError("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (sessionError || !token) throw new Error("Your session expired. Sign in again.");
+      const response = await fetch("/api/ai/schedule", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          districtId,
+          schoolId,
+          schoolYear: year,
+          question: "Review this draft schedule scenario. Identify unsupported assumptions, period balance concerns, staffing gaps, and the human checks required before any schedule is built. Do not claim the scenario is feasible or recommend publishing it.",
+          demandRows: rows.slice(0, 100),
+          scenarioPlacements: scenario.placements.slice(0, 100),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The Schedule Assistant could not review this draft.");
+      setAiReview(result.answer || "");
+    } catch (reviewError) {
+      setAiReviewError(reviewError instanceof Error ? reviewError.message : "The Schedule Assistant could not review this draft.");
+    } finally {
+      setAiReviewLoading(false);
+    }
   };
 
   const totals = rows.reduce((result, row) => {
@@ -159,7 +202,7 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
     {scenario && <section className={styles.scenarioPanel} aria-live="polite">
       <div className={styles.panelHeading}>
         <div><h2>Draft schedule scenario</h2><p>Suggested period placements based on aggregate demand and unassigned teacher-period capacity.</p></div>
-        <button className={styles.remove} type="button" onClick={() => setScenario(null)}>Clear scenario</button>
+        <div className={styles.scenarioActions}><button className={styles.addDemandButton} type="button" onClick={reviewScenarioWithAI} disabled={aiReviewLoading}>{aiReviewLoading ? "Reviewing…" : "Review draft with AI"}</button><button className={styles.remove} type="button" onClick={() => { setScenario(null); setAiReview(""); setAiReviewError(""); }}>Clear scenario</button></div>
       </div>
       <div className={styles.demandMetrics}>
         <div><strong>{scenario.totalSections}</strong><span>Sections proposed</span></div>
@@ -181,6 +224,8 @@ function BuildScheduleWorkspace({ year, schoolId, periods, teachers, existingEnt
       </div>
       <div className={styles.demandNotice}><strong>Not ready to publish.</strong> The planner does not assign named teachers, verify course qualifications, reserve rooms, or check student-level requests and prerequisites. It creates a reviewable starting point only.</div>
       <ul className={styles.scenarioAssumptions}>{scenario.assumptions.map(item => <li key={item}>{item}</li>)}</ul>
+      {aiReviewError && <div className={styles.error} role="alert">{aiReviewError}</div>}
+      {aiReview && <div className={styles.scenarioAiReview}><h3>Schedule Assistant review</h3><p>{aiReview}</p></div>}
     </section>}
   </section>;
 }
@@ -378,7 +423,7 @@ export default function MasterSchedulePage() {
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
     {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{visiblePeriods.map(p=><option key={p.id} value={p.id}>{displayPeriodName(p.id)}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
-    {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId} periods={visiblePeriods} teachers={teachers} existingEntries={entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id), entry_type: entry.entry_type }))}/> : view==="schedule" ? <>
+    {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId} districtId={selectedSchool?.district_id || ""} periods={visiblePeriods} teachers={teachers} existingEntries={entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id), entry_type: entry.entry_type }))}/> : view==="schedule" ? <>
       {isABCampus && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><h2>WHS / NGC A-B rotation</h2><p>Daily Periods 1 and 8; A-day Periods 2, 4, 6; B-day Periods 3, 5, 7.</p></div>
           {!hasABPeriods && <button type="button" className={styles.addDemandButton} onClick={async () => {
