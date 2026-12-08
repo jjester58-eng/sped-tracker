@@ -143,7 +143,6 @@ export function buildScheduleScenario(input: {
         // Reserve capacity, not a named teacher or a qualification.
         reserved.push({ teacherId: chosen.availableTeachers[0].id, periodId: chosen.period.id, periodName: chosen.period.name });
       }
-      const beyondStaffingPlan = maxSections > 0 && sectionNumber > maxSections;
       placements.push({
         id: row.id + "-" + sectionNumber,
         course: row.item,
@@ -155,12 +154,10 @@ export function buildScheduleScenario(input: {
         periodId: chosen.period.id,
         periodName: chosen.period.name,
         availableStaffBeforePlacement: chosen.availableTeachers.length,
-        status: hasStaffCapacity && !beyondStaffingPlan ? "capacity_available" : "staffing_gap",
-        note: beyondStaffingPlan
-          ? "This section exceeds the row's stated maximum sections per staff member; review staffing assumptions."
-          : hasStaffCapacity
-            ? "One staff-capacity slot is available. Course qualification and room still require human review."
-            : "No unassigned staff capacity was found in this period; choose another period or add staffing.",
+        status: hasStaffCapacity ? "capacity_available" : "staffing_gap",
+        note: hasStaffCapacity
+          ? "One staff-capacity slot is available. Course qualification and room still require human review."
+          : "No unassigned staff capacity was found in this period; choose another period or add staffing.",
       });
     }
   }
