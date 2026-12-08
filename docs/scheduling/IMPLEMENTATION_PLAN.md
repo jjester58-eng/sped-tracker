@@ -138,6 +138,8 @@ Do not claim that a generated CSV is Skyward-compatible until it has been tested
 - The shared validator now compares the underlying period plus its meeting pattern. Daily overlaps both A and B; A and B do not conflict with each other in the same numbered period. Student assignment checks use the same overlap rules.
 - The Schedule Assistant receives the same rotation semantics in its system instructions. It remains advisory and does not create or validate proposed assignments.
 - Added automated Node test coverage for A/B non-overlap, Daily-to-A/B overlap, same-rotation conflicts, teacher/room validation, student conflicts, and section capacity. Run with `npm run test:scheduling` on Node 22.18+.
+- Added a local-only draft scenario planner in Course Demand & Staffing. It calculates section counts, suggests periods using the entered A/B preferences, and estimates available teacher-period capacity using existing assignments and the row's Max Sections load ceiling. It does not assign named teachers, rooms, or write schedule records.
+- Added automated tests for requested A/B slot placement, Daily occupancy, staffing gaps, missing periods, invalid demand, and the estimated per-teacher section-load ceiling.
 - Master Schedule links directly to the AI Schedule Assistant with the selected campus and school year. The assistant reads the matching campus-specific demand plan.
 - The AI endpoint accepts a short natural-language scheduling question while retaining prompt-size limits, basic sensitive-data rejection, verified authorization, district AI settings, model allowlisting, quotas, and audit logging.
 
@@ -146,6 +148,6 @@ Do not claim that a generated CSV is Skyward-compatible until it has been tested
 - These workflows currently authorize district and campus administrators. A dedicated scheduler/counselor role needs a separately reviewed RLS permission design before it can read full student rosters or edit unpublished schedules.
 - A/B cycle slots are represented as distinct `class_periods` rows with explicit `Daily -`, `A Day -`, or `B Day -` labels. Existing unlabelled periods are treated as daily for backward compatibility. This avoids a schema migration for the current WHS/NGC rotation, but future districts with rotating calendars beyond this pattern will need a formal cycle/calendar model.
 - Student schedule changes are draft ElevatEd records only. There is no Skyward import/export integration yet.
-- The AI Schedule Assistant remains disabled unless the district enables the AI module, approves data use, and configures an allowed model. No live AI provider calls or student-level data use are enabled by this work.
+- The AI Schedule Assistant remains disabled unless the district enables the AI module, approves data use, and configures an allowed model. The deterministic scenario planner is usable without AI and provides a structured starting point for a future AI review. No live AI provider calls or student-level data use are enabled by this work.
 - The current database roster and scheduling tables were empty at the time of the initial read-only audit. Live workflow testing requires approved fictional or controlled staging records.
 
