@@ -180,7 +180,7 @@ export default function MasterSchedulePage() {
   const db = supabase as any;
   const selectedSchool = schools.find(s => s.id === schoolId);
   const isABCampus = /^(WHS|NGC)$/i.test((selectedSchool?.school_code || "").trim()) || /\b(WHS|NGC)\b/i.test(selectedSchool?.name || "");
-  const hasABPeriods = periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)).length >= 7;
+  const hasABPeriods = periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)).length >= 8;
   const visiblePeriods = isABCampus && hasABPeriods ? periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)) : periods;
   const displayPeriodName = (id: string) => {
     const name = periods.find(p => p.id === id)?.name || "Unknown period";
