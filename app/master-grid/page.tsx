@@ -60,7 +60,7 @@ export default function MasterGridPage(){
       let schoolQuery=db.from("schools").select("id,district_id,name,school_code").eq("is_active",true).order("name");
       if(!platformAdmin)schoolQuery=schoolQuery.in("district_id",districtIds);
       const {data:schoolRows,error:schoolError}=await schoolQuery;if(schoolError)throw new Error("Authorized campuses could not be loaded.");
-      const allowed=(schoolRows||[]).filter((s:School)=>enabled.has(s.district_id)&&(platformAdmin||adminRows.some((m:any)=>m.district_id===s.district_id&&(m.school_id===null||m.school_id===s.id))));
+      const allowed:School[] = ((schoolRows||[]) as School[]).filter((s:School)=>enabled.has(s.district_id)&&(platformAdmin||adminRows.some((m:any)=>m.district_id===s.district_id&&(m.school_id===null||m.school_id===s.id))));
       if(!allowed.length)throw new Error("No campus with an enabled Scheduling module is assigned to your account.");
       const requested=allowed.find(s=>s.id===searchParams.get("schoolId"));
       if(active){setSchools(allowed);setSchoolId(requested?.id||allowed[0].id);setAuthorized(true);}
