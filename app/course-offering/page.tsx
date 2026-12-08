@@ -66,7 +66,6 @@ export default function CourseOfferingPage() {
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
   const [ready,setReady] = useState(false);
-  const [userId,setUserId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -93,7 +92,7 @@ export default function CourseOfferingPage() {
         if (schoolError) throw new Error("Authorized campuses could not be loaded.");
         const allowed = (schoolRows || []).filter((s:School)=>enabled.has(s.district_id) && (platformAdmin || adminRows.some((m:any)=>m.district_id===s.district_id && (m.school_id===null || m.school_id===s.id))));
         if (!allowed.length) throw new Error("No campus with an enabled Scheduling module is assigned to your account.");
-        if (active) { setSchools(allowed); setSchoolId(allowed[0].id); setUserId(user.id); setAuthorized(true); }
+        if (active) { setSchools(allowed); setSchoolId(allowed[0].id); setAuthorized(true); }
       } catch (e:any) { if(active) setError(e?.message || "You are not authorized to edit the course catalog."); }
       finally { if(active) { setReady(true); setLoading(false); } }
     })();
