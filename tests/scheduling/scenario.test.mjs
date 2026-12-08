@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildScheduleScenario } from "../../lib/scheduling/scenario.ts";
+
+const demand = (overrides = {}) => ({
+  id: "course-1", section: "Math", item: "Algebra I", aDay: "P2", bDay: "P2",
+  startTime: "", endTime: "", studentRequests: "50", targetSize: "25",
+  maxSections: "6", campusNotes: "", ...overrides,
+});
+
+const periods = [
+  { id: "daily-1", name: "Daily - Period 1", sort_order: 101 },
+  { id: "a-2", name: "A Day - Period 2", sort_order: 202 },
+  { id: "b-2", name: "B Day - Period 2", sort_order: 203 },
+];
+const teachers = [{ id: "t1", name: "Teacher One" }, { id: "t2", name: "Teacher Two" }];
+
+test("scenario proposes the requested A/B periods and never assigns a named teacher", () => {
+  const result = buildScheduleScenario({
+    demandRows: [demand()],
+    periods,
+    teachers,
+    existingEntries: [],
+  });
+  assert.equal(result.placements.length, 2);
+  assert.ok(result.placements.every(item => item.periodName === "A Day - Period 2" || item.periodName === "B Day - Period 2"));
+  assert.ok(result.placements.every(item => !("teacherId" in item) && !("teacherName" in item)));
+});
+
+test("daily existing assignments reduce teacher capacity on both A and B rotations", () => {
+  const result = buildScheduleScenario({
+    demandRows: [demand({ aDay: "P2", bDay: "" , studentRequests: "25" })],
+    periods,
+    teachers,
+    existingEntries: [{ id: "busy", teacher_id: "t1", class_period_id: "daily-1", period_name: "Daily - Period 2" }],
+  });
+  assert.equal(result.placements.length, 1);
+  assert.equal(result.placements[0].periodName, "A Day - Period 2");
+  assert.equal(result.placements[0].availableStaffBeforePlacement, 1);
+});
+
+test("planner flags staffing gaps when all teachers are occupied", () => {
+  const result = buildScheduleScenario({
+    demandRows: [demand({ studentRequests: "25", aDay: "P2", bDay: "" })],
+    periods,
+    teachers,
+    existingEntries: [
+      { id: "busy1", teacher_id: "t1", class_period_id: "a-2", period_name: "A Day - Period 2" },
+      { id: "busy2", teacher_id: "t2", class_period_id: "a-2", period_name: "A Day - Period 2" },
+    ],
+  });
+  assert.equal(result.placements[0].status, "staffing_gap");
+});
+
+test("planner flags invalid demand and missing periods without writing records", () => {
+  const invalid = buildScheduleScenario({
+    demandRows: [demand({ targetSize: "0" })], periods, teachers, existingEntries: [],
+  });
+  assert.equal(invalid.invalidRows, 1);
+  const empty = buildScheduleScenario({
+    demandRows: [demand()], periods: [], teachers, existingEntries: [],
+  });
+  assert.equal(empty.placements[0].status, "no_periods");
+});
