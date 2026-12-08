@@ -4,7 +4,7 @@ import { buildScheduleReview } from "../../lib/scheduling/review.ts";
 
 const students = [{ id: "s1", name: "Avery" }, { id: "s2", name: "Blake" }];
 const sections = [
-  { id: "sec1", course_offering_id: "math", class_period_id: "p1", period_name: "Daily - Period 1", capacity: 10 },
+  { id: "sec1", course_offering_id: "math", class_period_id: "p1", period_name: "Daily - Period 1", capacity: 2 },
   { id: "sec2", course_offering_id: "ela", class_period_id: "p2", period_name: "Daily - Period 2", capacity: 10 },
 ];
 const requests = [{ id: "r1", student_id: "s1" }, { id: "r2", student_id: "s2" }];
