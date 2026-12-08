@@ -46,7 +46,7 @@ export function makeSyntheticCampusScenario(campus) {
     { id: `${id}-entry-ready-english`, student_id: students[0].id, course_offering_id: `${id}-english`, master_schedule_entry_id: sections[1].id, class_period_id: p2a.id, period_name: p2a.name, course_name: "Synthetic English" },
     { id: `${id}-entry-conflict-1`, student_id: students[1].id, course_offering_id: `${id}-conflict-course`, master_schedule_entry_id: sections[2].id, class_period_id: p2daily.id, period_name: p2daily.name, course_name: "Synthetic Biology" },
     { id: `${id}-entry-conflict-2`, student_id: students[1].id, course_offering_id: `${id}-other-course`, master_schedule_entry_id: null, class_period_id: p2a.id, period_name: p2a.name, course_name: "Synthetic Chemistry" },
-    { id: `${id}-entry-full`, student_id: students[3].id, course_offering_id: `${id}-full-course`, master_schedule_entry_id: sections[3].id, class_period_id: p2b.id, period_name: p2b.name, course_name: "Synthetic Art" },
+    { id: `${id}-entry-full-occupant`, student_id: `${id}-synthetic-full-occupant`, course_offering_id: `${id}-full-course`, master_schedule_entry_id: sections[3].id, class_period_id: p2b.id, period_name: p2b.name, course_name: "Synthetic Art" },
     ...Array.from({ length: 9 }, (_, index) => ({
       id: `${id}-capacity-entry-${index}`,
       student_id: `${id}-capacity-student-${index}`,
