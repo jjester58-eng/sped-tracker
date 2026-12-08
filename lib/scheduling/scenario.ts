@@ -2,6 +2,7 @@ import { meetingSlotsOverlap } from "./validation.ts";
 
 export type ScenarioDemandRow = {
   id: string;
+  courseOfferingId?: string;
   section: string;
   item: string;
   aDay: string;
@@ -30,6 +31,7 @@ export type ScenarioExistingEntry = {
 
 export type ScenarioPlacement = {
   id: string;
+  courseOfferingId?: string;
   course: string;
   department: string;
   sectionNumber: number;
@@ -88,7 +90,7 @@ export function buildScheduleScenario(input: {
     if (!row.item.trim() || requests <= 0 || target <= 0) {
       if (row.item.trim() && requests > 0 && target <= 0) {
         placements.push({
-          id: row.id + "-invalid", course: row.item, department: row.section, sectionNumber: 0,
+          id: row.id + "-invalid", courseOfferingId: row.courseOfferingId, course: row.item, department: row.section, sectionNumber: 0,
           sectionsRequired: 0, studentRequests: requests, targetSize: target, periodId: null,
           periodName: null, availableStaffBeforePlacement: 0, status: "invalid_demand",
           note: "Enter a target class size greater than zero.",
@@ -116,7 +118,7 @@ export function buildScheduleScenario(input: {
     for (let sectionNumber = 1; sectionNumber <= sectionsRequired; sectionNumber++) {
       if (!candidates.length) {
         placements.push({
-          id: row.id + "-" + sectionNumber, course: row.item, department: row.section, sectionNumber,
+          id: row.id + "-" + sectionNumber, courseOfferingId: row.courseOfferingId, course: row.item, department: row.section, sectionNumber,
           sectionsRequired, studentRequests: requests, targetSize: target, periodId: null, periodName: null,
           availableStaffBeforePlacement: 0, status: "no_periods", note: "No active class periods are configured for this campus.",
         });
