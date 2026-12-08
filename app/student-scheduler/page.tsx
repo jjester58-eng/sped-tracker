@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
 import { validateStudentSchedulePlacement } from "@/lib/scheduling/validation";
 
-type School = { id: string; district_id: string; name: string };
+type School = { id: string; district_id: string; name: string; school_code: string | null };
 type Student = { id: string; name: string; grade_level: string | null; local_student_id: string | null };
 type Teacher = { id: string; name: string };
 type Period = { id: string; name: string; sort_order: number | null };
@@ -62,7 +62,7 @@ export default function StudentSchedulerPage() {
         const { data: entitlements, error: entitlementError } = await entitlementQuery;
         if (entitlementError) throw new Error("Scheduling module access could not be verified.");
         const enabledDistricts = new Set((entitlements || []).map((item: any) => item.district_id));
-        let schoolQuery = db.from("schools").select("id,district_id,name").eq("is_active", true).order("name");
+        let schoolQuery = db.from("schools").select("id,district_id,name,school_code").eq("is_active", true).order("name");
         if (!platformAdmin) schoolQuery = schoolQuery.in("district_id", districtIds);
         const { data: schoolRows, error: schoolError } = await schoolQuery;
         if (schoolError) throw new Error("Authorized campuses could not be loaded.");
@@ -106,7 +106,7 @@ export default function StudentSchedulerPage() {
   const periodName = (id: string | null) => {
     const name = periods.find(p => p.id === id)?.name || "Period not set";
     const campusName = schools.find(s => s.id === schoolId)?.name || "";
-    const isABCampus = /\b(WHS|NGC)\b/i.test(campusName);
+    const isABCampus = /\b(WHS|NGC)\b/i.test(campusName) || /^(WHS|NGC)$/i.test(schools.find(s => s.id === schoolId)?.school_code || "");
     return isABCampus && !/^(A Day|B Day|Daily)\s*[-:·]/i.test(name) ? "Daily - " + name : name;
   };
   const enrollmentCount = (id: string) => scheduleRows.filter(r => r.master_schedule_entry_id === id).length;
