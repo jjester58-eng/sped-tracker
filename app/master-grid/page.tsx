@@ -84,6 +84,8 @@ export default function MasterGridPage(){
   },[authorized,schoolId,year]);
   useEffect(()=>{load();},[load]);
 
+  useEffect(()=>{setNewTeacher("");setNewPeriod("");setSelectedId("");setDraggedId("");},[schoolId,year]);
+
   const selectedSchool=schools.find(s=>s.id===schoolId);
   const isABCampus=/^(WHS|NGC)$/i.test((selectedSchool?.school_code||"").trim())||/\b(WHS|NGC)\b/i.test(selectedSchool?.name||"");
   const hasABPeriods=periods.filter(p=>/^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)).length>=8;
