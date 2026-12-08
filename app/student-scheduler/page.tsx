@@ -103,7 +103,12 @@ export default function StudentSchedulerPage() {
   const selectedStudent = students.find(s => s.id === studentId) || null;
   const selectedSection = sections.find(s => s.id === sectionId) || null;
   const teacherName = (id: string | null) => teachers.find(t => t.id === id)?.name || "Unassigned";
-  const periodName = (id: string | null) => periods.find(p => p.id === id)?.name || "Period not set";
+  const periodName = (id: string | null) => {
+    const name = periods.find(p => p.id === id)?.name || "Period not set";
+    const campusName = schools.find(s => s.id === schoolId)?.name || "";
+    const isABCampus = /\b(WHS|NGC)\b/i.test(campusName);
+    return isABCampus && !/^(A Day|B Day|Daily)\s*[-:·]/i.test(name) ? "Daily - " + name : name;
+  };
   const enrollmentCount = (id: string) => scheduleRows.filter(r => r.master_schedule_entry_id === id).length;
   const studentSchedule = useMemo(() => scheduleRows.filter(r => r.student_id === studentId).sort((a, b) => (periods.find(p => p.id === a.class_period_id)?.sort_order ?? 999) - (periods.find(p => p.id === b.class_period_id)?.sort_order ?? 999)), [scheduleRows, studentId, periods]);
   const filteredStudents = students.filter(s => !search.trim() || s.name.toLowerCase().includes(search.trim().toLowerCase()) || (s.local_student_id || "").toLowerCase().includes(search.trim().toLowerCase()));
@@ -113,8 +118,8 @@ export default function StudentSchedulerPage() {
     if (!selectedStudent || !selectedSection) { setError("Choose a student and a section."); return; }
     const placementIssues = validateStudentSchedulePlacement(
       selectedStudent.id,
-      selectedSection,
-      scheduleRows,
+      { ...selectedSection, period_name: periodName(selectedSection.class_period_id) },
+      scheduleRows.map(row => ({ ...row, period_name: periodName(row.class_period_id) })),
       enrollmentCount(selectedSection.id),
     );
     if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
