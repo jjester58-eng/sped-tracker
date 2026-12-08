@@ -270,6 +270,6 @@ export default function MasterGridPage(){
         <button style={button} type="submit">Add to draft</button>
       </form>
     </section>}
-    <footer style={{marginTop:26,paddingTop:14,borderTop:"1px solid #514a5b",fontSize:10,color:"#a99fb3",letterSpacing:1}}>ELEVATED · MASTER SCHEDULE · {year}</footer>
+    <footer style={{marginTop:26,paddingTop:14,borderTop:"1px solid #514a5b",fontSize:10,color:"#a99fb3",letterSpacing:1}}>ELEVATED · MASTER SCHEDULE · {year} · <Link href="/master-grid-legacy" style={{color:"#c9b3df"}}>Legacy browser grid (recovery only)</Link></footer>
   </main>;
 }
