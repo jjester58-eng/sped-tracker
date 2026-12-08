@@ -178,7 +178,7 @@ export default function MasterGridPage(){
         }
       }
       await load();setMessage("Schedule changes saved. The grid is now showing the saved campus schedule.");
-    }catch(saveError:any){setError(saveError?.message||"A schedule change could not be saved. Refresh to reconcile the saved records.");await load();}
+    }catch(saveError:any){const failureMessage=saveError?.message||"A schedule change could not be saved. Refresh to reconcile the saved records.";await load();setError(failureMessage);}
     finally{setSaving(false);}
   }
 
@@ -223,9 +223,9 @@ export default function MasterGridPage(){
             <th style={{padding:10,textAlign:"left",verticalAlign:"top",background:"#302d38",borderBottom:"1px solid #514a5b",position:"sticky",left:0,zIndex:1}}><strong style={{color:"#fff"}}>{teacher.name||"Unnamed teacher"}</strong><div style={{color:"#bdb4c8",fontSize:10,marginTop:3}}>{activeDraft.filter(e=>e.teacher_id===teacher.id&&e.entry_type==="teaching").length} teaching sections</div></th>
             {gridPeriods.map(period=>{
               const cell=cellEntries(teacher.id,period.id);
-              return <td key={period.id} onDragOver={event=>{if(mode==="edit")event.preventDefault();}} onDrop={event=>{if(mode!=="edit")return;event.preventDefault();if(draggedId)moveEntry(draggedId,teacher.id,period.id);}}
+              return <td key={period.id} onDragOver={event=>{if(mode==="edit")event.preventDefault();}} onDrop={event=>{if(mode!=="edit")return;event.preventDefault();const id=event.dataTransfer.getData("text/plain")||draggedId;if(id)moveEntry(id,teacher.id,period.id);}}
                 style={{padding:7,verticalAlign:"top",height:112,minWidth:170,background:mode==="edit"?"#332f3b":"#393541",borderBottom:"1px solid #514a5b",borderLeft:"1px solid #514a5b",outline:mode==="edit"?"1px dashed #746980":"none"}}>
-                {cell.map(entry=><div key={entry.id} draggable={mode==="edit"} onDragStart={()=>setDraggedId(entry.id)} onClick={()=>mode==="edit"&&setSelectedId(entry.id)}
+                {cell.map(entry=><div key={entry.id} draggable={mode==="edit"} onDragStart={event=>{setDraggedId(entry.id);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",entry.id);}} onDragEnd={()=>setDraggedId("")} onClick={()=>mode==="edit"&&setSelectedId(entry.id)}
                   style={{padding:8,marginBottom:6,borderRadius:8,border:"1px solid "+(selectedId===entry.id?"#d5b6f0":"#726780"),background:selectedId===entry.id?"#554465":"#45404d",cursor:mode==="edit"?"grab":"default",opacity:removedIds.includes(entry.id)?.35:1}}>
                   <strong style={{display:"block",color:"#fff",fontSize:12}}>{entry.course_name||typeLabel(entry.entry_type)}</strong>
                   <span style={{display:"block",color:"#e4dce9",fontSize:10,marginTop:3}}>{entry.room||typeLabel(entry.entry_type)}{entry.capacity?" · "+entry.capacity+" seats":""}</span>
