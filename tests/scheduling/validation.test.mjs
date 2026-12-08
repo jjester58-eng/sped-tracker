@@ -96,3 +96,16 @@ test("section capacity is enforced when there is no time conflict", () => {
   }, [], 24);
   assert.deepEqual(issues.map(issue => issue.code), ["section_full"]);
 });
+
+test("drag-and-drop move is rejected when the destination teacher or room is occupied", () => {
+  const candidate = { id: "moving", teacher_id: "t2", class_period_id: "a2", period_name: "A Day - Period 2", room: "Room 101" };
+  const destinationTeacherConflict = validateMasterSchedulePlacement(candidate, [
+    { id: "busy-teacher", teacher_id: "t2", class_period_id: "daily2", period_name: "Daily - Period 2", room: "Room 102" },
+  ], candidate.id);
+  assert.equal(destinationTeacherConflict[0]?.code, "teacher_conflict");
+
+  const destinationRoomConflict = validateMasterSchedulePlacement(candidate, [
+    { id: "busy-room", teacher_id: "t3", class_period_id: "a2", period_name: "A Day - Period 2", room: "room 101" },
+  ], candidate.id);
+  assert.equal(destinationRoomConflict[0]?.code, "room_conflict");
+});
