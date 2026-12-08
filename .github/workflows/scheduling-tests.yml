@@ -3,8 +3,10 @@ name: Scheduling validation
 on:
   pull_request:
     paths:
+      - "app/**"
       - "lib/scheduling/**"
       - "tests/scheduling/**"
+      - "docs/scheduling/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/scheduling-tests.yml"
