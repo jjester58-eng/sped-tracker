@@ -180,7 +180,7 @@ export default function MasterSchedulePage() {
   const db = supabase as any;
   const selectedSchool = schools.find(s => s.id === schoolId);
   const isABCampus = /^(WHS|NGC)$/i.test((selectedSchool?.school_code || "").trim()) || /\b(WHS|NGC)\b/i.test(selectedSchool?.name || "");
-  const hasABPeriods = periods.some(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name));
+  const hasABPeriods = periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)).length >= 7;
   const visiblePeriods = isABCampus && hasABPeriods ? periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)) : periods;
   const displayPeriodName = (id: string) => {
     const name = periodName(id);
@@ -276,7 +276,7 @@ export default function MasterSchedulePage() {
     });
   }, [entries, search, departmentFilter, subjectFilter, periodFilter, sort, teachers, periods]);
 
-  const availability = useMemo(() => teachers.flatMap(teacher => periods.map(period => {
+  const availability = useMemo(() => teachers.flatMap(teacher => visiblePeriods.map(period => {
     const own = entries.find(e => e.teacher_id === teacher.id && e.class_period_id === period.id);
     const inclusion = inclusions.find(a => a.inclusion_teacher_id === teacher.id && entries.some(e => e.id === a.schedule_entry_id && e.class_period_id === period.id));
     const inclusionEntry = inclusion ? entries.find(e => e.id === inclusion.schedule_entry_id) : undefined;
@@ -348,7 +348,7 @@ export default function MasterSchedulePage() {
               { pattern: "B Day", slots: [3, 5, 7], offset: 3 },
             ];
             const additions = plan.flatMap(group => group.slots.flatMap(slot => {
-              const source = base.find(p => Number(p.sort_order) === slot) || base.find(p => Number((p.name.match(/\d+/) || [])[0]) === slot);
+              const source = base.find(p => Number((p.name.match(/\d+/) || [])[0]) === slot) || base.find(p => Number(p.sort_order) === slot);
               if (!source) return [];
               const name = group.pattern + " - " + source.name;
               if (periods.some(p => p.name.toLowerCase() === name.toLowerCase())) return [];
@@ -375,11 +375,11 @@ export default function MasterSchedulePage() {
         </form>
       </section>
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Schedule entries</h2><p>{filteredEntries.length} matching records · Select a column heading to sort.</p></div></div>
-        {loading ? <p className={styles.empty}>Loading schedule…</p> : <div className={styles.tableWrap}><table><thead><tr>{[["period","Period"],["course","Course / block"],["teacher","Teacher"],["subject","Subject"],["department","Department"],["room","Classroom"],["type","Type"]].map(([key,label])=><th key={key}><button className={styles.sortButton} onClick={()=>sortBy(key)}>{label}{sort.key===key?(sort.direction==="asc"?" ↑":" ↓"):" ↕"}</button></th>)}<th>Capacity</th><th></th></tr></thead><tbody>{filteredEntries.map(e=><tr key={e.id}><td>{periodName(e.class_period_id)}</td><td><strong>{e.course_name || typeLabels[e.entry_type]}</strong></td><td>{teacherName(e.teacher_id)}</td><td><span className={`${styles.subjectTag} ${styles[subjectFamily(e.subject,e.department)]}`}>{e.subject || "—"}</span></td><td>{e.department || "—"}</td><td>{e.room || "—"}</td><td>{typeLabels[e.entry_type]}</td><td>{e.capacity ?? "—"}</td><td><button className={styles.remove} onClick={()=>removeEntry(e)}>Remove</button></td></tr>)}{!filteredEntries.length && <tr><td colSpan={9} className={styles.empty}>No schedule entries match those filters.</td></tr>}</tbody></table></div>}
+        {loading ? <p className={styles.empty}>Loading schedule…</p> : <div className={styles.tableWrap}><table><thead><tr>{[["period","Period"],["course","Course / block"],["teacher","Teacher"],["subject","Subject"],["department","Department"],["room","Classroom"],["type","Type"]].map(([key,label])=><th key={key}><button className={styles.sortButton} onClick={()=>sortBy(key)}>{label}{sort.key===key?(sort.direction==="asc"?" ↑":" ↓"):" ↕"}</button></th>)}<th>Capacity</th><th></th></tr></thead><tbody>{filteredEntries.map(e=><tr key={e.id}><td>{displayPeriodName(e.class_period_id)}</td><td><strong>{e.course_name || typeLabels[e.entry_type]}</strong></td><td>{teacherName(e.teacher_id)}</td><td><span className={`${styles.subjectTag} ${styles[subjectFamily(e.subject,e.department)]}`}>{e.subject || "—"}</span></td><td>{e.department || "—"}</td><td>{e.room || "—"}</td><td>{typeLabels[e.entry_type]}</td><td>{e.capacity ?? "—"}</td><td><button className={styles.remove} onClick={()=>removeEntry(e)}>Remove</button></td></tr>)}{!filteredEntries.length && <tr><td colSpan={9} className={styles.empty}>No schedule entries match those filters.</td></tr>}</tbody></table></div>}
       </section>
       <div className={styles.legend}><b>Subject colors:</b><span className={styles.math}>Math</span><span className={styles.english}>English / ELA</span><span className={styles.science}>Science</span><span className={styles.social}>Social Studies</span><span className={styles.cte}>CTE</span><span className={styles.arts}>Fine Arts</span><span className={styles.pe}>PE</span></div>
     </> : <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Teacher availability</h2><p>Conference and PLC count as non-teaching time. A blank period is shown as Unrecorded—not assumed available.</p></div></div>
-      <div className={styles.tableWrap}><table><thead><tr><th>Teacher</th><th>Period</th><th>Status</th><th>Class / activity</th><th>Room</th></tr></thead><tbody>{filteredAvailability.map((row,i)=><tr key={row.teacher.id+"-"+row.period.id}><td><strong>{row.teacher.name}</strong></td><td>{row.period.name}</td><td><span className={row.isOff?styles.offTag:row.status==="Unrecorded"?styles.unknownTag:styles.teachingTag}>{row.status}</span></td><td>{row.detail}</td><td>{row.room}</td></tr>)}{!filteredAvailability.length&&<tr><td colSpan={5} className={styles.empty}>No availability records match those filters.</td></tr>}</tbody></table></div>
+      <div className={styles.tableWrap}><table><thead><tr><th>Teacher</th><th>Period</th><th>Status</th><th>Class / activity</th><th>Room</th></tr></thead><tbody>{filteredAvailability.map((row,i)=><tr key={row.teacher.id+"-"+row.period.id}><td><strong>{row.teacher.name}</strong></td><td>{displayPeriodName(row.period.id)}</td><td><span className={row.isOff?styles.offTag:row.status==="Unrecorded"?styles.unknownTag:styles.teachingTag}>{row.status}</span></td><td>{row.detail}</td><td>{row.room}</td></tr>)}{!filteredAvailability.length&&<tr><td colSpan={5} className={styles.empty}>No availability records match those filters.</td></tr>}</tbody></table></div>
     </section>}
     <footer className={styles.footer}>ELEVATED · {schools.find(s=>s.id===schoolId)?.name || "CAMPUS"} · {year}</footer>
   </div></main>;
