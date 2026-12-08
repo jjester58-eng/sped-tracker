@@ -1,4 +1,4 @@
-import { meetingSlotsOverlap } from "./validation";
+import { meetingSlotsOverlap } from "./validation.ts";
 
 export type ReviewStudent = { id: string; name: string; grade_level?: string | null };
 export type ReviewSection = { id: string; course_offering_id: string | null; class_period_id: string; period_name: string; capacity: number | null };
