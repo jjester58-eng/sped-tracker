@@ -84,7 +84,13 @@ export default function AIAssistantsPage() {
       platformFlag || districtWide || allowedSchoolIds.has(school.id)
     ) as School[];
     setSchools(visibleSchools);
-    setSchoolId(current => current && visibleSchools.some(s => s.id === current) ? current : visibleSchools[0]?.id || "");
+    const params = new URLSearchParams(window.location.search);
+    const requestedSchoolId = params.get("schoolId");
+    const requestedYear = params.get("schoolYear");
+    if (requestedYear && YEARS.includes(requestedYear)) setSchoolYear(requestedYear);
+    setSchoolId(current => requestedSchoolId && visibleSchools.some(s => s.id === requestedSchoolId)
+      ? requestedSchoolId
+      : current && visibleSchools.some(s => s.id === current) ? current : visibleSchools[0]?.id || "");
 
     const effectiveDistrictIds = districtIds.length ? districtIds : Array.from(new Set(visibleSchools.map(s => s.district_id)));
     if (effectiveDistrictIds.length) {
