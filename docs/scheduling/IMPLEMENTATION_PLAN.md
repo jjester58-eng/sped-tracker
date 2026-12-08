@@ -134,13 +134,16 @@ Do not claim that a generated CSV is Skyward-compatible until it has been tested
 - Student Scheduler no longer uses hardcoded sample students. It loads the authenticated campus roster, master schedule teaching sections, and current student assignments through existing RLS-protected tables.
 - Student Scheduler supports assignment and removal of a student-to-section record, checks same-slot conflicts and section capacity, and shows section enrollment.
 - Shared deterministic placement checks now detect teacher double-booking, room double-booking, student double-booking, and section-capacity overflow.
+- WHS/NGC Master Schedule now offers a campus-scoped A/B setup action that creates seven distinct cycle slots from the existing eight base periods: Daily Periods 1 and 8, A-day Periods 2/4/6, and B-day Periods 3/5/7. Hall/Tison remain daily.
+- The shared validator now compares the underlying period plus its meeting pattern. Daily overlaps both A and B; A and B do not conflict with each other in the same numbered period. Student assignment checks use the same overlap rules.
+- The Schedule Assistant receives the same rotation semantics in its system instructions. It remains advisory and does not create or validate proposed assignments.
 - Master Schedule links directly to the AI Schedule Assistant with the selected campus and school year. The assistant reads the matching campus-specific demand plan.
 - The AI endpoint accepts a short natural-language scheduling question while retaining prompt-size limits, basic sensitive-data rejection, verified authorization, district AI settings, model allowlisting, quotas, and audit logging.
 
 ## Current limitations and next work
 
 - These workflows currently authorize district and campus administrators. A dedicated scheduler/counselor role needs a separately reviewed RLS permission design before it can read full student rosters or edit unpublished schedules.
-- The current schema represents meeting slots using `class_period_id`. A/B day periods must be configured as distinct cycle slots; the existing data model still needs a formal meeting-pattern/cycle representation before generalized imports can be called complete.
+- A/B cycle slots are represented as distinct `class_periods` rows with explicit `Daily -`, `A Day -`, or `B Day -` labels. Existing unlabelled periods are treated as daily for backward compatibility. This avoids a schema migration for the current WHS/NGC rotation, but future districts with rotating calendars beyond this pattern will need a formal cycle/calendar model.
 - Student schedule changes are draft ElevatEd records only. There is no Skyward import/export integration yet.
 - The AI Schedule Assistant remains disabled unless the district enables the AI module, approves data use, and configures an allowed model. No live AI provider calls or student-level data use are enabled by this work.
 - The current database roster and scheduling tables were empty at the time of the initial read-only audit. Live workflow testing requires approved fictional or controlled staging records.
