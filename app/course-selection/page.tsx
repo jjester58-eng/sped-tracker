@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSupabase } from "@/lib/useSupabase";
+import { isCourseGradeEligible } from "@/lib/scheduling/course-requests";
 
 type StudentIdentity = { student_id:string; school_id:string; student_name:string };
 type WindowRow = { id:string; school_id:string; school_year:string; title:string; opens_at:string|null; closes_at:string|null; is_open:boolean; allow_parent_review:boolean; elective_choices_allowed:number };
@@ -15,12 +16,6 @@ const panel:React.CSSProperties={background:"#fff",border:"1px solid #e2e8f0",bo
 const field:React.CSSProperties={display:"grid",gap:6,fontSize:13,fontWeight:700,color:"#334155"};
 const control:React.CSSProperties={width:"100%",padding:"10px 12px",border:"1px solid #cbd5e1",borderRadius:8,background:"#fff",color:"#172033",font:"inherit"};
 const primary:React.CSSProperties={border:0,borderRadius:8,padding:"11px 16px",background:"#315fa8",color:"#fff",fontWeight:800,cursor:"pointer"};
-
-function gradeNumber(value:string|null){const match=(value||"").match(/\d{1,2}/);return match?Number(match[0]):null;}
-function courseForGrade(course:Course,grade:number|null){
-  if(!grade || !course.grade_levels?.length) return true;
-  return course.grade_levels.some(value=>{const n=gradeNumber(value);return n===null || n===grade;});
-}
 
 export default function CourseSelectionPage(){
   const supabase=useSupabase();
@@ -95,8 +90,7 @@ export default function CourseSelectionPage(){
 
   const selectedWindow=windows.find(w=>w.id===windowId)||null;
   const editable=Boolean(selectedWindow&&(!request||request.status==="draft"));
-  const gradeValue=gradeNumber(grade);
-  const eligibleCourses=useMemo(()=>courses.filter(c=>courseForGrade(c,gradeValue)&&(!search.trim()||(c.course_name+" "+(c.course_code||"")+" "+(c.department||"")).toLowerCase().includes(search.toLowerCase()))),[courses,gradeValue,search]);
+  const eligibleCourses=useMemo(()=>courses.filter(c=>isCourseGradeEligible(c.grade_levels,grade)&&(!search.trim()||(c.course_name+" "+(c.course_code||"")+" "+(c.department||"")).toLowerCase().includes(search.toLowerCase()))),[courses,grade,search]);
   const electiveCount=items.filter(i=>i.choice_type==="elective").length;
   const itemCourse=(id:string)=>courses.find(c=>c.id===id);
 
