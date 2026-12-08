@@ -26,3 +26,8 @@
 .scenarioReady{background:#dcefe1;color:#285d39}
 .scenarioWarning{background:#f8e8d6;color:#80511c}
 .scenarioAssumptions{margin:.8rem 0 0;padding-left:1.2rem;color:#d2c9dc;font-size:.75rem;line-height:1.6}
+
+.scenarioActions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.scenarioAiReview{margin-top:1rem;padding:1rem;border:1px solid #8d79a6;border-radius:10px;background:#40394a;color:#f5eff9}
+.scenarioAiReview h3{margin:0 0 .55rem;color:#fff;font-size:.95rem}
+.scenarioAiReview p{margin:0;white-space:pre-wrap;color:#e5ddeb;font-size:.84rem;line-height:1.6}
