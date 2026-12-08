@@ -124,7 +124,7 @@ export default function Navigation() {
                 </>}
                 {inclusion && <Link href="/inclusion-support" className="nav-menu-item">Inclusion Support</Link>}
                 {canManageModules && <><div className="nav-menu-divider" /><Link href="/admin/modules" className="nav-menu-item">District Modules</Link></>}
-                {signedIn && <><Link href="/course-selection" className="nav-menu-item">Student Course Selection</Link><Link href="/ai-assistants" className="nav-menu-item">AI Assistants</Link><Link href="/workspace" className="nav-menu-item">Workspace Home</Link><Link href="/admin" className="nav-menu-item">Admin</Link></>}
+                {signedIn && <><Link href="/ai-assistants" className="nav-menu-item">AI Assistants</Link><Link href="/workspace" className="nav-menu-item">Workspace Home</Link><Link href="/admin" className="nav-menu-item">Admin</Link></>}
                 <Link href="/admin/login" className="nav-menu-item">{signedIn ? "Account" : "Login"}</Link>
                 {!ready && <span className="nav-menu-item" aria-live="polite">Loading access…</span>}
               </div>
