@@ -22,7 +22,7 @@ const statusLabel=(status:string)=>status.replaceAll("_"," ").toUpperCase();
 export default function CourseRequestsPage(){
   const supabase=useSupabase();const router=useRouter();const db=supabase as any;
   const [schools,setSchools]=useState<School[]>([]);const [schoolId,setSchoolId]=useState("");const [year,setYear]=useState("2026-27");
-  const [userId,setUserId]=useState("");const [authorized,setAuthorized]=useState(false);const [canManageWindow,setCanManageWindow]=useState(false);const [checked,setChecked]=useState(false);
+  const [userId,setUserId]=useState("");const [authorized,setAuthorized]=useState(false);const [platformAdmin,setPlatformAdmin]=useState(false);const [adminSchoolIds,setAdminSchoolIds]=useState<string[]>([]);const [adminDistrictIds,setAdminDistrictIds]=useState<string[]>([]);const [checked,setChecked]=useState(false);
   const [windowRow,setWindowRow]=useState<WindowRow|null>(null);const [opensAt,setOpensAt]=useState("");const [closesAt,setClosesAt]=useState("");const [electiveLimit,setElectiveLimit]=useState("6");const [windowTitle,setWindowTitle]=useState("Course Selection");
   const [requests,setRequests]=useState<RequestRow[]>([]);const [items,setItems]=useState<RequestItem[]>([]);const [students,setStudents]=useState<Student[]>([]);const [courses,setCourses]=useState<Course[]>([]);
   const [selectedRequest,setSelectedRequest]=useState("");const [reviewStatus,setReviewStatus]=useState("under_review");const [counselorNotes,setCounselorNotes]=useState("");
@@ -48,7 +48,7 @@ export default function CourseRequestsPage(){
       const {data:schoolRows,error:schoolError}=await schoolQuery;if(schoolError)throw new Error("Authorized campuses could not be loaded.");
       const allowed=(schoolRows||[]).filter((s:School)=>enabled.has(s.district_id)&&(platformAdmin||allowedRows.some((m:any)=>m.district_id===s.district_id&&(m.school_id===null||m.school_id===s.id))));
       if(!allowed.length)throw new Error("No campus with an enabled Scheduling module is assigned to your account.");
-      if(active){setSchools(allowed);setSchoolId(allowed[0].id);setUserId(user.id);setCanManageWindow(Boolean(platformAdmin)||adminRows.length>0);setAuthorized(true);}
+      if(active){setSchools(allowed);setSchoolId(allowed[0].id);setUserId(user.id);setPlatformAdmin(Boolean(platformAdmin));setAdminSchoolIds(adminRows.filter((m:any)=>m.school_id).map((m:any)=>m.school_id));setAdminDistrictIds(adminRows.filter((m:any)=>m.school_id===null).map((m:any)=>m.district_id));setAuthorized(true);}
     }catch(e:any){if(active)setError(e?.message||"You are not authorized to review course requests.");}
     finally{if(active)setChecked(true);}
   })();return()=>{active=false;};},[supabase,router]);
@@ -78,6 +78,7 @@ export default function CourseRequestsPage(){
   },[authorized,schoolId,year]);
   useEffect(()=>{load();},[load]);
 
+  const canManageWindow = platformAdmin || schools.some(s=>s.id===schoolId&&(adminSchoolIds.includes(s.id)||adminDistrictIds.includes(s.district_id)));
   const studentName=(id:string)=>students.find(s=>s.id===id)?.name||"Student record unavailable";
   const courseName=(id:string)=>courses.find(c=>c.id===id)?.course_name||"Course unavailable";
   const selected=requests.find(r=>r.id===selectedRequest)||null;
