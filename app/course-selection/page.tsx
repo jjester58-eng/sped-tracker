@@ -94,7 +94,7 @@ export default function CourseSelectionPage(){
   },[identity,windowId,windows]);
 
   const selectedWindow=windows.find(w=>w.id===windowId)||null;
-  const editable=Boolean(selectedWindow&&(!request||["draft","returned"].includes(request.status)));
+  const editable=Boolean(selectedWindow&&(!request||request.status==="draft"));
   const gradeValue=gradeNumber(grade);
   const eligibleCourses=useMemo(()=>courses.filter(c=>courseForGrade(c,gradeValue)&&(!search.trim()||(c.course_name+" "+(c.course_code||"")+" "+(c.department||"")).toLowerCase().includes(search.toLowerCase()))),[courses,gradeValue,search]);
   const electiveCount=items.filter(i=>i.choice_type==="elective").length;
@@ -139,7 +139,7 @@ export default function CourseSelectionPage(){
   }
 
   async function submitRequest(){
-    if(!request||!items.length||saving)return;
+    if(!request||request.status!=="draft"||!items.length||saving)return;
     setSaving(true);setError("");setMessage("");
     const {error:submitError}=await db.rpc("submit_student_course_request",{p_request_id:request.id});
     if(submitError)setError(submitError.message);
