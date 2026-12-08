@@ -39,7 +39,8 @@ SPED case management remains an independent ElevatEd capability. A future approv
 - The request dashboard aggregates submitted, under-review, approved, and scheduled primary choices by course. Alternate choices are counted separately.
 - The Master Schedule demand workspace can import these aggregate counts directly. It deliberately does not transfer student names or individual course histories into the demand planner.
 - Grade-level catalog filtering and aggregate demand calculation are covered by automated unit tests. Prerequisite evaluation is not automated because transcript/history data is not yet integrated; counselors must verify prerequisites and eligibility.
-- Student self-service depends on a provisioned authenticated student account matching the verified email on the student record. The unified district/student sign-in experience is still a separate prerequisite.
+- Student self-service depends on a provisioned authenticated student account matching the verified email on the student record. The unified district/student sign-in experience is still a separate prerequisite, so the route is not exposed in navigation yet.
+- Important release blocker: the current request-item RLS insert/update/delete policies check student ownership and window dates but do not consistently enforce the parent request's draft status. The UI locks submitted requests, but direct API calls may bypass that UI lock. Before any real student use, add and stage-test an RLS migration that restricts item insert/update/delete to draft (and an explicitly defined returned workflow), then verify the submit function and resubmission behavior.
 
 ## Master schedule presentation (next implementation stage)
 
