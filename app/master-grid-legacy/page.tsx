@@ -267,6 +267,7 @@ export default function MasterGridPage() {
         <div><span className={styles.kicker}>WEATHERFORD HIGH SCHOOL · GRADES 10–12</span><h1>Legacy Master Grid (Browser Storage)</h1><p>Legacy browser-only grid. This page does not read or write the campus master schedule database.</p></div>
         <label className={styles.yearPicker}>School year<select value={year} onChange={event => setYear(event.target.value)}>{YEAR_OPTIONS.map(item => <option key={item}>{item}</option>)}</select></label>
       </header>
+      <div className={styles.instructions}>Legacy browser-only data. This page is not connected to Supabase and does not update the district master schedule. Use it only to review or recover entries saved in this browser.</div>
       <div className={styles.toolbar}>
         <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Filter teacher or department…" aria-label="Filter teacher or department" />
         <select value={campusFilter} onChange={event => setCampusFilter(event.target.value)} aria-label="Filter campus"><option value="all">All campuses</option><option>WHS</option><option>NGC</option><option>Outback</option><option>CTE</option></select>
