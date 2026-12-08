@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
+import { validateStudentSchedulePlacement } from "@/lib/scheduling/validation";
 
 type School = { id: string; district_id: string; name: string };
 type Student = { id: string; name: string; grade_level: string | null; local_student_id: string | null };
@@ -110,8 +111,13 @@ export default function StudentSchedulerPage() {
   async function addAssignment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedStudent || !selectedSection) { setError("Choose a student and a section."); return; }
-    if (studentSchedule.some(r => r.class_period_id === selectedSection.class_period_id)) { setError("This student already has a class assigned during that period."); return; }
-    if (selectedSection.capacity && enrollmentCount(selectedSection.id) >= selectedSection.capacity) { setError("That section has reached its listed capacity."); return; }
+    const placementIssues = validateStudentSchedulePlacement(
+      selectedStudent.id,
+      selectedSection,
+      scheduleRows,
+      enrollmentCount(selectedSection.id),
+    );
+    if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
     setSaving(true); setError(""); setSuccess("");
     const payload = { school_id: schoolId, student_id: selectedStudent.id, master_schedule_entry_id: selectedSection.id, course_offering_id: null, class_period_id: selectedSection.class_period_id, teacher_id: selectedSection.teacher_id, course_name: selectedSection.course_name || "Unnamed course", room: selectedSection.room, school_year: schoolYear, is_active: true };
     const { data, error: insertError } = await db.from("student_schedule_entries").insert(payload).select("id,student_id,master_schedule_entry_id,class_period_id,teacher_id,course_name,room").single();
