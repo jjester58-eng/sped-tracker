@@ -42,7 +42,17 @@ SPED case management remains an independent ElevatEd capability. A future approv
 - Student self-service depends on a provisioned authenticated student account matching the verified email on the student record. The unified district/student sign-in experience is still a separate prerequisite, so the route is not exposed in navigation yet.
 - Important release blocker: the current request-item RLS insert/update/delete policies check student ownership and window dates but do not consistently enforce the parent request's draft status. The UI locks submitted requests, but direct API calls may bypass that UI lock. Before any real student use, add and stage-test an RLS migration that restricts item insert/update/delete to draft (and an explicitly defined returned workflow), then verify the submit function and resubmission behavior.
 
-## Master schedule presentation (next implementation stage)
+## Master schedule presentation (implemented in feature branch)
+
+- `app/master-schedule/page.tsx` is now the read-only schedule list and teacher-availability view. Schedule-entry creation/removal was removed from this view. A/B period setup and the demand/scenario planner remain under Build Schedule.
+- `app/master-grid/page.tsx` now reads the same campus/year `master_schedule_entries`, `teachers`, and `class_periods` records as the read-only view and Student Scheduler. It no longer uses the old localStorage-only teacher grid.
+- The grid has a read-only matrix and a separate editable sheet mode. In edit mode, sections can be dragged between teacher/period cells, then edited in a selected-section panel. Changes remain browser-local draft state until the administrator selects Save Changes.
+- Drag/drop and inline teacher/period/room changes use the shared validation helper. Teacher double-booking, room double-booking, and A/B/Daily overlap rules are checked before a move or edit is accepted.
+- Saving updates existing rows, inserts new rows, and soft-deactivates removed rows. These writes are scoped by campus and school year and remain subject to Supabase RLS. The save is a sequence of requests, not a single database transaction; on failure, the UI reloads the database state and reports the error.
+- The older no-teacher grid is no longer linked from the primary navigation/workspace because it stores data only in browser localStorage and is not the authoritative schedule.
+- Current limitations: the master schedule entry schema does not yet carry a `course_offering_id`, so manually added grid sections are free-text and not yet linked back to the course catalog or individual request demand. Teacher qualifications, student-level requests, and room inventory imports still need integration. Skyward publishing/export remains separate and is not implemented.
+
+
 
 - Provide a read-only published-style schedule view for inspection by teacher, period, course, and room.
 - Provide an editable spreadsheet-like schedule workspace with drag-and-drop section movement, inline edits, and immediate teacher/room/period conflict validation.
