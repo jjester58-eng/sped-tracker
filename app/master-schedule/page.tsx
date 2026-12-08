@@ -57,21 +57,22 @@ function minutesBetween(start: string, end: string) {
 
 function BuildScheduleWorkspace({ year, schoolId }: { year: string; schoolId: string }) {
   const [rows, setRows] = useState<DemandRow[]>([]);
-  const [ready, setReady] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
+  const storageKey = `${DEMAND_STORAGE_KEY}-${schoolId}-${year}`;
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(`${DEMAND_STORAGE_KEY}-${schoolId}-${year}`);
+      const saved = window.localStorage.getItem(storageKey);
       setRows(saved ? JSON.parse(saved) as DemandRow[] : []);
     } catch {
       setRows([]);
     }
-    setReady(true);
-  }, [schoolId, year]);
+    setLoadedKey(storageKey);
+  }, [storageKey]);
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem(`${DEMAND_STORAGE_KEY}-${schoolId}-${year}`, JSON.stringify(rows));
-  }, [rows, ready, schoolId, year]);
+    if (loadedKey === storageKey) window.localStorage.setItem(storageKey, JSON.stringify(rows));
+  }, [rows, loadedKey, storageKey]);
 
   const demandCsvHeaders = ["Section","Item / Course / Role","A Day Slot","B Day Slot","Start Time","End Time","Student Requests","Target Class Size","Max Sections (6-of-8 Load)","Campus / Travel / Lunch Notes"];
   function importDemandCsv(records:Record<string,string>[],mode:"append"|"replace"){
