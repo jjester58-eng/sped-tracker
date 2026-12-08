@@ -134,7 +134,7 @@ Do not claim that a generated CSV is Skyward-compatible until it has been tested
 - Student Scheduler no longer uses hardcoded sample students. It loads the authenticated campus roster, master schedule teaching sections, and current student assignments through existing RLS-protected tables.
 - Student Scheduler supports assignment and removal of a student-to-section record, checks same-slot conflicts and section capacity, and shows section enrollment.
 - Shared deterministic placement checks now detect teacher double-booking, room double-booking, student double-booking, and section-capacity overflow.
-- WHS/NGC Master Schedule now offers a campus-scoped A/B setup action that creates seven distinct cycle slots from the existing eight base periods: Daily Periods 1 and 8, A-day Periods 2/4/6, and B-day Periods 3/5/7. Hall/Tison remain daily.
+- WHS/NGC Master Schedule now offers a campus-scoped A/B setup action that creates eight distinct cycle slots from the existing eight base periods: Daily Periods 1 and 8, A-day Periods 2/4/6, and B-day Periods 3/5/7. Hall/Tison remain daily.
 - The shared validator now compares the underlying period plus its meeting pattern. Daily overlaps both A and B; A and B do not conflict with each other in the same numbered period. Student assignment checks use the same overlap rules.
 - The Schedule Assistant receives the same rotation semantics in its system instructions. It remains advisory and does not create or validate proposed assignments.
 - Master Schedule links directly to the AI Schedule Assistant with the selected campus and school year. The assistant reads the matching campus-specific demand plan.
