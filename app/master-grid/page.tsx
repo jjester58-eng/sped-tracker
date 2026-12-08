@@ -12,10 +12,11 @@ type Period={id:string;name:string;sort_order:number|null;start_time:string|null
 type Entry={
   id:string;school_id:string;teacher_id:string;class_period_id:string;
   entry_type:"teaching"|"conference"|"plc"|"off";
-  course_name:string|null;subject:string|null;department:string|null;room:string|null;
+  course_offering_id:string|null;course_name:string|null;subject:string|null;department:string|null;room:string|null;
   capacity:number|null;school_year:string;is_active:boolean;
 };
-type EntryPatch=Partial<Pick<Entry,"teacher_id"|"class_period_id"|"course_name"|"subject"|"department"|"room"|"capacity">>;
+type CourseOffering={id:string;course_name:string;course_code:string|null;subject:string|null;department:string|null;is_active:boolean};
+type EntryPatch=Partial<Pick<Entry,"teacher_id"|"class_period_id"|"course_offering_id"|"course_name"|"subject"|"department"|"room"|"capacity">>;
 const years=["2026-27","2027-28","2028-29"];
 const page:CSSProperties={maxWidth:1600,margin:"0 auto",padding:"28px 20px 70px",color:"#f5f1f8"};
 const panel:CSSProperties={background:"#393541",border:"1px solid #514a5b",borderRadius:13,padding:16,marginTop:16};
@@ -30,7 +31,7 @@ export default function MasterGridPage(){
   const [schools,setSchools]=useState<School[]>([]);
   const [schoolId,setSchoolId]=useState(searchParams.get("schoolId")||"");
   const [year,setYear]=useState(searchParams.get("schoolYear")||"2026-27");
-  const [teachers,setTeachers]=useState<Teacher[]>([]);const [periods,setPeriods]=useState<Period[]>([]);
+  const [teachers,setTeachers]=useState<Teacher[]>([]);const [periods,setPeriods]=useState<Period[]>([]);const [courseOfferings,setCourseOfferings]=useState<CourseOffering[]>([]);
   const [originalEntries,setOriginalEntries]=useState<Entry[]>([]);const [draftEntries,setDraftEntries]=useState<Entry[]>([]);
   const [removedIds,setRemovedIds]=useState<string[]>([]);
   const [authorized,setAuthorized]=useState(false);const [checked,setChecked]=useState(false);
@@ -40,8 +41,7 @@ export default function MasterGridPage(){
   const [message,setMessage]=useState("");const [error,setError]=useState("");
   const [addOpen,setAddOpen]=useState(false);
   const [newTeacher,setNewTeacher]=useState("");const [newPeriod,setNewPeriod]=useState("");
-  const [newCourse,setNewCourse]=useState("");const [newSubject,setNewSubject]=useState("Math");
-  const [newDepartment,setNewDepartment]=useState("");const [newRoom,setNewRoom]=useState("");const [newCapacity,setNewCapacity]=useState("28");
+  const [newOfferingId,setNewOfferingId]=useState("");const [newRoom,setNewRoom]=useState("");const [newCapacity,setNewCapacity]=useState("28");
 
   useEffect(()=>{let active=true;(async()=>{
     try{
@@ -74,12 +74,13 @@ export default function MasterGridPage(){
     const [tr,pr,er]=await Promise.all([
       db.from("teachers").select("id,name,email").eq("school_id",schoolId).eq("is_active",true).order("name"),
       db.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("school_id",schoolId).eq("is_active",true).order("sort_order"),
-      db.from("master_schedule_entries").select("id,school_id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,is_active").eq("school_id",schoolId).eq("school_year",year).eq("is_active",true),
+      db.from("master_schedule_entries").select("id,school_id,teacher_id,class_period_id,entry_type,course_offering_id,course_name,subject,department,room,capacity,school_year,is_active").eq("school_id",schoolId).eq("school_year",year).eq("is_active",true),
+      db.from("course_offerings").select("id,course_name,course_code,subject,department,is_active").eq("school_id",schoolId).eq("school_year",year).order("department").order("course_name"),
     ]);
-    const failure=tr.error||pr.error||er.error;
+    const failure=tr.error||pr.error||er.error||cr.error;
     if(failure)setError(failure.message||"Unable to load the master schedule.");
     const entries=(er.data||[]) as Entry[];
-    setTeachers(tr.data||[]);setPeriods(pr.data||[]);setOriginalEntries(entries);setDraftEntries(entries.map(e=>({...e})));
+    setTeachers(tr.data||[]);setPeriods(pr.data||[]);setCourseOfferings((cr.data||[]) as CourseOffering[]);setOriginalEntries(entries);setDraftEntries(entries.map(e=>({...e})));
     setRemovedIds([]);setSelectedId("");setDraggedId("");setLoading(false);
   },[authorized,schoolId,year]);
   useEffect(()=>{load();},[load]);
@@ -126,12 +127,13 @@ export default function MasterGridPage(){
 
   function addDraftSection(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(!newTeacher||!newPeriod||!newCourse.trim()||!newRoom.trim()){setError("Choose a teacher and period, and enter a course and room.");return;}
-    const candidate:Entry={id:"draft-"+Date.now(),school_id:schoolId,teacher_id:newTeacher,class_period_id:newPeriod,entry_type:"teaching",course_name:newCourse.trim(),subject:newSubject,department:newDepartment.trim()||null,room:newRoom.trim(),capacity:Math.max(1,Math.min(60,Number(newCapacity)||28)),school_year:year,is_active:true};
+    const offering=courseOfferings.find(item=>item.id===newOfferingId&&item.is_active);
+    if(!newTeacher||!newPeriod||!offering||!newRoom.trim()){setError("Choose a teacher, period, active course offering, and room.");return;}
+    const candidate:Entry={id:"draft-"+Date.now(),school_id:schoolId,teacher_id:newTeacher,class_period_id:newPeriod,entry_type:"teaching",course_offering_id:offering.id,course_name:offering.course_name,subject:offering.subject||offering.department,department:offering.department,room:newRoom.trim(),capacity:Math.max(1,Math.min(60,Number(newCapacity)||28)),school_year:year,is_active:true};
     const issues=validationIssues(candidate);
     if(issues.length){setError(issues.map(i=>i.message).join(" "));return;}
     setDraftEntries(rows=>[...rows,candidate]);setSelectedId(candidate.id);setAddOpen(false);
-    setNewCourse("");setNewDepartment("");setNewRoom("");setMessage("New section added to the draft grid. Save Changes to write it to the database.");
+    setNewOfferingId("");setNewRoom("");setMessage("New section linked to the course catalog and added to the draft grid. Save Changes to write it to the database.");
   }
 
   function removeDraftEntry(id:string){
@@ -147,6 +149,7 @@ export default function MasterGridPage(){
       const conflicts=validationIssues(entry,entry.id);
       if(conflicts.length)issues.push((entry.course_name||typeLabel(entry.entry_type))+": "+conflicts.map(i=>i.message).join(" "));
       if(entry.entry_type==="teaching"&&(!entry.course_name?.trim()||!entry.room?.trim()))issues.push("Teaching sections need a course name and room.");
+      if(entry.entry_type==="teaching"&&(!entry.course_offering_id||!courseOfferings.some(course=>course.id===entry.course_offering_id)))issues.push((entry.course_name||"Teaching section")+" must be linked to a course offering in this campus and school year.");
     }
     return issues;
   }
@@ -165,7 +168,7 @@ export default function MasterGridPage(){
         if(entry.id.startsWith("draft-")){
           const {error:insertError}=await db.from("master_schedule_entries").insert({
             school_id:schoolId,teacher_id:entry.teacher_id,class_period_id:entry.class_period_id,entry_type:entry.entry_type,
-            course_name:entry.course_name,subject:entry.subject,department:entry.department,room:entry.room,capacity:entry.capacity,
+            course_offering_id:entry.course_offering_id,course_name:entry.course_name,subject:entry.subject,department:entry.department,room:entry.room,capacity:entry.capacity,
             school_year:year,is_active:true
           });
           if(insertError)throw insertError;
@@ -174,7 +177,7 @@ export default function MasterGridPage(){
           if(!original||JSON.stringify(original)===JSON.stringify(entry))continue;
           const {error:updateError}=await db.from("master_schedule_entries").update({
             teacher_id:entry.teacher_id,class_period_id:entry.class_period_id,entry_type:entry.entry_type,
-            course_name:entry.course_name,subject:entry.subject,department:entry.department,room:entry.room,capacity:entry.capacity
+            course_offering_id:entry.course_offering_id,course_name:entry.course_name,subject:entry.subject,department:entry.department,room:entry.room,capacity:entry.capacity
           }).eq("id",entry.id).eq("school_id",schoolId).eq("school_year",year).select("id").single();
           if(updateError)throw updateError;
         }
@@ -230,6 +233,7 @@ export default function MasterGridPage(){
                 {cell.map(entry=><div key={entry.id} draggable={mode==="edit"} onDragStart={event=>{setDraggedId(entry.id);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",entry.id);}} onDragEnd={()=>setDraggedId("")} onClick={()=>mode==="edit"&&setSelectedId(entry.id)}
                   style={{padding:8,marginBottom:6,borderRadius:8,border:"1px solid "+(selectedId===entry.id?"#d5b6f0":"#726780"),background:selectedId===entry.id?"#554465":"#45404d",cursor:mode==="edit"?"grab":"default",opacity:removedIds.includes(entry.id)?.35:1}}>
                   <strong style={{display:"block",color:"#fff",fontSize:12}}>{entry.course_name||typeLabel(entry.entry_type)}</strong>
+                  {entry.course_offering_id&&courseOfferings.find(course=>course.id===entry.course_offering_id)?.course_code&&<span style={{display:"block",color:"#d6c3e8",fontSize:10}}>{courseOfferings.find(course=>course.id===entry.course_offering_id)?.course_code}</span>}
                   <span style={{display:"block",color:"#e4dce9",fontSize:10,marginTop:3}}>{entry.room||typeLabel(entry.entry_type)}{entry.capacity?" · "+entry.capacity+" seats":""}</span>
                   {entry.department&&<span style={{display:"block",color:"#c9c1d0",fontSize:10}}>{entry.department}</span>}
                   {mode==="edit"&&<small style={{display:"block",color:"#d6c3e8",marginTop:4}}>Drag to move · click to edit</small>}
@@ -242,16 +246,15 @@ export default function MasterGridPage(){
           </tbody>
         </table>
       </div>
-      <p style={{color:"#a99fb3",fontSize:11,margin:"12px 0 0"}}>Saved schedule records are the shared source for this view and Student Scheduler. This grid does not publish to Skyward.</p>
+      <p style={{color:"#a99fb3",fontSize:11,margin:"12px 0 0"}}>Teaching sections are linked to the campus/year Course Offering catalog. Existing legacy sections must be linked before they can be saved again. This grid does not publish to Skyward.</p>
     </section>
     {mode==="edit"&&selectedEntry&&<section style={panel}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><div><h2 style={{margin:0,fontSize:18}}>Edit selected section</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#c9c1d0"}}>Changes remain in this browser draft until Save Changes is selected.</p></div><button style={{...button,background:"transparent"}} onClick={()=>setSelectedId("")}>Close</button></div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginTop:14}}>
         <label style={label}>Teacher<select style={control} value={selectedEntry.teacher_id} onChange={e=>updateEntry(selectedEntry.id,{teacher_id:e.target.value})}>{teachers.map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label>
         <label style={label}>Period<select style={control} value={selectedEntry.class_period_id} onChange={e=>updateEntry(selectedEntry.id,{class_period_id:e.target.value})}>{gridPeriods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label style={label}>Course / Activity<input style={control} value={selectedEntry.course_name||""} onChange={e=>updateEntry(selectedEntry.id,{course_name:e.target.value})}/></label>
-        <label style={label}>Subject<input style={control} value={selectedEntry.subject||""} onChange={e=>updateEntry(selectedEntry.id,{subject:e.target.value})}/></label>
-        <label style={label}>Department<input style={control} value={selectedEntry.department||""} onChange={e=>updateEntry(selectedEntry.id,{department:e.target.value})}/></label>
+        <label style={label}>Course Offering<select style={control} value={selectedEntry.course_offering_id||""} onChange={e=>{const value=e.target.value;const offering=courseOfferings.find(course=>course.id===value);updateEntry(selectedEntry.id,{course_offering_id:value||null,...(offering?{course_name:offering.course_name,subject:offering.subject||offering.department,department:offering.department}:{})});}}><option value="">Select catalog course to link…</option>{courseOfferings.map(course=><option key={course.id} value={course.id}>{course.course_code?course.course_code+" · ":""}{course.course_name}{!course.is_active?" (inactive)":""}</option>)}</select></label>
+        <div style={{...label,alignContent:"center"}}><span>Catalog details</span><span style={{fontWeight:500,color:"#c9c1d0"}}>{selectedEntry.course_name||"No course selected"}{selectedEntry.department?" · "+selectedEntry.department:""}</span></div>
         <label style={label}>Room<input style={control} value={selectedEntry.room||""} onChange={e=>updateEntry(selectedEntry.id,{room:e.target.value})}/></label>
         <label style={label}>Capacity<input style={control} type="number" min="1" max="60" value={selectedEntry.capacity??28} onChange={e=>updateEntry(selectedEntry.id,{capacity:Math.max(1,Math.min(60,Number(e.target.value)||1))})}/></label>
       </div>
@@ -259,12 +262,11 @@ export default function MasterGridPage(){
     </section>}
     {mode==="edit"&&addOpen&&<section style={panel}>
       <h2 style={{margin:"0 0 12px",fontSize:18}}>Add a teaching section</h2>
+      {!courseOfferings.some(course=>course.is_active)&&<p style={{color:"#ffe4b8",fontSize:12}}>No active offerings exist for this campus and year. Add courses in <a href="/course-offering" style={{color:"#d6c3e8"}}>Course Offering</a> first.</p>}
       <form onSubmit={addDraftSection} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,alignItems:"end"}}>
         <label style={label}>Teacher<select required style={control} value={newTeacher} onChange={e=>setNewTeacher(e.target.value)}><option value="">Choose teacher</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label>
         <label style={label}>Period<select required style={control} value={newPeriod} onChange={e=>setNewPeriod(e.target.value)}><option value="">Choose period</option>{gridPeriods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label style={label}>Course<input required style={control} value={newCourse} onChange={e=>setNewCourse(e.target.value)} placeholder="Course name"/></label>
-        <label style={label}>Subject<select style={control} value={newSubject} onChange={e=>setNewSubject(e.target.value)}>{["Math","English Language Arts","Science","Social Studies","CTE","Fine Arts","Physical Education","World Languages","Other"].map(v=><option key={v}>{v}</option>)}</select></label>
-        <label style={label}>Department<input style={control} value={newDepartment} onChange={e=>setNewDepartment(e.target.value)}/></label>
+        <label style={label}>Course Offering<select required style={control} value={newOfferingId} onChange={e=>setNewOfferingId(e.target.value)}><option value="">Choose catalog course</option>{courseOfferings.filter(course=>course.is_active).map(course=><option key={course.id} value={course.id}>{course.course_code?course.course_code+" · ":""}{course.course_name}</option>)}</select></label>
         <label style={label}>Room<input required style={control} value={newRoom} onChange={e=>setNewRoom(e.target.value)}/></label>
         <label style={label}>Capacity<input style={control} type="number" min="1" max="60" value={newCapacity} onChange={e=>setNewCapacity(e.target.value)}/></label>
         <button style={button} type="submit">Add to draft</button>
