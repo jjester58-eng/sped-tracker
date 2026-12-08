@@ -1,0 +1,125 @@
+# ElevatEd Scheduling + Skyward Implementation Plan
+
+## Product decision
+
+ElevatEd is a scheduling companion to Skyward SMS 2.0, not a replacement SIS.
+
+The initial scheduling workflow is intentionally one-way at the data boundary:
+
+1. Import district-approved Skyward exports into ElevatEd.
+2. Build and validate master teacher schedules and student schedules in ElevatEd.
+3. Generate Skyward-compatible import files only after administrator approval.
+4. Load files into Skyward using the district's supported SkyBuild workflow.
+5. Re-export from Skyward and compare the result with the approved ElevatEd version.
+
+No direct Skyward write API is assumed. The actual import contract must be confirmed with Weatherford's Skyward administrator before production export formats are implemented.
+
+SPED case management remains an independent ElevatEd capability. A future approved accommodations feed may be considered, but scheduling must not depend on SPED data.
+
+## Existing application baseline (audited 2026-12-08)
+
+- The product is Next.js 14, React 18, Supabase, and Vercel.
+- The preferred public experience and the AI/SPED work are integrated on `integration/elevated-unified-product`.
+- This work continues on `feature/scheduling-skyward-ai`, branched from that unified branch.
+- `app/master-schedule/page.tsx` is connected to Supabase tables for teachers, class periods, master schedule entries, and inclusion assignments. It also has a browser-local course-demand planning workspace.
+- `app/student-scheduler/page.tsx` currently uses hardcoded fictional students and schedules. It is not connected to the live schedule tables.
+- The existing database already has `students`, `teachers`, `class_periods`, `course_offerings`, `master_schedule_entries`, `student_schedule_entries`, `student_course_requests`, `student_course_request_items`, and `school_schedule_configs`.
+- The current Supabase database has four campus schedule configurations. At audit time, the core roster, teacher, period, master-schedule, student-schedule, and course-offering tables contained zero rows. No real student data was found in those tables.
+- Existing campus configuration includes WHS and NGC as A/B block campuses and Hall and Tison as traditional eight-period campuses. The database currently labels WHS/NGC as 8 periods per day and 8 periods per cycle with A/B rotation; Hall/Tison are 8 periods daily with 7 student courses per cycle. Exact bell/period definitions still need to be loaded and verified.
+- Existing AI service code and `/api/ai/schedule` endpoint are present. The endpoint reads schedule structure, teacher counts, master-schedule entries, inclusion assignments, and aggregate demand rows; it pseudonymizes staff and does not send student-level records. AI access remains controlled by global configuration, district settings, module entitlement, role authorization, and rate/audit controls.
+- Existing RLS is enabled on the relevant public tables. Schedule records are protected by district/module and school-access policies. Student directory access currently relies on school-admin, case-manager, platform-admin, or student-self access; scheduler-role access to the full student roster is not yet established and must be designed explicitly before the student scheduling workflow can operate for scheduler-only users.
+
+## Target architecture
+
+### 1. Scheduling data model
+
+Use the existing tables as the starting point. Do not create a parallel scheduler or duplicate student/teacher/course records.
+
+- Campus and school-year model: `schools`, `school_schedule_configs`, `class_periods`
+- Roster and staff: `students`, `teachers`
+- Course catalog: `course_offerings`
+- Master schedule: `master_schedule_entries`
+- Student schedule: `student_schedule_entries`
+- Student course requests: `student_course_requests`, `student_course_request_items`
+
+Before adding columns or tables, inspect current migrations and constraints. Any schema change must be delivered as a reviewed migration in this feature branch and tested against a non-production database. Do not apply migrations to the connected production Supabase project as part of this work.
+
+### 2. Scheduling engine
+
+The deterministic engine—not the language model—must enforce scheduling rules.
+
+Hard constraints:
+- A teacher cannot be assigned to overlapping sections.
+- A student cannot be assigned to overlapping sections.
+- A room cannot be double-booked.
+- Room and section capacity cannot be exceeded.
+- Campus calendar, rotation day, period, and meeting-pattern rules must be respected.
+- Required courses and approved course requests cannot be silently dropped.
+
+Soft constraints:
+- Balance section sizes.
+- Reduce unnecessary teacher preparations.
+- Respect teacher and student preferences when feasible.
+- Minimize avoidable changes to existing assignments.
+- Balance staffing and room utilization.
+
+Every generated schedule is a draft scenario. It must show unresolved conflicts and require authorized human approval before export.
+
+### 3. AI assistant
+
+Reconnect AI to the scheduling workspaces, rather than making the AI page the only entry point.
+
+AI capabilities:
+- Explain course demand, staffing estimates, and schedule conflicts.
+- Answer questions about a selected campus and school year.
+- Propose multiple schedule scenarios.
+- Explain tradeoffs between scenarios.
+- Identify missing data and assumptions.
+- Help administrators express constraints in natural language.
+
+Safety boundaries:
+- AI may propose and explain; it must not directly write schedule records or publish a schedule.
+- The deterministic validator checks all proposed assignments.
+- Student-level data is excluded from the first scheduling AI release.
+- Staff and student identifiers should be minimized or pseudonymized where possible.
+- All AI use remains subject to district enablement, model allowlisting, authorization, quotas, and audit logging.
+- SPED AI remains separate and advisory.
+
+### 4. Skyward exchange
+
+Create a district-configurable integration layer with:
+- Import profiles and field mappings.
+- Source-system identifiers and crosswalks.
+- File upload, validation, staging, and preview.
+- Import run history and row-level error reports.
+- Export profiles based on confirmed SkyBuild templates.
+- Approval records and immutable export snapshots.
+- Post-import reconciliation against a fresh Skyward export.
+
+Never match students using names alone. Use district + source system + stable source student identifier. Do not hard-delete students when they disappear from a file; stage status changes for review.
+
+Do not claim that a generated CSV is Skyward-compatible until it has been tested against Weatherford's actual SkyBuild import layout.
+
+## Delivery sequence
+
+1. Stabilize the unified branch and verify the current preview/build.
+2. Correct access and campus/year scoping in the Master Schedule.
+3. Replace the hardcoded Student Scheduler preview with a secure, real schedule workspace using existing Supabase tables and fictional demo data only in the isolated demo.
+4. Resolve the scheduler-role student roster authorization gap with a reviewed RLS migration; do not broaden student access casually.
+5. Add a shared deterministic schedule validation layer and scenario model.
+6. Embed the Schedule Assistant in the Master Schedule and Student Scheduler. AI proposals must pass deterministic validation and remain drafts.
+7. Implement Skyward import staging and configurable mappings.
+8. Implement export generation only after Weatherford supplies the exact SkyBuild import layouts and required field definitions.
+9. Run controlled round-trip tests with district-approved test data and a Skyward test environment.
+
+## Initial acceptance criteria
+
+- The Student Scheduler no longer presents hardcoded fictional records as live district schedules.
+- Users can only view campus/student schedule data allowed by their authenticated role and RLS.
+- Every query is scoped to an authorized district, campus, and school year.
+- WHS/NGC A/B and Hall/Tison traditional schedule models remain configurable by campus.
+- The same schedule rules are used by manual edits, AI proposals, and import validation.
+- AI output is clearly labeled as a recommendation and cannot publish or save a schedule.
+- Import previews identify unknown students, courses, sections, periods, teachers, and duplicate source identifiers.
+- Export requires explicit approval and uses a district-confirmed SkyBuild layout.
+- No production database migrations, real student imports, or live Skyward writes occur without explicit district/user approval.
