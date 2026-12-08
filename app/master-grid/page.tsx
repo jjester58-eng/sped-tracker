@@ -71,7 +71,7 @@ export default function MasterGridPage(){
   const load=useCallback(async()=>{
     if(!authorized||!schoolId)return;
     setLoading(true);setError("");setMessage("");
-    const [tr,pr,er]=await Promise.all([
+    const [tr,pr,er,cr]=await Promise.all([
       db.from("teachers").select("id,name,email").eq("school_id",schoolId).eq("is_active",true).order("name"),
       db.from("class_periods").select("id,name,sort_order,start_time,end_time").eq("school_id",schoolId).eq("is_active",true).order("sort_order"),
       db.from("master_schedule_entries").select("id,school_id,teacher_id,class_period_id,entry_type,course_offering_id,course_name,subject,department,room,capacity,school_year,is_active").eq("school_id",schoolId).eq("school_year",year).eq("is_active",true),
