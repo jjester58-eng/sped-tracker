@@ -5,7 +5,6 @@ import { useSupabase } from "@/lib/useSupabase";
 import { useRouter } from "next/navigation";
 import styles from "./schedule.module.css";
 import CsvDataTools from "../components/CsvDataTools";
-import { validateMasterSchedulePlacement } from "@/lib/scheduling/validation";
 import { aggregateStudentCourseDemand } from "@/lib/scheduling/course-requests";
 import { buildScheduleScenario, type ScheduleScenario, type ScenarioDemandRow, type ScenarioPeriod, type ScenarioTeacher, type ScenarioExistingEntry } from "@/lib/scheduling/scenario";
 
@@ -20,7 +19,6 @@ type Entry = {
 type Inclusion = { id: string; schedule_entry_id: string; inclusion_teacher_id: string; school_year: string };
 
 const yearOptions = ["2026-27", "2027-28", "2028-29"];
-const families = ["Math", "English Language Arts", "Science", "Social Studies", "CTE", "Fine Arts", "Physical Education", "World Languages", "Other"];
 const typeLabels: Record<Entry["entry_type"], string> = { teaching: "Teaching", conference: "Conference", plc: "PLC", off: "Off period" };
 
 function subjectFamily(subject: string | null, department: string | null) {
@@ -296,14 +294,6 @@ export default function MasterSchedulePage() {
   const [periodFilter, setPeriodFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" }>({ key: "period", direction: "asc" });
-  const [course, setCourse] = useState("");
-  const [subject, setSubject] = useState("Math");
-  const [department, setDepartment] = useState("");
-  const [teacherId, setTeacherId] = useState("");
-  const [room, setRoom] = useState("");
-  const [periodId, setPeriodId] = useState("");
-  const [capacity, setCapacity] = useState("28");
-  const [entryType, setEntryType] = useState<Entry["entry_type"]>("teaching");
 
   const db = supabase as any;
   const selectedSchool = schools.find(s => s.id === schoolId);
@@ -419,48 +409,13 @@ export default function MasterSchedulePage() {
     (!search.trim() || `${row.teacher.name} ${row.status} ${row.detail} ${row.room}`.toLowerCase().includes(search.trim().toLowerCase()))
   );
 
-  async function addEntry(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!teacherId || !periodId) { setError("Choose a teacher and period."); return; }
-    if (entryType === "teaching" && (!course.trim() || !room.trim())) { setError("Teaching entries need a course and classroom."); return; }
-    const placementIssues = validateMasterSchedulePlacement({
-      teacher_id: teacherId,
-      class_period_id: periodId,
-      period_name: displayPeriodName(periodId),
-      room: entryType === "teaching" ? room : null,
-      entry_type: entryType,
-    }, entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id) })));
-    if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
-    if (inclusions.some(a => a.inclusion_teacher_id === teacherId && entries.some(e => e.id === a.schedule_entry_id && e.class_period_id === periodId))) { setError("That teacher is already assigned as inclusion support during this period."); return; }
-    setSaving(true); setError(""); setSuccess("");
-    const { data, error: insertError } = await db.from("master_schedule_entries").insert({
-      school_id: schoolId, teacher_id: teacherId, class_period_id: periodId, entry_type: entryType,
-      course_name: entryType === "teaching" ? course.trim() : null,
-      subject: entryType === "teaching" ? subject : null,
-      department: entryType === "teaching" ? department.trim() || null : null,
-      room: entryType === "teaching" ? room.trim() : null,
-      capacity: entryType === "teaching" ? Number(capacity) || 28 : null,
-      school_year: year, is_active: true,
-    }).select("id,teacher_id,class_period_id,entry_type,course_name,subject,department,room,capacity,school_year,is_active").single();
-    if (insertError) setError(insertError.message);
-    else { setEntries(old => [...old, data]); setCourse(""); setDepartment(""); setRoom(""); setSuccess("Schedule entry saved."); }
-    setSaving(false);
-  }
-
-  async function removeEntry(entry: Entry) {
-    if (!window.confirm("Remove this schedule entry? Any inclusion assignment linked to it will also be removed.")) return;
-    const { error: deleteError } = await db.from("master_schedule_entries").delete().eq("id", entry.id).eq("school_id", schoolId);
-    if (deleteError) setError(deleteError.message);
-    else { setEntries(old => old.filter(e => e.id !== entry.id)); setInclusions(old => old.filter(a => a.schedule_entry_id !== entry.id)); setSuccess("Schedule entry removed."); }
-  }
-
   function sortBy(key: string) { setSort(old => ({ key, direction: old.key === key && old.direction === "asc" ? "desc" : "asc" })); }
 
   if (!authChecked) return <main className={styles.page}><div className={styles.shell}>Checking administrator access…</div></main>;
   if (!authorized) return <main className={styles.page}><div className={styles.shell}><h1>Scheduling access required</h1><p>{accessMessage || "Sign in with an authorized district or campus administrator account."}</p><a href="/admin/login">Go to login</a></div></main>;
 
   return <main className={styles.page}><div className={styles.shell}>
-    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Master Schedule</h1><p>One shared schedule for classroom teachers, availability, and inclusion coverage.</p></div><div style={{display:"flex",gap:12,alignItems:"end",flexWrap:"wrap"}}><label className={styles.yearPicker}>Campus<select value={schoolId} onChange={e=>{setSchoolId(e.target.value);setEntries([]);setTeachers([]);setPeriods([]);setInclusions([]);}}>{schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label className={styles.yearPicker}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{yearOptions.map(y=><option key={y}>{y}</option>)}</select></label><a href={`/ai-assistants?schoolId=${schoolId}&schoolYear=${year}`} style={{padding:"10px 13px",borderRadius:8,background:"#2459a6",color:"#fff",fontWeight:700,textDecoration:"none"}}>AI Schedule Assistant ↗</a></div></header>
+    <header className={styles.header}><div><span className={styles.kicker}>CAMPUS SCHEDULING</span><h1>Master Schedule</h1><p>Read-only schedule and teacher availability. Use the editable grid to make and save schedule changes.</p></div><div style={{display:"flex",gap:12,alignItems:"end",flexWrap:"wrap"}}><label className={styles.yearPicker}>Campus<select value={schoolId} onChange={e=>{setSchoolId(e.target.value);setEntries([]);setTeachers([]);setPeriods([]);setInclusions([]);}}>{schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label className={styles.yearPicker}>School year<select value={year} onChange={e=>setYear(e.target.value)}>{yearOptions.map(y=><option key={y}>{y}</option>)}</select></label><a href={`/master-grid?schoolId=${schoolId}&schoolYear=${year}`} style={{padding:"10px 13px",borderRadius:8,background:"#8064a8",color:"#fff",fontWeight:700,textDecoration:"none"}}>Open editable schedule grid ↗</a><a href={`/ai-assistants?schoolId=${schoolId}&schoolYear=${year}`} style={{padding:"10px 13px",borderRadius:8,background:"#2459a6",color:"#fff",fontWeight:700,textDecoration:"none"}}>AI Schedule Assistant ↗</a></div></header>
     <div className={styles.tabs}><button className={view==="schedule"?styles.active:""} onClick={()=>setView("schedule")}>Master schedule</button><button className={view==="availability"?styles.active:""} onClick={()=>setView("availability")}>Teacher availability</button><button className={view==="build"?styles.active:""} onClick={()=>setView("build")}>Build Schedule</button></div>
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
@@ -493,17 +448,8 @@ export default function MasterSchedulePage() {
         {hasABPeriods && <p className={styles.demandNotice}>A/B periods are configured. Daily periods overlap both rotations; A-day and B-day periods remain separate.</p>}
         {!hasABPeriods && <p className={styles.demandNotice}>This creates distinct period records in this campus only. Existing unlabelled periods are treated as daily; no existing schedule entries are changed.</p>}
       </section>}
-      <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Add schedule entry</h2><p>Teaching, conference, PLC, and off-period records all live in the same schedule.</p></div></div>
-        <form className={styles.entryForm} onSubmit={addEntry}>
-          <label>Entry type<select value={entryType} onChange={e=>setEntryType(e.target.value as Entry["entry_type"])}><option value="teaching">Teaching</option><option value="conference">Conference</option><option value="plc">PLC</option><option value="off">Off period</option></select></label>
-          <label>Teacher<select value={teacherId} onChange={e=>setTeacherId(e.target.value)} required><option value="">Choose teacher</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name || "Unnamed teacher"}</option>)}</select></label>
-          <label>Meeting period<select value={periodId} onChange={e=>setPeriodId(e.target.value)} required><option value="">Choose period</option>{visiblePeriods.map(p=><option key={p.id} value={p.id}>{displayPeriodName(p.id)}</option>)}</select></label>
-          {entryType==="teaching" && <><label>Course<input value={course} onChange={e=>setCourse(e.target.value)} placeholder="Course name" required/></label><label>Subject family<select value={subject} onChange={e=>setSubject(e.target.value)}>{families.map(f=><option key={f}>{f}</option>)}</select></label><label>Department<input value={department} onChange={e=>setDepartment(e.target.value)} placeholder="Department"/></label><label>Classroom<input value={room} onChange={e=>setRoom(e.target.value)} placeholder="Room number" required/></label><label>Capacity<input type="number" min="1" max="60" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label></>}
-          <button disabled={saving} type="submit">{saving?"Saving…":"＋ Add to schedule"}</button>
-        </form>
-      </section>
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Schedule entries</h2><p>{filteredEntries.length} matching records · Select a column heading to sort.</p></div></div>
-        {loading ? <p className={styles.empty}>Loading schedule…</p> : <div className={styles.tableWrap}><table><thead><tr>{[["period","Period"],["course","Course / block"],["teacher","Teacher"],["subject","Subject"],["department","Department"],["room","Classroom"],["type","Type"]].map(([key,label])=><th key={key}><button className={styles.sortButton} onClick={()=>sortBy(key)}>{label}{sort.key===key?(sort.direction==="asc"?" ↑":" ↓"):" ↕"}</button></th>)}<th>Capacity</th><th></th></tr></thead><tbody>{filteredEntries.map(e=><tr key={e.id}><td>{displayPeriodName(e.class_period_id)}</td><td><strong>{e.course_name || typeLabels[e.entry_type]}</strong></td><td>{teacherName(e.teacher_id)}</td><td><span className={`${styles.subjectTag} ${styles[subjectFamily(e.subject,e.department)]}`}>{e.subject || "—"}</span></td><td>{e.department || "—"}</td><td>{e.room || "—"}</td><td>{typeLabels[e.entry_type]}</td><td>{e.capacity ?? "—"}</td><td><button className={styles.remove} onClick={()=>removeEntry(e)}>Remove</button></td></tr>)}{!filteredEntries.length && <tr><td colSpan={9} className={styles.empty}>No schedule entries match those filters.</td></tr>}</tbody></table></div>}
+        {loading ? <p className={styles.empty}>Loading schedule…</p> : <div className={styles.tableWrap}><table><thead><tr>{[["period","Period"],["course","Course / block"],["teacher","Teacher"],["subject","Subject"],["department","Department"],["room","Classroom"],["type","Type"]].map(([key,label])=><th key={key}><button className={styles.sortButton} onClick={()=>sortBy(key)}>{label}{sort.key===key?(sort.direction==="asc"?" ↑":" ↓"):" ↕"}</button></th>)}<th>Capacity</th></tr></thead><tbody>{filteredEntries.map(e=><tr key={e.id}><td>{displayPeriodName(e.class_period_id)}</td><td><strong>{e.course_name || typeLabels[e.entry_type]}</strong></td><td>{teacherName(e.teacher_id)}</td><td><span className={`${styles.subjectTag} ${styles[subjectFamily(e.subject,e.department)]}`}>{e.subject || "—"}</span></td><td>{e.department || "—"}</td><td>{e.room || "—"}</td><td>{typeLabels[e.entry_type]}</td><td>{e.capacity ?? "—"}</td></tr>)}{!filteredEntries.length && <tr><td colSpan={8} className={styles.empty}>No schedule entries match those filters.</td></tr>}</tbody></table></div>}
       </section>
       <div className={styles.legend}><b>Subject colors:</b><span className={styles.math}>Math</span><span className={styles.english}>English / ELA</span><span className={styles.science}>Science</span><span className={styles.social}>Social Studies</span><span className={styles.cte}>CTE</span><span className={styles.arts}>Fine Arts</span><span className={styles.pe}>PE</span></div>
     </> : <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Teacher availability</h2><p>Conference and PLC count as non-teaching time. A blank period is shown as Unrecorded—not assumed available.</p></div></div>
