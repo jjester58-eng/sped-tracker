@@ -140,7 +140,7 @@ Do not claim that a generated CSV is Skyward-compatible until it has been tested
 - Added automated Node test coverage for A/B non-overlap, Daily-to-A/B overlap, same-rotation conflicts, teacher/room validation, student conflicts, and section capacity. Run with `npm run test:scheduling` on Node 22.18+.
 - Added a local-only draft scenario planner in Course Demand & Staffing. It calculates section counts, suggests periods using the entered A/B preferences, and estimates available teacher-period capacity using existing assignments and the row's Max Sections load ceiling. It does not assign named teachers, rooms, or write schedule records.
 - Added an optional AI review action for a generated scenario. The existing gated Schedule Assistant receives aggregate course demand and sanitized proposed period/staff-capacity summaries; it critiques the draft without changing or publishing it.
-- Added automated tests for requested A/B slot placement, Daily-campus periods, Daily occupancy, staffing gaps, missing periods, invalid demand, and the estimated per-teacher section-load ceiling.
+- Added automated tests for requested A/B slot placement, Daily-campus periods, Daily occupancy, staffing gaps, missing periods, invalid demand, and the estimated per-teacher section-load ceiling. The latest GitHub Actions run passed all 14 tests and `npx tsc --noEmit`.
 - Master Schedule links directly to the AI Schedule Assistant with the selected campus and school year. The assistant reads the matching campus-specific demand plan.
 - The AI endpoint accepts a short natural-language scheduling question while retaining prompt-size limits, basic sensitive-data rejection, verified authorization, district AI settings, model allowlisting, quotas, and audit logging.
 
