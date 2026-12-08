@@ -106,8 +106,7 @@ export default function Navigation() {
                       <Link href="/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
                       <Link href="/course-requests" className="nav-menu-item">Student Course Requests</Link>
                       <Link href="/master-schedule" className="nav-menu-item">Master Schedule</Link>
-                      <Link href="/master-grid" className="nav-menu-item">Master Grid (With Teachers)</Link>
-                      <Link href="/master-grid-no-teachers" className="nav-menu-item">Master Grid (No Teachers)</Link>
+                      <Link href="/master-grid" className="nav-menu-item">Master Schedule Grid · View / Edit</Link>
                     </div>
                   </div>
                   <div className="nav-submenu">
