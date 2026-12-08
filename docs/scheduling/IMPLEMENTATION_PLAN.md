@@ -137,6 +137,7 @@ Do not claim that a generated CSV is Skyward-compatible until it has been tested
 - WHS/NGC Master Schedule now offers a campus-scoped A/B setup action that creates eight distinct cycle slots from the existing eight base periods: Daily Periods 1 and 8, A-day Periods 2/4/6, and B-day Periods 3/5/7. Hall/Tison remain daily.
 - The shared validator now compares the underlying period plus its meeting pattern. Daily overlaps both A and B; A and B do not conflict with each other in the same numbered period. Student assignment checks use the same overlap rules.
 - The Schedule Assistant receives the same rotation semantics in its system instructions. It remains advisory and does not create or validate proposed assignments.
+- Added automated Node test coverage for A/B non-overlap, Daily-to-A/B overlap, same-rotation conflicts, teacher/room validation, student conflicts, and section capacity. Run with `npm run test:scheduling` on Node 22.18+.
 - Master Schedule links directly to the AI Schedule Assistant with the selected campus and school year. The assistant reads the matching campus-specific demand plan.
 - The AI endpoint accepts a short natural-language scheduling question while retaining prompt-size limits, basic sensitive-data rejection, verified authorization, district AI settings, model allowlisting, quotas, and audit logging.
 
