@@ -188,6 +188,7 @@ export async function POST(request: Request) {
       "The schedule and demand plan contain no student-level records. Use only aggregate request counts.",
       "Staff are pseudonymized. Do not try to identify them.",
       "A missing schedule record means unrecorded, not available.",
+      "When period labels use Daily, A Day, or B Day prefixes, Daily overlaps both A and B; A Day overlaps only A Day; B Day overlaps only B Day for the same underlying period.",
       "Separate observed facts, calculations, assumptions, and recommendations.",
       "Identify missing information and conflicts that require human verification.",
       "Do not invent district rules, course prerequisites, staffing qualifications, or feasibility.",
