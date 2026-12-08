@@ -85,7 +85,7 @@ export default function MasterGridPage(){
   },[authorized,schoolId,year]);
   useEffect(()=>{load();},[load]);
 
-  useEffect(()=>{setNewTeacher("");setNewPeriod("");setSelectedId("");setDraggedId("");},[schoolId,year]);
+  useEffect(()=>{setNewTeacher("");setNewPeriod("");setNewOfferingId("");setSelectedId("");setDraggedId("");},[schoolId,year]);
 
   const selectedSchool=schools.find(s=>s.id===schoolId);
   const isABCampus=/^(WHS|NGC)$/i.test((selectedSchool?.school_code||"").trim())||/\b(WHS|NGC)\b/i.test(selectedSchool?.name||"");
@@ -253,8 +253,7 @@ export default function MasterGridPage(){
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginTop:14}}>
         <label style={label}>Teacher<select style={control} value={selectedEntry.teacher_id} onChange={e=>updateEntry(selectedEntry.id,{teacher_id:e.target.value})}>{teachers.map(t=><option key={t.id} value={t.id}>{t.name||"Unnamed teacher"}</option>)}</select></label>
         <label style={label}>Period<select style={control} value={selectedEntry.class_period_id} onChange={e=>updateEntry(selectedEntry.id,{class_period_id:e.target.value})}>{gridPeriods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label style={label}>Course Offering<select style={control} value={selectedEntry.course_offering_id||""} onChange={e=>{const value=e.target.value;const offering=courseOfferings.find(course=>course.id===value);updateEntry(selectedEntry.id,{course_offering_id:value||null,...(offering?{course_name:offering.course_name,subject:offering.subject||offering.department,department:offering.department}:{})});}}><option value="">Select catalog course to link…</option>{courseOfferings.map(course=><option key={course.id} value={course.id}>{course.course_code?course.course_code+" · ":""}{course.course_name}{!course.is_active?" (inactive)":""}</option>)}</select></label>
-        <div style={{...label,alignContent:"center"}}><span>Catalog details</span><span style={{fontWeight:500,color:"#c9c1d0"}}>{selectedEntry.course_name||"No course selected"}{selectedEntry.department?" · "+selectedEntry.department:""}</span></div>
+        {selectedEntry.entry_type==="teaching"?<><label style={label}>Course Offering<select style={control} value={selectedEntry.course_offering_id||""} onChange={e=>{const value=e.target.value;const offering=courseOfferings.find(course=>course.id===value);updateEntry(selectedEntry.id,{course_offering_id:value||null,...(offering?{course_name:offering.course_name,subject:offering.subject||offering.department,department:offering.department}:{})});}}><option value="">Select catalog course to link…</option>{courseOfferings.map(course=><option key={course.id} value={course.id}>{course.course_code?course.course_code+" · ":""}{course.course_name}{!course.is_active?" (inactive)":""}</option>)}</select></label><div style={{...label,alignContent:"center"}}><span>Catalog details</span><span style={{fontWeight:500,color:"#c9c1d0"}}>{selectedEntry.course_name||"No course selected"}{selectedEntry.department?" · "+selectedEntry.department:""}</span></div></>:<label style={label}>Activity<input style={control} value={selectedEntry.course_name||""} onChange={e=>updateEntry(selectedEntry.id,{course_name:e.target.value})}/></label>}
         <label style={label}>Room<input style={control} value={selectedEntry.room||""} onChange={e=>updateEntry(selectedEntry.id,{room:e.target.value})}/></label>
         <label style={label}>Capacity<input style={control} type="number" min="1" max="60" value={selectedEntry.capacity??28} onChange={e=>updateEntry(selectedEntry.id,{capacity:Math.max(1,Math.min(60,Number(e.target.value)||1))})}/></label>
       </div>
