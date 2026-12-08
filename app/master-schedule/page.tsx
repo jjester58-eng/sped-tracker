@@ -37,7 +37,7 @@ function subjectFamily(subject: string | null, department: string | null) {
 
 
 type DemandRow = {
-  id: string; section: string; item: string; aDay: string; bDay: string;
+  id: string; courseOfferingId?: string; source?: "student_requests" | "manual"; section: string; item: string; aDay: string; bDay: string;
   startTime: string; endTime: string; studentRequests: string; targetSize: string;
   maxSections: string; campusNotes: string;
 };
@@ -70,6 +70,9 @@ function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers,
   const [aiReview, setAiReview] = useState("");
   const [aiReviewError, setAiReviewError] = useState("");
   const [aiReviewLoading, setAiReviewLoading] = useState(false);
+  const [loadingDemand, setLoadingDemand] = useState(false);
+  const [demandMessage, setDemandMessage] = useState("");
+  const [demandError, setDemandError] = useState("");
   const supabase = useSupabase();
   const storageKey = `${DEMAND_STORAGE_KEY}-${schoolId}-${year}`;
 
@@ -102,6 +105,55 @@ function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers,
     setScenario(null);
     setAiReview("");
     setRows(current => current.map(row => row.id === id ? { ...row, [field]: value } : row));
+  }
+
+
+  async function loadStudentRequestDemand() {
+    if (!schoolId || !year || loadingDemand) return;
+    setLoadingDemand(true); setDemandMessage(""); setDemandError("");
+    try {
+      const { data: windowRow, error: windowError } = await supabase.from("course_selection_windows")
+        .select("id").eq("school_id", schoolId).eq("school_year", year).maybeSingle();
+      if (windowError) throw windowError;
+      if (!windowRow) throw new Error("No course selection window exists for this campus and school year yet.");
+      const { data: requestRows, error: requestError } = await supabase.from("student_course_requests")
+        .select("id,status").eq("window_id", windowRow.id).in("status", ["submitted","under_review","approved","scheduled"]);
+      if (requestError) throw requestError;
+      const requestIds = (requestRows || []).map((row: any) => row.id);
+      if (!requestIds.length) throw new Error("There are no submitted or approved student course requests to load yet.");
+      const { data: requestItems, error: itemError } = await supabase.from("student_course_request_items")
+        .select("request_id,course_offering_id,choice_type").in("request_id", requestIds);
+      if (itemError) throw itemError;
+      const primaryItems = (requestItems || []).filter((item: any) => item.choice_type !== "alternate");
+      const alternateItems = (requestItems || []).filter((item: any) => item.choice_type === "alternate");
+      const courseIds = Array.from(new Set((requestItems || []).map((item: any) => item.course_offering_id)));
+      if (!courseIds.length) throw new Error("Submitted requests do not contain any course selections.");
+      const { data: catalog, error: catalogError } = await supabase.from("course_offerings")
+        .select("id,course_name,course_code,department,subject,period_rule,schedule_model,prerequisites")
+        .in("id", courseIds).eq("school_id", schoolId).eq("school_year", year);
+      if (catalogError) throw catalogError;
+      const imported: DemandRow[] = (catalog || []).map((course: any) => {
+        const requests = new Set(primaryItems.filter((item: any) => item.course_offering_id === course.id).map((item: any) => item.request_id)).size;
+        const alternates = new Set(alternateItems.filter((item: any) => item.course_offering_id === course.id).map((item: any) => item.request_id)).size;
+        return {
+          id: "request-demand-" + course.id, courseOfferingId: course.id, source: "student_requests",
+          section: course.department || course.subject || "", item: course.course_name + (course.course_code ? " (" + course.course_code + ")" : ""),
+          aDay: "", bDay: "", startTime: "", endTime: "", studentRequests: String(requests),
+          targetSize: "25", maxSections: "6",
+          campusNotes: [course.period_rule, course.schedule_model, course.prerequisites ? "Prerequisite: " + course.prerequisites : "", alternates ? "Alternate requests: " + alternates : ""].filter(Boolean).join(" · "),
+        };
+      }).filter((row: DemandRow) => Number(row.studentRequests) > 0);
+      if (!imported.length) throw new Error("The submitted request set did not contain primary course choices.");
+      setScenario(null); setAiReview(""); setAiReviewError("");
+      setRows(current => {
+        const importedIds = new Set(imported.map(row => row.courseOfferingId));
+        const retained = current.filter(row => !row.courseOfferingId || !importedIds.has(row.courseOfferingId));
+        return [...retained, ...imported];
+      });
+      setDemandMessage("Loaded aggregate requests for " + imported.length + " courses. Student names and individual records were not copied into the planning grid.");
+    } catch (loadError: any) {
+      setDemandError(loadError?.message || "Unable to load student request demand.");
+    } finally { setLoadingDemand(false); }
   }
 
   const generateScenario = () => {
@@ -156,9 +208,9 @@ function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers,
   return <section className={styles.panel}>
     <div className={styles.panelHeading}>
       <div><h2>Course Demand &amp; Staffing</h2><p>Build a proposed schedule from course requests, target class sizes, section limits, and campus constraints.</p></div>
-      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={() => { setScenario(null); setAiReview(""); setRows(current => [...current, makeDemandRow()]); }}>＋ Add course / role</button><button className={styles.addDemandButton} type="button" onClick={generateScenario} disabled={!rows.length || !periods.length}>Generate draft scenario</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
+      <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className={styles.addDemandButton} type="button" onClick={loadStudentRequestDemand} disabled={loadingDemand}>{loadingDemand ? "Loading requests…" : "Load student requests"}</button><button className={styles.addDemandButton} type="button" onClick={() => { setScenario(null); setAiReview(""); setRows(current => [...current, makeDemandRow()]); }}>＋ Add course / role</button><button className={styles.addDemandButton} type="button" onClick={generateScenario} disabled={!rows.length || !periods.length}>Generate draft scenario</button><CsvDataTools filename={"build-schedule-demand-"+year} headers={demandCsvHeaders} onImport={importDemandCsv}/></div>
     </div>
-    <div className={styles.demandNotice}>This is a planning workspace. Your entries are saved in this browser for the selected school year and do not change the live Master Schedule.</div>
+    <div className={styles.demandNotice}>This is a planning workspace. Your entries are saved in this browser for the selected campus and school year and do not change the live Master Schedule. Student-request imports contain aggregate counts only.</div>{demandError && <div className={styles.error} role="alert">{demandError}</div>}{demandMessage && <div className={styles.success} role="status">{demandMessage}</div>}
     <div className={styles.demandMetrics}>
       <div><strong>{rows.length}</strong><span>Courses / roles</span></div>
       <div><strong>{totals.requests.toLocaleString()}</strong><span>Student requests</span></div>
