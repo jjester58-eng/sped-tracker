@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
 import { validateStudentSchedulePlacement } from "@/lib/scheduling/validation";
+import { buildScheduleReview } from "@/lib/scheduling/review";
 
 type School = { id: string; district_id: string; name: string; school_code: string | null };
 type Student = { id: string; name: string; grade_level: string | null; local_student_id: string | null };
@@ -141,6 +142,14 @@ export default function StudentSchedulerPage() {
     return [{ item, student, course }];
   }), [approvedRequestItems, approvedRequests, requestCourses, scheduleRows, sections, students]);
   const studentSchedule = useMemo(() => scheduleRows.filter(r => r.student_id === studentId).sort((a, b) => (periods.find(p => p.id === a.class_period_id)?.sort_order ?? 999) - (periods.find(p => p.id === b.class_period_id)?.sort_order ?? 999)), [scheduleRows, studentId, periods]);
+  const scheduleReview = useMemo(() => buildScheduleReview({
+    students,
+    sections: sections.map(section => ({ ...section, period_name: periodName(section.class_period_id) })),
+    entries: scheduleRows.map(entry => ({ ...entry, period_name: periodName(entry.class_period_id) })),
+    requests: approvedRequests,
+    requestItems: approvedRequestItems,
+    courses: requestCourses,
+  }), [students, sections, scheduleRows, approvedRequests, approvedRequestItems, requestCourses, schoolId, schoolYear, periods]);
   const filteredStudents = students.filter(s => !search.trim() || s.name.toLowerCase().includes(search.trim().toLowerCase()) || (s.local_student_id || "").toLowerCase().includes(search.trim().toLowerCase()));
 
   async function addAssignment(event: React.FormEvent<HTMLFormElement>) {
@@ -218,6 +227,35 @@ export default function StudentSchedulerPage() {
           </div>
         </article>;
       })}</div> : <p style={{ color: "#64748b", marginBottom: 0 }}>No unassigned approved course choices. Approve student requests first, then link course sections in the Master Schedule Grid.</p>}
+    </section>
+    <section style={panel}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div><h2 style={{margin:"0 0 5px"}}>Schedule conflict & completion review</h2><p style={{margin:0,color:"#64748b",fontSize:13}}>A staff review queue for approved course requests. Nothing is approved, published, or exported automatically.</p></div>
+        <strong style={{fontSize:13,color:"#64748b"}}>{scheduleReview.ready.length} ready for review</strong>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,marginTop:14}}>
+        {[
+          ["Students with conflicts",String(new Set(scheduleReview.conflicts.map(item=>item.student.id)).size)],
+          ["Unassigned requested courses",String(scheduleReview.missing.length)],
+          ["Capacity warnings",String(scheduleReview.capacity.length)],
+          ["Ready for human review",String(scheduleReview.ready.length)],
+        ].map(([label,value])=><div key={label} style={{border:"1px solid var(--border, #e2e8f0)",borderRadius:10,padding:13}}><div style={{fontSize:25,fontWeight:800}}>{value}</div><div style={{fontSize:12,color:"#64748b"}}>{label}</div></div>)}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:14,marginTop:16}}>
+        <div><h3 style={{fontSize:15,margin:"0 0 8px"}}>Period conflicts</h3>
+          {scheduleReview.conflicts.length? scheduleReview.conflicts.map((item,index)=><div key={item.first.id+"-"+item.second.id} style={{padding:"9px 0",borderBottom:"1px solid var(--border, #e2e8f0)",fontSize:12}}><strong>{item.student.name}</strong><div style={{color:"#64748b"}}>{item.first.course_name} · {item.first.period_name} overlaps {item.second.course_name} · {item.second.period_name}</div></div>):<p style={{fontSize:12,color:"#64748b"}}>No overlapping student assignments found.</p>}
+        </div>
+        <div><h3 style={{fontSize:15,margin:"0 0 8px"}}>Missing requested courses</h3>
+          {scheduleReview.missing.length?scheduleReview.missing.map((item,index)=><div key={item.student.id+"-"+(item.course?.id||index)} style={{padding:"9px 0",borderBottom:"1px solid var(--border, #e2e8f0)",fontSize:12}}><strong>{item.student.name}</strong><div>{item.course?.course_name||"Course unavailable"}</div><div style={{color:"#9a5b18"}}>{item.reason}</div></div>):<p style={{fontSize:12,color:"#64748b"}}>All required/elective items from approved requests are assigned.</p>}
+        </div>
+        <div><h3 style={{fontSize:15,margin:"0 0 8px"}}>Sections near capacity</h3>
+          {scheduleReview.capacity.length?scheduleReview.capacity.map(item=><div key={item.section.id} style={{padding:"9px 0",borderBottom:"1px solid var(--border, #e2e8f0)",fontSize:12}}><strong>{item.section.period_name} · {item.section.course_offering_id?requestCourses.find(course=>course.id===item.section.course_offering_id)?.course_name||"Teaching section":"Teaching section"}</strong><div style={{color:item.over?"#b91c1c":"#9a5b18"}}>{item.enrolled}/{item.section.capacity} seats · {item.percent}%{item.over?" · Over capacity":""}</div></div>):<p style={{fontSize:12,color:"#64748b"}}>No sections at or above 90% capacity.</p>}
+        </div>
+        <div><h3 style={{fontSize:15,margin:"0 0 8px"}}>Ready for human approval</h3>
+          {scheduleReview.ready.length?scheduleReview.ready.map(student=><div key={student.id} style={{padding:"9px 0",borderBottom:"1px solid var(--border, #e2e8f0)",fontSize:12}}><strong>{student.name}</strong><div style={{color:"#64748b"}}>Approved requested courses are assigned and no period conflicts were detected. Review the full schedule before final approval.</div></div>):<p style={{fontSize:12,color:"#64748b"}}>No students currently meet the review-ready criteria.</p>}
+        </div>
+      </div>
+      <p style={{fontSize:11,color:"#64748b",marginBottom:0}}>Readiness checks only the approved required/elective course requests currently loaded and schedule conflicts/capacity. It does not verify prerequisites, graduation requirements, lunch, program rules, teacher qualifications, or final district policy.</p>
     </section>
     <section style={{ ...panel, display: "grid", gridTemplateColumns: "minmax(220px,.75fr) minmax(0,2fr)", gap: 20 }}>
       <div><h2 style={{ marginTop: 0 }}>Student roster</h2><input style={control} placeholder="Search student…" value={search} onChange={e => setSearch(e.target.value)} /><div style={{ display: "grid", gap: 6, marginTop: 10, maxHeight: 520, overflowY: "auto" }}>
