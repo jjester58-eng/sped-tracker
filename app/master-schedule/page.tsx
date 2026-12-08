@@ -183,7 +183,7 @@ export default function MasterSchedulePage() {
   const hasABPeriods = periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)).length >= 7;
   const visiblePeriods = isABCampus && hasABPeriods ? periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)) : periods;
   const displayPeriodName = (id: string) => {
-    const name = periodName(id);
+    const name = periods.find(p => p.id === id)?.name || "Unknown period";
     return isABCampus && !/^(A Day|B Day|Daily)\s*[-:·]/i.test(name) ? "Daily - " + name : name;
   };
 
