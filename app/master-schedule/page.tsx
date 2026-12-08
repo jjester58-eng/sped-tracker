@@ -178,6 +178,14 @@ export default function MasterSchedulePage() {
   const [entryType, setEntryType] = useState<Entry["entry_type"]>("teaching");
 
   const db = supabase as any;
+  const selectedSchool = schools.find(s => s.id === schoolId);
+  const isABCampus = /^(WHS|NGC)$/i.test((selectedSchool?.school_code || "").trim()) || /\b(WHS|NGC)\b/i.test(selectedSchool?.name || "");
+  const hasABPeriods = periods.some(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name));
+  const visiblePeriods = isABCampus && hasABPeriods ? periods.filter(p => /^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name)) : periods;
+  const displayPeriodName = (id: string) => {
+    const name = periodName(id);
+    return isABCampus && !/^(A Day|B Day|Daily)\s*[-:·]/i.test(name) ? "Daily - " + name : name;
+  };
 
   useEffect(() => {
     let active = true;
@@ -290,9 +298,10 @@ export default function MasterSchedulePage() {
     const placementIssues = validateMasterSchedulePlacement({
       teacher_id: teacherId,
       class_period_id: periodId,
+      period_name: displayPeriodName(periodId),
       room: entryType === "teaching" ? room : null,
       entry_type: entryType,
-    }, entries);
+    }, entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id) })));
     if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
     if (inclusions.some(a => a.inclusion_teacher_id === teacherId && entries.some(e => e.id === a.schedule_entry_id && e.class_period_id === periodId))) { setError("That teacher is already assigned as inclusion support during this period."); return; }
     setSaving(true); setError(""); setSuccess("");
@@ -327,13 +336,40 @@ export default function MasterSchedulePage() {
     <div className={styles.tabs}><button className={view==="schedule"?styles.active:""} onClick={()=>setView("schedule")}>Master schedule</button><button className={view==="availability"?styles.active:""} onClick={()=>setView("availability")}>Teacher availability</button><button className={view==="build"?styles.active:""} onClick={()=>setView("build")}>Build Schedule</button></div>
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
-    {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{periods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
+    {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{visiblePeriods.map(p=><option key={p.id} value={p.id}>{displayPeriodName(p.id)}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
     {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId}/> : view==="schedule" ? <>
+      {isABCampus && <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><h2>WHS / NGC A-B rotation</h2><p>Daily Periods 1 and 8; A-day Periods 2, 4, 6; B-day Periods 3, 5, 7.</p></div>
+          {!hasABPeriods && <button type="button" className={styles.addDemandButton} onClick={async () => {
+            const base = periods.filter(p => !/^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name));
+            const plan = [
+              { pattern: "Daily", slots: [1, 8], offset: 1 },
+              { pattern: "A Day", slots: [2, 4, 6], offset: 2 },
+              { pattern: "B Day", slots: [3, 5, 7], offset: 3 },
+            ];
+            const additions = plan.flatMap(group => group.slots.flatMap(slot => {
+              const source = base.find(p => Number(p.sort_order) === slot) || base.find(p => Number((p.name.match(/\d+/) || [])[0]) === slot);
+              if (!source) return [];
+              const name = group.pattern + " - " + source.name;
+              if (periods.some(p => p.name.toLowerCase() === name.toLowerCase())) return [];
+              return [{ school_id: schoolId, name, sort_order: (Number(source.sort_order) || slot) * 100 + group.offset, start_time: source.start_time, end_time: source.end_time, is_active: true }];
+            }));
+            if (!additions.length) { setError("Could not create A/B periods. Confirm the campus has eight base periods ordered 1 through 8."); return; }
+            setSaving(true); setError("");
+            const { data, error: setupError } = await db.from("class_periods").insert(additions).select("id,name,sort_order,start_time,end_time");
+            if (setupError) setError(setupError.message);
+            else { setPeriods(old => [...old, ...(data || [])]); setSuccess("A/B periods created. New assignments can now be placed on their correct rotation day."); }
+            setSaving(false);
+          }} disabled={saving}>Set up A/B periods</button>}
+        </div>
+        {hasABPeriods && <p className={styles.demandNotice}>A/B periods are configured. Daily periods overlap both rotations; A-day and B-day periods remain separate.</p>}
+        {!hasABPeriods && <p className={styles.demandNotice}>This creates distinct period records in this campus only. Existing unlabelled periods are treated as daily; no existing schedule entries are changed.</p>}
+      </section>}
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Add schedule entry</h2><p>Teaching, conference, PLC, and off-period records all live in the same schedule.</p></div></div>
         <form className={styles.entryForm} onSubmit={addEntry}>
           <label>Entry type<select value={entryType} onChange={e=>setEntryType(e.target.value as Entry["entry_type"])}><option value="teaching">Teaching</option><option value="conference">Conference</option><option value="plc">PLC</option><option value="off">Off period</option></select></label>
           <label>Teacher<select value={teacherId} onChange={e=>setTeacherId(e.target.value)} required><option value="">Choose teacher</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name || "Unnamed teacher"}</option>)}</select></label>
-          <label>Period<select value={periodId} onChange={e=>setPeriodId(e.target.value)} required><option value="">Choose period</option>{periods.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>Meeting period<select value={periodId} onChange={e=>setPeriodId(e.target.value)} required><option value="">Choose period</option>{visiblePeriods.map(p=><option key={p.id} value={p.id}>{displayPeriodName(p.id)}</option>)}</select></label>
           {entryType==="teaching" && <><label>Course<input value={course} onChange={e=>setCourse(e.target.value)} placeholder="Course name" required/></label><label>Subject family<select value={subject} onChange={e=>setSubject(e.target.value)}>{families.map(f=><option key={f}>{f}</option>)}</select></label><label>Department<input value={department} onChange={e=>setDepartment(e.target.value)} placeholder="Department"/></label><label>Classroom<input value={room} onChange={e=>setRoom(e.target.value)} placeholder="Room number" required/></label><label>Capacity<input type="number" min="1" max="60" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label></>}
           <button disabled={saving} type="submit">{saving?"Saving…":"＋ Add to schedule"}</button>
         </form>
