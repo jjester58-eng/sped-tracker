@@ -93,7 +93,7 @@ export default function StudentSchedulerPage() {
       db.from("students").select("id,name,grade_level,local_student_id").eq("school_id", schoolId).eq("is_active", true).order("name"),
       db.from("teachers").select("id,name").eq("school_id", schoolId).eq("is_active", true).order("name"),
       db.from("class_periods").select("id,name,sort_order").eq("school_id", schoolId).eq("is_active", true).order("sort_order"),
-      db.from("master_schedule_entries").select("id,teacher_id,class_period_id,course_name,subject,room,capacity").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true).eq("entry_type", "teaching"),
+      db.from("master_schedule_entries").select("id,teacher_id,class_period_id,course_offering_id,course_name,subject,room,capacity").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true).eq("entry_type", "teaching"),
       db.from("student_schedule_entries").select("id,student_id,master_schedule_entry_id,course_offering_id,class_period_id,teacher_id,course_name,room").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true),
       db.from("student_course_requests").select("id,student_id").eq("school_id", schoolId).eq("status", "approved"),
     ]);
@@ -135,7 +135,7 @@ export default function StudentSchedulerPage() {
   const enrollmentCount = (id: string) => scheduleRows.filter(r => r.master_schedule_entry_id === id).length;
   const pendingApprovedChoices = useMemo(() => approvedRequestItems.filter(item => item.choice_type !== "alternate").flatMap(item => {
     const request = approvedRequests.find(row => row.id === item.request_id);
-    if (!request || scheduleRows.some(row => row.student_id === request.student_id && row.course_offering_id === item.course_offering_id)) return [];
+    if (!request || scheduleRows.some(row => row.student_id === request.student_id && (row.course_offering_id === item.course_offering_id || sections.some(section => section.id === row.master_schedule_entry_id && section.course_offering_id === item.course_offering_id)))) return [];
     const course = requestCourses.find(row => row.id === item.course_offering_id);
     const student = students.find(row => row.id === request.student_id);
     return [{ item, student, course }];
