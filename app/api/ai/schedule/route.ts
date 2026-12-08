@@ -43,6 +43,7 @@ export async function POST(request: Request) {
     schoolId?: unknown;
     schoolYear?: unknown;
     questionKey?: unknown;
+    question?: unknown;
     demandRows?: unknown;
   };
   try {
@@ -58,11 +59,15 @@ export async function POST(request: Request) {
   const districtId = typeof body.districtId === "string" ? body.districtId : "";
   const schoolId = typeof body.schoolId === "string" ? body.schoolId : "";
   const schoolYear = typeof body.schoolYear === "string" ? body.schoolYear : "";
-  const question = typeof body.questionKey === "string" ? questions[body.questionKey] : undefined;
+  const questionKey = typeof body.questionKey === "string" ? questions[body.questionKey] : undefined;
+  const rawQuestion = typeof body.question === "string" ? body.question.trim() : "";
+  if (rawQuestion.length > 500) return jsonError("Keep scheduling questions to 500 characters or fewer.", 422);
+  if (rawQuestion && looksSensitive(rawQuestion)) return jsonError("Do not include student names, identifiers, contact details, or special-education information in scheduling questions.", 400);
+  const question = rawQuestion || questionKey;
 
   if (!UUID.test(districtId) || !UUID.test(schoolId)) return jsonError("Choose a valid district and campus.", 400);
   if (!/^20\d{2}-\d{2}$/.test(schoolYear)) return jsonError("Choose a valid school year.", 400);
-  if (!question) return jsonError("Choose one of the available schedule review tasks.", 400);
+  if (!question) return jsonError("Choose a review task or enter a scheduling question.", 400);
 
   const rawRows = Array.isArray(body.demandRows) ? body.demandRows : [];
   if (rawRows.length > 100) return jsonError("The demand plan must contain 100 rows or fewer.", 422);
