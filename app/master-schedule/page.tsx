@@ -5,6 +5,7 @@ import { useSupabase } from "@/lib/useSupabase";
 import { useRouter } from "next/navigation";
 import styles from "./schedule.module.css";
 import CsvDataTools from "../components/CsvDataTools";
+import { validateMasterSchedulePlacement } from "@/lib/scheduling/validation";
 
 type Teacher = { id: string; name: string | null; email: string | null };
 type School = { id: string; district_id: string; name: string; school_code: string | null };
@@ -285,7 +286,13 @@ export default function MasterSchedulePage() {
     event.preventDefault();
     if (!teacherId || !periodId) { setError("Choose a teacher and period."); return; }
     if (entryType === "teaching" && (!course.trim() || !room.trim())) { setError("Teaching entries need a course and classroom."); return; }
-    if (entries.some(e => e.teacher_id === teacherId && e.class_period_id === periodId)) { setError("That teacher already has a schedule entry during this period."); return; }
+    const placementIssues = validateMasterSchedulePlacement({
+      teacher_id: teacherId,
+      class_period_id: periodId,
+      room: entryType === "teaching" ? room : null,
+      entry_type: entryType,
+    }, entries);
+    if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
     if (inclusions.some(a => a.inclusion_teacher_id === teacherId && entries.some(e => e.id === a.schedule_entry_id && e.class_period_id === periodId))) { setError("That teacher is already assigned as inclusion support during this period."); return; }
     setSaving(true); setError(""); setSuccess("");
     const { data, error: insertError } = await db.from("master_schedule_entries").insert({
