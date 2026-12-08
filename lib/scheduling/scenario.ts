@@ -1,4 +1,4 @@
-import { meetingSlotsOverlap } from "./validation";
+import { meetingSlotsOverlap } from "./validation.ts";
 
 export type ScenarioDemandRow = {
   id: string;
@@ -58,10 +58,11 @@ function rotation(name: string) {
 }
 
 function matchesPreference(period: ScenarioPeriod, preference: string) {
-  const wanted = preference.trim().toLowerCase();
+  const normalize = (value: string) => value.trim().toLowerCase().replace(/^(daily|a(?:\s*day)?|b(?:\s*day)?)\s*[-:·]\s*/i, "").replace(/^p(?:eriod)?\s*/i, "").replace(/\s+/g, "");
+  const wanted = normalize(preference);
   if (!wanted) return true;
-  const base = period.name.replace(/^(daily|a(?:\s*day)?|b(?:\s*day)?)\s*[-:·]\s*/i, "").trim().toLowerCase();
-  return period.id.toLowerCase() === wanted || base === wanted || base.includes(wanted) || period.name.toLowerCase().includes(wanted);
+  const base = normalize(period.name);
+  return normalize(period.id) === wanted || base === wanted || base.includes(wanted);
 }
 
 export function buildScheduleScenario(input: {
