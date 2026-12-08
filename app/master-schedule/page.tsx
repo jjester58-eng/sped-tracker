@@ -420,34 +420,34 @@ export default function MasterSchedulePage() {
     {view!=="build" && <div className={styles.metrics}><div><strong>{entries.filter(e=>e.entry_type==="teaching").length}</strong><span>Teaching assignments</span></div><div><strong>{teachers.length}</strong><span>Teachers</span></div><div><strong>{entries.filter(e=>e.entry_type!=="teaching").length}</strong><span>Non-teaching blocks</span></div><div><strong>{inclusions.length}</strong><span>Inclusion assignments</span></div></div>}
     {error && <div className={styles.error} role="alert">{error}</div>}{success && <div className={styles.success} role="status">{success}</div>}
     {view!=="build" && <div className={styles.filters}><input aria-label="Search schedule" placeholder="Search teacher, course, room, department…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter department" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select><select aria-label="Filter subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{visiblePeriods.map(p=><option key={p.id} value={p.id}>{displayPeriodName(p.id)}</option>)}</select>{view==="availability" && <select aria-label="Filter availability" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="all">All statuses</option><option value="off">Off / Conference / PLC</option><option value="teaching">Teaching</option><option value="unknown">Unrecorded</option></select>}</div>}
-    {view==="build" ? <BuildScheduleWorkspace year={year} schoolId={schoolId} districtId={selectedSchool?.district_id || ""} periods={visiblePeriods} teachers={teachers} existingEntries={entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id), entry_type: entry.entry_type }))}/> : view==="schedule" ? <>
-      {isABCampus && <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><h2>WHS / NGC A-B rotation</h2><p>Daily Periods 1 and 8; A-day Periods 2, 4, 6; B-day Periods 3, 5, 7.</p></div>
-          {!hasABPeriods && <button type="button" className={styles.addDemandButton} onClick={async () => {
-            const base = periods.filter(p => !/^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name));
-            const plan = [
-              { pattern: "Daily", slots: [1, 8], offset: 1 },
-              { pattern: "A Day", slots: [2, 4, 6], offset: 2 },
-              { pattern: "B Day", slots: [3, 5, 7], offset: 3 },
-            ];
-            const additions = plan.flatMap(group => group.slots.flatMap(slot => {
-              const source = base.find(p => Number((p.name.match(/\d+/) || [])[0]) === slot) || base.find(p => Number(p.sort_order) === slot);
-              if (!source) return [];
-              const name = group.pattern + " - " + source.name;
-              if (periods.some(p => p.name.toLowerCase() === name.toLowerCase())) return [];
-              return [{ school_id: schoolId, name, sort_order: (Number(source.sort_order) || slot) * 100 + group.offset, start_time: source.start_time, end_time: source.end_time, is_active: true }];
-            }));
-            if (!additions.length) { setError("Could not create A/B periods. Confirm the campus has eight base periods ordered 1 through 8."); return; }
-            setSaving(true); setError("");
-            const { data, error: setupError } = await db.from("class_periods").insert(additions).select("id,name,sort_order,start_time,end_time");
-            if (setupError) setError(setupError.message);
-            else { setPeriods(old => [...old, ...(data || [])]); setSuccess("A/B periods created. New assignments can now be placed on their correct rotation day."); }
-            setSaving(false);
-          }} disabled={saving}>Set up A/B periods</button>}
-        </div>
-        {hasABPeriods && <p className={styles.demandNotice}>A/B periods are configured. Daily periods overlap both rotations; A-day and B-day periods remain separate.</p>}
-        {!hasABPeriods && <p className={styles.demandNotice}>This creates distinct period records in this campus only. Existing unlabelled periods are treated as daily; no existing schedule entries are changed.</p>}
-      </section>}
+    {view==="build" ? <>{isABCampus && {isABCampus && <section className={styles.panel}>
+  <div className={styles.panelHeading}><div><h2>WHS / NGC A-B rotation</h2><p>Daily Periods 1 and 8; A-day Periods 2, 4, 6; B-day Periods 3, 5, 7.</p></div>
+    {!hasABPeriods && <button type="button" className={styles.addDemandButton} onClick={async () => {
+      const base = periods.filter(p => !/^(A Day|B Day|Daily)\s*[-:·]/i.test(p.name));
+      const plan = [
+        { pattern: "Daily", slots: [1, 8], offset: 1 },
+        { pattern: "A Day", slots: [2, 4, 6], offset: 2 },
+        { pattern: "B Day", slots: [3, 5, 7], offset: 3 },
+      ];
+      const additions = plan.flatMap(group => group.slots.flatMap(slot => {
+        const source = base.find(p => Number((p.name.match(/\d+/) || [])[0]) === slot) || base.find(p => Number(p.sort_order) === slot);
+        if (!source) return [];
+        const name = group.pattern + " - " + source.name;
+        if (periods.some(p => p.name.toLowerCase() === name.toLowerCase())) return [];
+        return [{ school_id: schoolId, name, sort_order: (Number(source.sort_order) || slot) * 100 + group.offset, start_time: source.start_time, end_time: source.end_time, is_active: true }];
+      }));
+      if (!additions.length) { setError("Could not create A/B periods. Confirm the campus has eight base periods ordered 1 through 8."); return; }
+      setSaving(true); setError("");
+      const { data, error: setupError } = await db.from("class_periods").insert(additions).select("id,name,sort_order,start_time,end_time");
+      if (setupError) setError(setupError.message);
+      else { setPeriods(old => [...old, ...(data || [])]); setSuccess("A/B periods created. New assignments can now be placed on their correct rotation day."); }
+      setSaving(false);
+    }} disabled={saving}>Set up A/B periods</button>}
+  </div>
+  {hasABPeriods && <p className={styles.demandNotice}>A/B periods are configured. Daily periods overlap both rotations; A-day and B-day periods remain separate.</p>}
+  {!hasABPeriods && <p className={styles.demandNotice}>This creates distinct period records in this campus only. Existing unlabelled periods are treated as daily; no existing schedule entries are changed.</p>}
+</section>}}<BuildScheduleWorkspace year={year} schoolId={schoolId} districtId={selectedSchool?.district_id || ""} periods={visiblePeriods} teachers={teachers} existingEntries={entries.map(entry => ({ ...entry, period_name: displayPeriodName(entry.class_period_id), entry_type: entry.entry_type }))}/></> : view==="schedule" ? <>
+
       <section className={styles.panel}><div className={styles.panelHeading}><div><h2>Schedule entries</h2><p>{filteredEntries.length} matching records · Select a column heading to sort.</p></div></div>
         {loading ? <p className={styles.empty}>Loading schedule…</p> : <div className={styles.tableWrap}><table><thead><tr>{[["period","Period"],["course","Course / block"],["teacher","Teacher"],["subject","Subject"],["department","Department"],["room","Classroom"],["type","Type"]].map(([key,label])=><th key={key}><button className={styles.sortButton} onClick={()=>sortBy(key)}>{label}{sort.key===key?(sort.direction==="asc"?" ↑":" ↓"):" ↕"}</button></th>)}<th>Capacity</th></tr></thead><tbody>{filteredEntries.map(e=><tr key={e.id}><td>{displayPeriodName(e.class_period_id)}</td><td><strong>{e.course_name || typeLabels[e.entry_type]}</strong></td><td>{teacherName(e.teacher_id)}</td><td><span className={`${styles.subjectTag} ${styles[subjectFamily(e.subject,e.department)]}`}>{e.subject || "—"}</span></td><td>{e.department || "—"}</td><td>{e.room || "—"}</td><td>{typeLabels[e.entry_type]}</td><td>{e.capacity ?? "—"}</td></tr>)}{!filteredEntries.length && <tr><td colSpan={8} className={styles.empty}>No schedule entries match those filters.</td></tr>}</tbody></table></div>}
       </section>
