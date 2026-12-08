@@ -170,7 +170,7 @@ export default function AIAssistantsPage() {
 
       let demandRows: DemandRow[] = [];
       try {
-        const raw = window.localStorage.getItem(`spedtracker-master-schedule-demand-${schoolYear}`);
+        const raw = window.localStorage.getItem(`spedtracker-master-schedule-demand-${schoolId}-${schoolYear}`);
         if (raw) demandRows = JSON.parse(raw);
       } catch {
         demandRows = [];
