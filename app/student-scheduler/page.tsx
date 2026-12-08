@@ -139,7 +139,7 @@ export default function StudentSchedulerPage() {
     const course = requestCourses.find(row => row.id === item.course_offering_id);
     const student = students.find(row => row.id === request.student_id);
     return [{ item, student, course }];
-  }), [approvedRequestItems, approvedRequests, requestCourses, scheduleRows, students]);
+  }), [approvedRequestItems, approvedRequests, requestCourses, scheduleRows, sections, students]);
   const studentSchedule = useMemo(() => scheduleRows.filter(r => r.student_id === studentId).sort((a, b) => (periods.find(p => p.id === a.class_period_id)?.sort_order ?? 999) - (periods.find(p => p.id === b.class_period_id)?.sort_order ?? 999)), [scheduleRows, studentId, periods]);
   const filteredStudents = students.filter(s => !search.trim() || s.name.toLowerCase().includes(search.trim().toLowerCase()) || (s.local_student_id || "").toLowerCase().includes(search.trim().toLowerCase()));
 
