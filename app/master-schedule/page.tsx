@@ -283,7 +283,7 @@ export default function MasterSchedulePage() {
     if (own) return { teacher, period, status: own.entry_type === "teaching" ? "Teaching" : own.entry_type === "conference" ? "Conference" : own.entry_type === "plc" ? "PLC" : "Off period", detail: own.course_name || typeLabels[own.entry_type], room: own.room || "—", isOff: own.entry_type !== "teaching" };
     if (inclusionEntry) return { teacher, period, status: "Teaching · Inclusion", detail: inclusionEntry.course_name || "Class support", room: inclusionEntry.room || "—", isOff: false };
     return { teacher, period, status: "Unrecorded", detail: "No schedule entry recorded", room: "—", isOff: false };
-  })), [teachers, periods, entries, inclusions]);
+  })), [teachers, visiblePeriods, entries, inclusions]);
 
   const filteredAvailability = availability.filter(row =>
     (periodFilter === "all" || row.period.id === periodFilter) &&
