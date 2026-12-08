@@ -80,3 +80,14 @@ test("planner respects the row's per-teacher section-load ceiling", () => {
   });
   assert.equal(result.placements[0].status, "staffing_gap");
 });
+
+test("daily campuses can use unlabelled or Daily periods when no A/B preference is entered", () => {
+  const result = buildScheduleScenario({
+    demandRows: [demand({ aDay: "", bDay: "", studentRequests: "25" })],
+    periods: [{ id: "p1", name: "Period 1", sort_order: 1 }, { id: "p2", name: "Period 2", sort_order: 2 }],
+    teachers,
+    existingEntries: [],
+  });
+  assert.equal(result.placements.length, 1);
+  assert.ok(result.placements[0].periodName === "Period 1" || result.placements[0].periodName === "Period 2");
+});
