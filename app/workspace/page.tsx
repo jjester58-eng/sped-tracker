@@ -6,8 +6,7 @@ const workspaces = [
   { href: "/student-scheduler", number: "03", eyebrow: "SCHEDULING", title: "Student Scheduler", description: "Look up a student's daily courses, teachers, rooms, and periods.", action: "View student schedules", tone: "blue" },
   { href: "/course-requests", number: "04", eyebrow: "COURSE PLANNING", title: "Student Course Requests", description: "Open selection windows, review student requests, and calculate course demand.", action: "Review course requests", tone: "purple" },
   { href: "/master-schedule", number: "05", eyebrow: "SCHEDULING", title: "Master Schedule", description: "Plan sections, staffing needs, period assignments, and campus coverage.", action: "Open master schedule", tone: "purple" },
-  { href: "/master-grid", number: "06", eyebrow: "SCHEDULING", title: "Master Grid · With Teachers", description: "Build and review the schedule with teacher assignments and load visibility.", action: "Open teacher grid", tone: "sage" },
-  { href: "/master-grid-no-teachers", number: "07", eyebrow: "SCHEDULING", title: "Master Grid · No Teachers", description: "Organize course sections and period demand before assigning staff.", action: "Open course grid", tone: "blue" },
+  { href: "/master-grid", number: "06", eyebrow: "SCHEDULING", title: "Master Schedule Grid · View / Edit", description: "Inspect the saved master schedule or edit it in a spreadsheet-style drag-and-drop grid.", action: "Open teacher grid", tone: "sage" },
   { href: "/master-staff-roster", number: "08", eyebrow: "STAFF & PLANNING", title: "Master Staff Roster", description: "Maintain staff contact details, departments, campuses, and coaching assignments.", action: "Open staff roster", tone: "purple" },
   { href: "/master-roster", number: "09", eyebrow: "STAFF & PLANNING", title: "Master Roster & Class Load", description: "Review teacher loads, certifications, off periods, rooms, and scheduling constraints.", action: "Review staff loads", tone: "sage" },
   { href: "/teacher-assignments", number: "10", eyebrow: "STAFF & PLANNING", title: "Teacher Course Assignment", description: "Assign specific courses and sections to teachers while tracking teaching loads.", action: "Assign courses", tone: "blue" },
@@ -28,7 +27,7 @@ export default function WorkspacePage() {
         <section className="workspace-section" aria-label="Choose a workspace">
           <div className="workspace-heading">
             <div><p className="section-eyebrow">YOUR WORKSPACES</p><h2>Where would you like to start?</h2></div>
-            <span className="workspace-count">13 WORKSPACES</span>
+            <span className="workspace-count">12 WORKSPACES</span>
           </div>
           <div className="workspace-grid">
             {workspaces.map((workspace) => (
