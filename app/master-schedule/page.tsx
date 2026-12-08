@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./schedule.module.css";
 import CsvDataTools from "../components/CsvDataTools";
 import { validateMasterSchedulePlacement } from "@/lib/scheduling/validation";
+import { aggregateStudentCourseDemand } from "@/lib/scheduling/course-requests";
 import { buildScheduleScenario, type ScheduleScenario, type ScenarioDemandRow, type ScenarioPeriod, type ScenarioTeacher, type ScenarioExistingEntry } from "@/lib/scheduling/scenario";
 
 type Teacher = { id: string; name: string | null; email: string | null };
@@ -124,25 +125,13 @@ function BuildScheduleWorkspace({ year, schoolId, districtId, periods, teachers,
       const { data: requestItems, error: itemError } = await supabase.from("student_course_request_items")
         .select("request_id,course_offering_id,choice_type").in("request_id", requestIds);
       if (itemError) throw itemError;
-      const primaryItems = (requestItems || []).filter((item: any) => item.choice_type !== "alternate");
-      const alternateItems = (requestItems || []).filter((item: any) => item.choice_type === "alternate");
       const courseIds = Array.from(new Set((requestItems || []).map((item: any) => item.course_offering_id)));
       if (!courseIds.length) throw new Error("Submitted requests do not contain any course selections.");
       const { data: catalog, error: catalogError } = await supabase.from("course_offerings")
         .select("id,course_name,course_code,department,subject,period_rule,schedule_model,prerequisites")
         .in("id", courseIds).eq("school_id", schoolId).eq("school_year", year);
       if (catalogError) throw catalogError;
-      const imported: DemandRow[] = (catalog || []).map((course: any) => {
-        const requests = new Set(primaryItems.filter((item: any) => item.course_offering_id === course.id).map((item: any) => item.request_id)).size;
-        const alternates = new Set(alternateItems.filter((item: any) => item.course_offering_id === course.id).map((item: any) => item.request_id)).size;
-        return {
-          id: "request-demand-" + course.id, courseOfferingId: course.id, source: "student_requests",
-          section: course.department || course.subject || "", item: course.course_name + (course.course_code ? " (" + course.course_code + ")" : ""),
-          aDay: "", bDay: "", startTime: "", endTime: "", studentRequests: String(requests),
-          targetSize: "25", maxSections: "6",
-          campusNotes: [course.period_rule, course.schedule_model, course.prerequisites ? "Prerequisite: " + course.prerequisites : "", alternates ? "Alternate requests: " + alternates : ""].filter(Boolean).join(" · "),
-        };
-      }).filter((row: DemandRow) => Number(row.studentRequests) > 0);
+      const imported: DemandRow[] = aggregateStudentCourseDemand(requestRows || [], requestItems || [], catalog || []);
       if (!imported.length) throw new Error("The submitted request set did not contain primary course choices.");
       setScenario(null); setAiReview(""); setAiReviewError("");
       setRows(current => {
