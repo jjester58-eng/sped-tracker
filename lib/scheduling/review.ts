@@ -66,7 +66,7 @@ export function buildScheduleReview(input: {
 
   const capacity = sections.flatMap(section => {
     if (section.capacity == null || section.capacity <= 0) return [];
-    const enrolled = entries.filter(entry => entry.master_schedule_entry_id === section.id || entry.course_offering_id === section.course_offering_id).filter((entry, index, all) => all.findIndex(other => other.student_id === entry.student_id) === index).length;
+    const enrolled = entries.filter(entry => entry.master_schedule_entry_id === section.id).filter((entry, index, all) => all.findIndex(other => other.student_id === entry.student_id) === index).length;
     const percent = Math.round(enrolled / section.capacity * 100);
     return percent >= 90 || enrolled > section.capacity ? [{ section, enrolled, percent, over: enrolled > section.capacity }] : [];
   });
