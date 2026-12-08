@@ -21,13 +21,32 @@ SPED case management remains an independent ElevatEd capability. A future approv
 - The product is Next.js 14, React 18, Supabase, and Vercel.
 - The preferred public experience and the AI/SPED work are integrated on `integration/elevated-unified-product`.
 - This work continues on `feature/scheduling-skyward-ai`, branched from that unified branch.
-- `app/master-schedule/page.tsx` is connected to Supabase tables for teachers, class periods, master schedule entries, and inclusion assignments. It also has a browser-local course-demand planning workspace.
-- `app/student-scheduler/page.tsx` currently uses hardcoded fictional students and schedules. It is not connected to the live schedule tables.
+- `app/master-schedule/page.tsx` is connected to Supabase tables for teachers, class periods, master schedule entries, and inclusion assignments. Its planning workspace stores drafts locally per campus/year and can now load aggregate demand from submitted student course requests.
+- `app/student-scheduler/page.tsx` is connected to campus-scoped students, master schedule sections, and student schedule entries; its current manual assignment UI is administrator-only.
 - The existing database already has `students`, `teachers`, `class_periods`, `course_offerings`, `master_schedule_entries`, `student_schedule_entries`, `student_course_requests`, `student_course_request_items`, and `school_schedule_configs`.
 - The current Supabase database has four campus schedule configurations. At audit time, the core roster, teacher, period, master-schedule, student-schedule, and course-offering tables contained zero rows. No real student data was found in those tables.
 - Existing campus configuration includes WHS and NGC as A/B block campuses and Hall and Tison as traditional eight-period campuses. The database currently labels WHS/NGC as 8 periods per day and 8 periods per cycle with A/B rotation; Hall/Tison are 8 periods daily with 7 student courses per cycle. Exact bell/period definitions still need to be loaded and verified.
 - Existing AI service code and `/api/ai/schedule` endpoint are present. The endpoint reads schedule structure, teacher counts, master-schedule entries, inclusion assignments, and aggregate demand rows; it pseudonymizes staff and does not send student-level records. AI access remains controlled by global configuration, district settings, module entitlement, role authorization, and rate/audit controls.
 - Existing RLS is enabled on the relevant public tables. Schedule records are protected by district/module and school-access policies. Student directory access currently relies on school-admin, case-manager, platform-admin, or student-self access; scheduler-role access to the full student roster is not yet established and must be designed explicitly before the student scheduling workflow can operate for scheduler-only users.
+
+
+## Student course request workflow (implemented in feature branch)
+
+- Course Offering now reads and writes the existing `course_offerings` table by campus and school year instead of saving the catalog only in browser storage. CSV imports remain an administrator action and require an explicit Save Catalog step.
+- `app/course-selection/page.tsx` uses the existing `claim_student_account()` function to bind a verified signed-in student account to exactly one active student record. It displays the active course selection windows and grade-filtered catalog, creates draft requests, allows course choices by required/elective/alternate type, and submits through `submit_student_course_request()`.
+- Student request submission uses the existing row-level security policies. The client locks requests after submission; students cannot change the request status. A returned request remains locked because the current database submit function does not permit a returned-to-draft transition.
+- `app/course-requests/page.tsx` allows authorized scheduling administrators and course-planning staff to manage/review requests. Only campus/district administrators can open or close selection windows. Review decisions are saved to the existing request records.
+- The request dashboard aggregates submitted, under-review, approved, and scheduled primary choices by course. Alternate choices are counted separately.
+- The Master Schedule demand workspace can import these aggregate counts directly. It deliberately does not transfer student names or individual course histories into the demand planner.
+- Grade-level catalog filtering and aggregate demand calculation are covered by automated unit tests. Prerequisite evaluation is not automated because transcript/history data is not yet integrated; counselors must verify prerequisites and eligibility.
+- Student self-service depends on a provisioned authenticated student account matching the verified email on the student record. The unified district/student sign-in experience is still a separate prerequisite.
+
+## Master schedule presentation (next implementation stage)
+
+- Provide a read-only published-style schedule view for inspection by teacher, period, course, and room.
+- Provide an editable spreadsheet-like schedule workspace with drag-and-drop section movement, inline edits, and immediate teacher/room/period conflict validation.
+- Both views must read the same campus/year schedule records. Editing must remain a draft until an authorized administrator explicitly saves it; publishing/exporting to Skyward remains a separate approval step.
+- Retire or clearly label the older localStorage-only master grid tools so they cannot be mistaken for the authoritative schedule editor.
 
 ## Target architecture
 
