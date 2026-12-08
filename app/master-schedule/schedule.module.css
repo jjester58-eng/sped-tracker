@@ -15,3 +15,14 @@
 .calculatedCell{text-align:center;font-weight:800;color:#fff!important;background:#302d38}
 .demandFootnote{margin:.85rem .1rem 0;color:#c9c1d0;font-size:.75rem;line-height:1.5}
 @media(max-width:700px){.panelHeading{align-items:flex-start;flex-direction:column;gap:.75rem}.demandMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.scenarioPanel{margin-top:1.25rem;padding:1rem;border:1px solid #75668a;border-radius:12px;background:#302d38}
+.scenarioTableWrap{overflow:auto;border:1px solid #554e60;border-radius:9px}
+.scenarioTable{width:100%;min-width:760px;border-collapse:collapse;font-size:.8rem}
+.scenarioTable th{padding:.7rem;text-align:left;background:#494352;color:#eee8f4;font-size:.7rem}
+.scenarioTable td{padding:.7rem;border-top:1px solid #514a5b;color:#f0ebf4;vertical-align:top}
+.scenarioTable td small{display:block;margin-top:.25rem;color:#c9c1d0;white-space:normal;max-width:360px;line-height:1.4}
+.scenarioReady,.scenarioWarning{display:inline-flex;padding:.25rem .55rem;border-radius:999px;font-size:.7rem;font-weight:800}
+.scenarioReady{background:#dcefe1;color:#285d39}
+.scenarioWarning{background:#f8e8d6;color:#80511c}
+.scenarioAssumptions{margin:.8rem 0 0;padding-left:1.2rem;color:#d2c9dc;font-size:.75rem;line-height:1.6}
