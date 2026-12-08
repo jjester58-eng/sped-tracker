@@ -1,0 +1,5 @@
+import Link from "next/link";
+export const metadata = { title: "Login" };
+export default function LoginPage() {
+  return <main className="marketing-page login-page"><section className="login-panel"><span className="login-mark">✦</span><p className="marketing-eyebrow">ELEVATED WORKSPACE</p><h1>Welcome <em>back.</em></h1><p>ElevatEd is moving toward one secure sign-in for district staff and students. The unified login experience is not enabled yet.</p><Link className="marketing-button primary login-admin-button" href="/admin/login">Continue to current administrator sign-in <span aria-hidden="true">↗</span></Link><p className="login-note">Staff and student access will be connected here as the shared district sign-in is completed.</p><Link className="login-return" href="/">← Back to ElevatEd</Link></section></main>;
+}
