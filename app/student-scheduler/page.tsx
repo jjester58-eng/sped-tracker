@@ -10,8 +10,11 @@ type School = { id: string; district_id: string; name: string; school_code: stri
 type Student = { id: string; name: string; grade_level: string | null; local_student_id: string | null };
 type Teacher = { id: string; name: string };
 type Period = { id: string; name: string; sort_order: number | null };
-type Section = { id: string; teacher_id: string; class_period_id: string; course_name: string | null; subject: string | null; room: string | null; capacity: number | null };
-type ScheduleEntry = { id: string; student_id: string; master_schedule_entry_id: string | null; class_period_id: string | null; teacher_id: string | null; course_name: string; room: string | null };
+type Section = { id: string; teacher_id: string; class_period_id: string; course_offering_id: string | null; course_name: string | null; subject: string | null; room: string | null; capacity: number | null };
+type ApprovedRequest = { id: string; student_id: string };
+type ApprovedRequestItem = { id: string; request_id: string; course_offering_id: string; choice_type: string; preference_rank: number };
+type RequestCourse = { id: string; course_name: string; course_code: string | null };
+type ScheduleEntry = { id: string; student_id: string; master_schedule_entry_id: string | null; course_offering_id: string | null; class_period_id: string | null; teacher_id: string | null; course_name: string; room: string | null };
 
 const years = ["2026-27", "2027-28", "2028-29"];
 const shell: CSSProperties = { maxWidth: 1240, margin: "0 auto", padding: "32px 22px 64px" };
@@ -35,6 +38,10 @@ export default function StudentSchedulerPage() {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [scheduleRows, setScheduleRows] = useState<ScheduleEntry[]>([]);
+  const [approvedRequests, setApprovedRequests] = useState<ApprovedRequest[]>([]);
+  const [approvedRequestItems, setApprovedRequestItems] = useState<ApprovedRequestItem[]>([]);
+  const [requestCourses, setRequestCourses] = useState<RequestCourse[]>([]);
+  const [requestSectionSelections, setRequestSectionSelections] = useState<Record<string, string>>({});
   const [studentId, setStudentId] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [search, setSearch] = useState("");
@@ -82,17 +89,33 @@ export default function StudentSchedulerPage() {
   const load = useCallback(async () => {
     if (!authorized || !schoolId) return;
     setLoading(true); setError("");
-    const [sr, tr, pr, mr, er] = await Promise.all([
+    const [sr, tr, pr, mr, er, ar] = await Promise.all([
       db.from("students").select("id,name,grade_level,local_student_id").eq("school_id", schoolId).eq("is_active", true).order("name"),
       db.from("teachers").select("id,name").eq("school_id", schoolId).eq("is_active", true).order("name"),
       db.from("class_periods").select("id,name,sort_order").eq("school_id", schoolId).eq("is_active", true).order("sort_order"),
       db.from("master_schedule_entries").select("id,teacher_id,class_period_id,course_name,subject,room,capacity").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true).eq("entry_type", "teaching"),
-      db.from("student_schedule_entries").select("id,student_id,master_schedule_entry_id,class_period_id,teacher_id,course_name,room").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true),
+      db.from("student_schedule_entries").select("id,student_id,master_schedule_entry_id,course_offering_id,class_period_id,teacher_id,course_name,room").eq("school_id", schoolId).eq("school_year", schoolYear).eq("is_active", true),
+      db.from("student_course_requests").select("id,student_id").eq("school_id", schoolId).eq("status", "approved"),
     ]);
-    const failure = sr.error || tr.error || pr.error || mr.error || er.error;
+    const failure = sr.error || tr.error || pr.error || mr.error || er.error || ar.error;
     if (failure) setError(failure.message || "Unable to load schedule records.");
     setStudents(sr.data || []); setTeachers(tr.data || []); setPeriods(pr.data || []);
     setSections(mr.data || []); setScheduleRows(er.data || []);
+    const approved = (ar.data || []) as ApprovedRequest[];
+    setApprovedRequests(approved);
+    if (approved.length) {
+      const { data: itemRows, error: itemError } = await db.from("student_course_request_items").select("id,request_id,course_offering_id,choice_type,preference_rank").in("request_id", approved.map(row => row.id)).order("preference_rank");
+      if (itemError) setError(itemError.message || "Unable to load approved course choices.");
+      const items = (itemRows || []) as ApprovedRequestItem[];
+      setApprovedRequestItems(items);
+      const offeringIds = Array.from(new Set(items.map(item => item.course_offering_id)));
+      if (offeringIds.length) {
+        const { data: courseRows, error: courseError } = await db.from("course_offerings").select("id,course_name,course_code").in("id", offeringIds).eq("school_id", schoolId).eq("school_year", schoolYear);
+        if (courseError) setError(courseError.message || "Unable to load course catalog details.");
+        setRequestCourses((courseRows || []) as RequestCourse[]);
+      } else setRequestCourses([]);
+    } else { setApprovedRequestItems([]); setRequestCourses([]); }
+    setRequestSectionSelections({});
     setLoading(false);
   }, [authorized, schoolId, schoolYear]);
 
@@ -110,6 +133,13 @@ export default function StudentSchedulerPage() {
     return isABCampus && !/^(A Day|B Day|Daily)\s*[-:·]/i.test(name) ? "Daily - " + name : name;
   };
   const enrollmentCount = (id: string) => scheduleRows.filter(r => r.master_schedule_entry_id === id).length;
+  const pendingApprovedChoices = useMemo(() => approvedRequestItems.filter(item => item.choice_type !== "alternate").flatMap(item => {
+    const request = approvedRequests.find(row => row.id === item.request_id);
+    if (!request || scheduleRows.some(row => row.student_id === request.student_id && row.course_offering_id === item.course_offering_id)) return [];
+    const course = requestCourses.find(row => row.id === item.course_offering_id);
+    const student = students.find(row => row.id === request.student_id);
+    return [{ item, student, course }];
+  }), [approvedRequestItems, approvedRequests, requestCourses, scheduleRows, students]);
   const studentSchedule = useMemo(() => scheduleRows.filter(r => r.student_id === studentId).sort((a, b) => (periods.find(p => p.id === a.class_period_id)?.sort_order ?? 999) - (periods.find(p => p.id === b.class_period_id)?.sort_order ?? 999)), [scheduleRows, studentId, periods]);
   const filteredStudents = students.filter(s => !search.trim() || s.name.toLowerCase().includes(search.trim().toLowerCase()) || (s.local_student_id || "").toLowerCase().includes(search.trim().toLowerCase()));
 
@@ -124,10 +154,25 @@ export default function StudentSchedulerPage() {
     );
     if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
     setSaving(true); setError(""); setSuccess("");
-    const payload = { school_id: schoolId, student_id: selectedStudent.id, master_schedule_entry_id: selectedSection.id, course_offering_id: null, class_period_id: selectedSection.class_period_id, teacher_id: selectedSection.teacher_id, course_name: selectedSection.course_name || "Unnamed course", room: selectedSection.room, school_year: schoolYear, is_active: true };
-    const { data, error: insertError } = await db.from("student_schedule_entries").insert(payload).select("id,student_id,master_schedule_entry_id,class_period_id,teacher_id,course_name,room").single();
+    const payload = { school_id: schoolId, student_id: selectedStudent.id, master_schedule_entry_id: selectedSection.id, course_offering_id: selectedSection.course_offering_id, class_period_id: selectedSection.class_period_id, teacher_id: selectedSection.teacher_id, course_name: selectedSection.course_name || "Unnamed course", room: selectedSection.room, school_year: schoolYear, is_active: true };
+    const { data, error: insertError } = await db.from("student_schedule_entries").insert(payload).select("id,student_id,master_schedule_entry_id,course_offering_id,class_period_id,teacher_id,course_name,room").single();
     if (insertError) setError(insertError.message);
     else { setScheduleRows(rows => [...rows, data]); setSectionId(""); setSuccess("Student schedule assignment saved."); }
+    setSaving(false);
+  }
+
+  async function assignApprovedRequest(item: ApprovedRequestItem) {
+    const request = approvedRequests.find(row => row.id === item.request_id);
+    const student = request ? students.find(row => row.id === request.student_id) : null;
+    const section = sections.find(row => row.id === requestSectionSelections[item.id]);
+    if (!request || !student || !section || section.course_offering_id !== item.course_offering_id) { setError("Choose a matching master schedule section for this approved request."); return; }
+    const placementIssues = validateStudentSchedulePlacement(student.id, { ...section, period_name: periodName(section.class_period_id) }, scheduleRows.map(row => ({ ...row, period_name: periodName(row.class_period_id) })), enrollmentCount(section.id));
+    if (placementIssues.length) { setError(placementIssues.map(issue => issue.message).join(" ")); return; }
+    setSaving(true); setError(""); setSuccess("");
+    const payload = { school_id: schoolId, student_id: student.id, master_schedule_entry_id: section.id, course_offering_id: section.course_offering_id, class_period_id: section.class_period_id, teacher_id: section.teacher_id, course_name: section.course_name || "Unnamed course", room: section.room, school_year: schoolYear, is_active: true };
+    const { data, error: insertError } = await db.from("student_schedule_entries").insert(payload).select("id,student_id,master_schedule_entry_id,course_offering_id,class_period_id,teacher_id,course_name,room").single();
+    if (insertError) setError(insertError.message || "Unable to assign this approved course request.");
+    else { setScheduleRows(rows => [...rows, data]); setRequestSectionSelections(current => { const next = { ...current }; delete next[item.id]; return next; }); setSuccess(student.name + " was assigned to " + (section.course_name || "the selected section") + "."); }
     setSaving(false);
   }
 
@@ -159,6 +204,20 @@ export default function StudentSchedulerPage() {
         <button type="submit" disabled={saving || !students.length || !sections.length} style={{ ...primary, opacity: saving || !students.length || !sections.length ? .55 : 1 }}>{saving ? "Saving…" : "Add to student schedule"}</button>
       </form>
       <p style={{ color: "#64748b", fontSize: 12, marginBottom: 0 }}>Only active students and teaching sections for this campus and year are available. Database permissions remain authoritative.</p>
+    </section>
+    <section style={panel}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><div><h2 style={{ margin: "0 0 5px" }}>Approved course request queue</h2><p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Match approved student choices to catalog-linked sections. Alternate choices are not automatically assigned.</p></div><strong style={{ fontSize: 24 }}>{pendingApprovedChoices.length} pending</strong></div>
+      {pendingApprovedChoices.length ? <div style={{ display: "grid", gap: 10, marginTop: 14 }}>{pendingApprovedChoices.map(({ item, student, course }) => {
+        const matches = sections.filter(section => section.course_offering_id === item.course_offering_id);
+        const openMatches = matches.filter(section => section.capacity == null || enrollmentCount(section.id) < section.capacity);
+        return <article key={item.id} style={{ border: "1px solid var(--border, #e2e8f0)", borderRadius: 10, padding: 13, display: "grid", gridTemplateColumns: "minmax(180px,1fr) minmax(220px,1fr) auto", gap: 12, alignItems: "center" }}>
+          <div><strong>{student?.name || "Student record unavailable"}</strong><div style={{ color: "#64748b", fontSize: 12 }}>Grade {student?.grade_level || "—"} · {item.choice_type} choice #{item.preference_rank}</div></div>
+          <div><strong>{course?.course_name || "Course unavailable"}</strong><div style={{ color: "#64748b", fontSize: 12 }}>{course?.course_code || "No course code"} · {matches.length} matching section(s)</div></div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            {openMatches.length ? <><select aria-label={"Section for " + (student?.name || "student") + " - " + (course?.course_name || "course")} style={{ ...control, minWidth: 230 }} value={requestSectionSelections[item.id] || ""} onChange={e => setRequestSectionSelections(current => ({ ...current, [item.id]: e.target.value }))}><option value="">Choose open section</option>{openMatches.map(section => <option key={section.id} value={section.id}>{periodName(section.class_period_id)} · {teacherName(section.teacher_id)} · {section.room || "No room"} · {enrollmentCount(section.id)}/{section.capacity ?? "—"}</option>)}</select><button type="button" style={primary} disabled={saving || !requestSectionSelections[item.id]} onClick={() => assignApprovedRequest(item)}>Assign</button></> : <span style={{ color: "#9a5b18", fontSize: 12 }}>{matches.length ? "All matching sections are full" : "No linked section yet"}</span>}
+          </div>
+        </article>;
+      })}</div> : <p style={{ color: "#64748b", marginBottom: 0 }}>No unassigned approved course choices. Approve student requests first, then link course sections in the Master Schedule Grid.</p>}
     </section>
     <section style={{ ...panel, display: "grid", gridTemplateColumns: "minmax(220px,.75fr) minmax(0,2fr)", gap: 20 }}>
       <div><h2 style={{ marginTop: 0 }}>Student roster</h2><input style={control} placeholder="Search student…" value={search} onChange={e => setSearch(e.target.value)} /><div style={{ display: "grid", gap: 6, marginTop: 10, maxHeight: 520, overflowY: "auto" }}>
