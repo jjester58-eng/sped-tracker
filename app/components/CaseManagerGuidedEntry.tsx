@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 type Student = { id: string; name: string; school_id?: string | null };
 type Goal = { id: string; goal_number: number | null; goal_description: string; subject: string | null };
 type Teacher = { id: string; name: string };
@@ -31,8 +31,8 @@ export default function CaseManagerGuidedEntry({student,goals,supabase,teachers}
    setMessage("Progress entry saved. Refresh the student timeline to see the new record.");setNotes("");setResult("");setMeasure("");setAccommodations([]);setDraft("");
   }catch(e:any){setMessage(e?.message||"Progress entry could not be saved.");}finally{setSaving(false);}
  };
- const field:React.CSSProperties={width:"100%",boxSizing:"border-box",padding:"0.65rem 0.75rem",border:"1px solid #cbd5e1",borderRadius:"0.55rem",background:"#fff",color:"#0f172a",font:"inherit"};
- const label:React.CSSProperties={display:"grid",gap:"0.35rem",color:"#334155",fontSize:"0.8rem",fontWeight:700};
+ const field:CSSProperties={width:"100%",boxSizing:"border-box",padding:"0.65rem 0.75rem",border:"1px solid #cbd5e1",borderRadius:"0.55rem",background:"#fff",color:"#0f172a",font:"inherit"};
+ const label:CSSProperties={display:"grid",gap:"0.35rem",color:"#334155",fontSize:"0.8rem",fontWeight:700};
  return <section aria-labelledby="case-guided-entry-title" style={{background:"#fbf9fd",border:"1px solid #d8cce7",borderRadius:"1rem",padding:"1.25rem 1.4rem",margin:"0 0 1.5rem",color:"#292333"}}>
   <div style={{display:"flex",justifyContent:"space-between",gap:"1rem",flexWrap:"wrap",alignItems:"start"}}><div><div style={{color:"#72538f",fontSize:"0.7rem",fontWeight:800,letterSpacing:"0.08em"}}>CASE MANAGER WORKFLOW</div><h2 id="case-guided-entry-title" style={{margin:"0.3rem 0",fontSize:"1.2rem",color:"#292333"}}>Guided progress documentation</h2><p style={{margin:0,color:"#655d6d",fontSize:"0.85rem"}}>One student per entry · {student.name} · select the goal, record the observation, and document supports actually provided.</p></div><span style={{fontSize:"0.72rem",fontWeight:700,color:"#72538f"}}>EDITABLE · STAFF REVIEW REQUIRED</span></div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(175px,1fr))",gap:"0.75rem",marginTop:"1rem"}}>
