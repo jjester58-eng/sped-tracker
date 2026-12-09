@@ -169,6 +169,8 @@ export default function CaseManagerPage() {
     setSelectedStudentId(studentId);
     setDetailsLoading(true);
     setError(null);
+    setGoals([]);
+    setReports([]);
 
     try {
       const [goalsRes, progressRes] = await Promise.all([
@@ -187,8 +189,8 @@ export default function CaseManagerPage() {
           .order("created_at", { ascending: false }),
       ]);
 
-      if (goalsRes.error) console.error("Goals error:", goalsRes.error);
-      if (progressRes.error) console.error("Progress error:", progressRes.error);
+      if (goalsRes.error) throw goalsRes.error;
+      if (progressRes.error) throw progressRes.error;
 
       setGoals((goalsRes.data ?? []) as Goal[]);
       setReports((progressRes.data ?? []) as TeacherReport[]);
