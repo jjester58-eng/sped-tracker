@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSupabase } from "@/lib/useSupabase";
@@ -26,7 +26,7 @@ const label:CSSProperties={display:"grid",gap:5,fontSize:12,fontWeight:800,color
 const periodColor=(name:string)=>/^A Day/i.test(name)?"#294b70":/^B Day/i.test(name)?"#67436e":"#45594b";
 const typeLabel=(type:Entry["entry_type"])=>({teaching:"Teaching",conference:"Conference",plc:"PLC",off:"Off period"}[type]);
 
-export default function MasterGridPage(){
+function MasterGridContent(){
   const supabase=useSupabase();const router=useRouter();const searchParams=useSearchParams();const db=supabase as any;
   const [schools,setSchools]=useState<School[]>([]);
   const [schoolId,setSchoolId]=useState(searchParams.get("schoolId")||"");
@@ -273,4 +273,8 @@ export default function MasterGridPage(){
     </section>}
     <footer style={{marginTop:26,paddingTop:14,borderTop:"1px solid #514a5b",fontSize:10,color:"#a99fb3",letterSpacing:1}}>ELEVATED · MASTER SCHEDULE · {year} · <Link href="/master-grid-legacy" style={{color:"#c9b3df"}}>Legacy browser grid (recovery only)</Link></footer>
   </main>;
+}
+
+export default function MasterGridPage(){
+  return <Suspense fallback={<main style={page}>Loading master schedule…</main>}><MasterGridContent /></Suspense>;
 }
