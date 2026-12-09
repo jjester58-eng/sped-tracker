@@ -269,8 +269,8 @@ export default function CaseManagerPage() {
                 marginBottom: "0.4rem",
               }}
             >
-              <span>👁️</span>
-              <span>Case Manager & Admin View-Only Portal</span>
+              <span>🧭</span>
+              <span>Case Manager Workspace</span>
             </div>
             <h1
               style={{
@@ -283,7 +283,7 @@ export default function CaseManagerPage() {
               Caseload & Observation Log
             </h1>
             <p style={{ color: "#64748b", fontSize: "0.95rem", margin: "0.25rem 0 0" }}>
-              Review teacher observation feeds, timestamps, accommodations, and IEP goals.
+              Review student progress, document observations, track accommodations, and monitor IEP goals.
             </p>
           </div>
 
@@ -316,6 +316,7 @@ export default function CaseManagerPage() {
             goals={goals}
             supabase={supabase}
             teachers={teachers}
+            onSaved={() => handleSelectStudent(selectedStudent.id)}
           />
         )}
 
