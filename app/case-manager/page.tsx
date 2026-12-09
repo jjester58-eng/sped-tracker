@@ -762,6 +762,25 @@ export default function CaseManagerPage() {
                                     Period {report.class_period}
                                   </span>
                                 )}
+                                {report.goal_id && (
+                                  <span
+                                    style={{
+                                      backgroundColor: "#f3e8ff",
+                                      color: "#6b21a8",
+                                      padding: "0.25rem 0.55rem",
+                                      borderRadius: "0.4rem",
+                                      fontSize: "0.75rem",
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    {(() => {
+                                      const linkedGoal = goals.find((goal) => goal.id === report.goal_id);
+                                      return linkedGoal
+                                        ? `Goal #${linkedGoal.goal_number || "—"} · ${linkedGoal.subject || "IEP goal"}`
+                                        : "Linked IEP goal";
+                                    })()}
+                                  </span>
+                                )}
                               </div>
 
                               <span
