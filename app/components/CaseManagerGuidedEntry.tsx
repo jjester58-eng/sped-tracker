@@ -26,8 +26,8 @@ export default function CaseManagerGuidedEntry({student,goals,supabase,teachers,
  const save=async()=>{
   if(!notes.trim()){setMessage("Enter progress notes before saving.");return;}setSaving(true);setMessage("");
   try{
-   const entry={student_id:student.id,progress_notes:[teacher.trim()?`Recorded by: ${teacher.trim()}`:"",period.trim()?`Period: ${period.trim()}`:"",subject.trim()?`Class: ${subject.trim()}`:"",measure.trim()?`Measure: ${measure.trim()}`:"",result.trim()?`Result: ${result.trim()}`:"",notes.trim()].filter(Boolean).join(" | "),accommodations_used:accommodations.join(", ")||null};
-   const {error}=await supabase.rpc("submit_weekly_progress_batch",{p_entries:[entry],p_review_date:reviewDate});if(error)throw error;
+   const progressNotes=[teacher.trim()?`Recorded by: ${teacher.trim()}`:"",period.trim()?`Period: ${period.trim()}`:"",subject.trim()?`Class: ${subject.trim()}`:"",measure.trim()?`Measure: ${measure.trim()}`:"",result.trim()?`Result: ${result.trim()}`:"",notes.trim()].filter(Boolean).join(" | ");
+   const {error}=await supabase.rpc("submit_weekly_progress",{p_student_id:student.id,p_progress_notes:progressNotes,p_accommodations_used:accommodations.join(", ")||null,p_review_date:reviewDate,p_goal_id:goalId||null});if(error)throw error;
    setNotes("");setResult("");setMeasure("");setAccommodations([]);setDraft("");await onSaved?.();setMessage("Progress entry saved and the student timeline has been refreshed.");
   }catch(e:any){setMessage(e?.message||"Progress entry could not be saved.");}finally{setSaving(false);}
  };
