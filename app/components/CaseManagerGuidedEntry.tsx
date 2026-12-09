@@ -5,7 +5,7 @@ type Goal = { id: string; goal_number: number | null; goal_description: string; 
 type Teacher = { id: string; name: string };
 const ACCOMMODATIONS = ["Extended time","Oral reading / read aloud","Frequent breaks","Visual aids / graphic organizers","Small-group setting","Reduced distractions","Calculator / formula sheet","Clarified or repeated directions","Chunked assignments","Preferential seating"];
 const STARTERS = ["When presented with…","With the support of…","Student demonstrated progress by…","Student completed… with …% accuracy.","During this observation…","The student independently…","After using the accommodation…","Next step: …"];
-export default function CaseManagerGuidedEntry({student,goals,supabase,teachers}:{student:Student;goals:Goal[];supabase:any;teachers:Teacher[]}) {
+export default function CaseManagerGuidedEntry({student,goals,supabase,teachers,onSaved}:{student:Student;goals:Goal[];supabase:any;teachers:Teacher[];onSaved?:()=>Promise<void>|void}) {
  const [goalId,setGoalId]=useState(""),[teacher,setTeacher]=useState(""),[period,setPeriod]=useState(""),[subject,setSubject]=useState(""),[reviewDate,setReviewDate]=useState(new Date().toLocaleDateString("en-CA")),[measure,setMeasure]=useState(""),[result,setResult]=useState(""),[notes,setNotes]=useState(""),[accommodations,setAccommodations]=useState<string[]>([]),[saving,setSaving]=useState(false),[generating,setGenerating]=useState(false),[draft,setDraft]=useState(""),[message,setMessage]=useState("");
  const selectedGoal=useMemo(()=>goals.find(g=>g.id===goalId),[goals,goalId]);
  const toggle=(item:string)=>setAccommodations(p=>p.includes(item)?p.filter(x=>x!==item):[...p,item]);
@@ -28,7 +28,7 @@ export default function CaseManagerGuidedEntry({student,goals,supabase,teachers}
   try{
    const entry={student_id:student.id,progress_notes:[teacher.trim()?`Recorded by: ${teacher.trim()}`:"",period.trim()?`Period: ${period.trim()}`:"",subject.trim()?`Class: ${subject.trim()}`:"",measure.trim()?`Measure: ${measure.trim()}`:"",result.trim()?`Result: ${result.trim()}`:"",notes.trim()].filter(Boolean).join(" | "),accommodations_used:accommodations.join(", ")||null};
    const {error}=await supabase.rpc("submit_weekly_progress_batch",{p_entries:[entry],p_review_date:reviewDate});if(error)throw error;
-   setMessage("Progress entry saved. Refresh the student timeline to see the new record.");setNotes("");setResult("");setMeasure("");setAccommodations([]);setDraft("");
+   setNotes("");setResult("");setMeasure("");setAccommodations([]);setDraft("");await onSaved?.();setMessage("Progress entry saved and the student timeline has been refreshed.");
   }catch(e:any){setMessage(e?.message||"Progress entry could not be saved.");}finally{setSaving(false);}
  };
  const field:CSSProperties={width:"100%",boxSizing:"border-box",padding:"0.65rem 0.75rem",border:"1px solid #cbd5e1",borderRadius:"0.55rem",background:"#fff",color:"#0f172a",font:"inherit"};
