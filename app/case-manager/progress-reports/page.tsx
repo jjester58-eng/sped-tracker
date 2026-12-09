@@ -11,12 +11,9 @@ type ProgressEntry = {
   student_id: string;
   goal_id: string | null;
   progress_notes: string | null;
-  notes: string | null;
   review_date: string | null;
   created_at: string | null;
   accommodations_used: string | null;
-  teacher_id: string | null;
-  class_period: string | null;
 };
 
 export default function IEPProgressReportsPage() {
@@ -56,7 +53,7 @@ export default function IEPProgressReportsPage() {
     setError("");
     const [goalResult, progressResult] = await Promise.all([
       supabase.from("goals").select("id, student_id, goal_number, goal_description, subject").eq("student_id", id).order("goal_number", { ascending: true }),
-      supabase.from("weekly_progress").select("id, student_id, goal_id, progress_notes, notes, review_date, created_at, accommodations_used, teacher_id, class_period").eq("student_id", id).order("created_at", { ascending: true }),
+      supabase.from("weekly_progress").select("id, student_id, goal_id, progress_notes, review_date, created_at, accommodations_used").eq("student_id", id).order("created_at", { ascending: true }),
     ]);
     if (requestId.current !== currentRequestId) return;
     if (goalResult.error || progressResult.error) {
