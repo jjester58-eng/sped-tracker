@@ -8,13 +8,13 @@ const goals = [
 ];
 
 const reports = [
-  { id: "before", goal_id: "goal-reading", progress_notes: "Before period", notes: null, review_date: "2026-02-28", created_at: null, accommodations_used: null },
-  { id: "start", goal_id: "goal-reading", progress_notes: "At period start", notes: null, review_date: "2026-03-01", created_at: null, accommodations_used: "Read aloud" },
-  { id: "end", goal_id: "goal-reading", progress_notes: "At period end", notes: null, review_date: null, created_at: "2026-03-31T17:30:00Z", accommodations_used: "Extra time, graphic organizer" },
-  { id: "after", goal_id: "goal-reading", progress_notes: "After period", notes: null, review_date: "2026-04-01", created_at: null, accommodations_used: null },
-  { id: "undated", goal_id: null, progress_notes: "No date recorded", notes: null, review_date: null, created_at: null, accommodations_used: "Frequent breaks" },
-  { id: "unlinked", goal_id: null, progress_notes: "General classroom observation", notes: null, review_date: "2026-03-12", created_at: null, accommodations_used: "Preferential seating" },
-  { id: "unavailable-goal", goal_id: "goal-hidden", progress_notes: "Retain this entry", notes: null, review_date: "2026-03-15", created_at: null, accommodations_used: "Chunked directions" },
+  { id: "before", goal_id: "goal-reading", progress_notes: "Before period", review_date: "2026-02-28", created_at: null, accommodations_used: null },
+  { id: "start", goal_id: "goal-reading", progress_notes: "At period start", review_date: "2026-03-01", created_at: null, accommodations_used: "Read aloud" },
+  { id: "end", goal_id: "goal-reading", progress_notes: "At period end", review_date: null, created_at: "2026-03-31T17:30:00Z", accommodations_used: "Extra time, graphic organizer" },
+  { id: "after", goal_id: "goal-reading", progress_notes: "After period", review_date: "2026-04-01", created_at: null, accommodations_used: null },
+  { id: "undated", goal_id: null, progress_notes: "No date recorded", review_date: null, created_at: null, accommodations_used: "Frequent breaks" },
+  { id: "unlinked", goal_id: null, progress_notes: "General classroom observation", review_date: "2026-03-12", created_at: null, accommodations_used: "Preferential seating" },
+  { id: "unavailable-goal", goal_id: "goal-hidden", progress_notes: "Retain this entry", review_date: "2026-03-15", created_at: null, accommodations_used: "Chunked directions" },
 ];
 
 test("period filtering includes both date boundaries and uses created_at when review_date is absent", () => {
