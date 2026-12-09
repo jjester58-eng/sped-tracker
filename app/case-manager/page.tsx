@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { useSupabase } from "@/lib/useSupabase";
 import DataEntryReleasePanel from "@/app/components/DataEntryReleasePanel";
+import CaseManagerGuidedEntry from "@/app/components/CaseManagerGuidedEntry";
 
 type CaseManager = {
   id: string;
@@ -23,6 +24,7 @@ type Student = {
   case_manager?: string | null;
   status?: string | null;
   graduation_year?: number | null;
+  school_id?: string | null;
 };
 
 type Goal = {
@@ -123,7 +125,7 @@ export default function CaseManagerPage() {
     try {
       const { data, error: studentErr } = await supabase
         .from("students")
-        .select("id, name, grade_level, case_manager, status, graduation_year, is_active")
+        .select("id, name, grade_level, case_manager, status, graduation_year, school_id, is_active")
         .order("name");
 
       if (studentErr) throw studentErr;
@@ -308,6 +310,14 @@ export default function CaseManagerPage() {
         </div>
 
         <DataEntryReleasePanel students={students.map((student) => ({ id: student.id, name: student.name }))} />
+        {selectedStudent && (
+          <CaseManagerGuidedEntry
+            student={selectedStudent}
+            goals={goals}
+            supabase={supabase}
+            teachers={teachers}
+          />
+        )}
 
         <section
           aria-labelledby="sped-assistant-preview-title"
