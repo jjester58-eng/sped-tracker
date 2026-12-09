@@ -51,17 +51,24 @@ export default function IEPProgressReportsPage() {
     const currentRequestId = ++requestId.current;
     setDetailsLoading(true);
     setError("");
-    const [goalResult, progressResult] = await Promise.all([
-      supabase.from("goals").select("id, student_id, goal_number, goal_description, subject").eq("student_id", id).order("goal_number", { ascending: true }),
-      supabase.from("weekly_progress").select("id, student_id, goal_id, progress_notes, review_date, created_at, accommodations_used").eq("student_id", id).order("created_at", { ascending: true }),
-    ]);
-    if (requestId.current !== currentRequestId) return;
-    if (goalResult.error || progressResult.error) {
-      setError(goalResult.error?.message || progressResult.error?.message || "Unable to load this student's progress records.");
+    setGoals([]);
+    setReports([]);
+    try {
+      const [goalResult, progressResult] = await Promise.all([
+        supabase.from("goals").select("id, student_id, goal_number, goal_description, subject").eq("student_id", id).order("goal_number", { ascending: true }),
+        supabase.from("weekly_progress").select("id, student_id, goal_id, progress_notes, review_date, created_at, accommodations_used").eq("student_id", id).order("created_at", { ascending: true }),
+      ]);
+      if (requestId.current !== currentRequestId) return;
+      if (goalResult.error) throw goalResult.error;
+      if (progressResult.error) throw progressResult.error;
+      setGoals((goalResult.data || []) as Goal[]);
+      setReports((progressResult.data || []) as ProgressEntry[]);
+    } catch (loadError: any) {
+      if (requestId.current !== currentRequestId) return;
+      setError(loadError?.message || "Unable to load this student's progress records.");
+    } finally {
+      if (requestId.current === currentRequestId) setDetailsLoading(false);
     }
-    setGoals((goalResult.data || []) as Goal[]);
-    setReports((progressResult.data || []) as ProgressEntry[]);
-    setDetailsLoading(false);
   }, [supabase]);
 
   useEffect(() => {
@@ -90,7 +97,7 @@ export default function IEPProgressReportsPage() {
         {detailsLoading && <p style={{ color: "#64748b" }}>Loading goals and progress evidence…</p>}
         {error && <div role="alert" style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", padding: ".8rem 1rem", borderRadius: ".6rem", marginBottom: "1rem" }}>{error}</div>}
         {!loading && !students.length && <div style={{ background: "#fff", padding: "1.5rem", border: "1px dashed #cbd5e1", borderRadius: ".8rem", color: "#475569" }}>No active students are available to this account.</div>}
-        {selectedStudent && !detailsLoading && <IEPProgressReportCenter key={selectedStudent.id} student={selectedStudent} goals={goals} reports={reports} />}
+        {selectedStudent && !detailsLoading && !error && <IEPProgressReportCenter key={selectedStudent.id} student={selectedStudent} goals={goals} reports={reports} />}
         <p style={{ color: "#64748b", fontSize: ".74rem", lineHeight: 1.5 }}>Access to student records is controlled by the existing Supabase session and row-level security policies. Use fictional data until district approval, privacy review, and production security validation are complete.</p>
       </div>
     </main>
