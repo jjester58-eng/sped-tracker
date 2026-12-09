@@ -77,12 +77,12 @@ export function buildProgressReportDraft(
   lines.push("ADDITIONAL OBSERVATIONS");
   lines.push(`Entries not linked to an IEP goal: ${unlinked.length}`);
   unlinked.forEach((entry) => {
-    lines.push(`• ${formatDate(entryDate(entry))}: ${entry.progress_notes || entry.notes || "No narrative notes recorded."}`);
+    lines.push(`• ${formatDate(entryDate(entry))}: ${entry.progress_notes || "No narrative notes recorded."}`);
     lines.push(`  Supports documented: ${entry.accommodations_used?.trim() || "None recorded in this entry."}`);
   });
   lines.push(`Entries with a goal link unavailable in this report: ${unavailableGoal.length}`);
   unavailableGoal.forEach((entry) => {
-    lines.push(`• ${formatDate(entryDate(entry))}: ${entry.progress_notes || entry.notes || "No narrative notes recorded."}`);
+    lines.push(`• ${formatDate(entryDate(entry))}: ${entry.progress_notes || "No narrative notes recorded."}`);
     lines.push(`  Supports documented: ${entry.accommodations_used?.trim() || "None recorded in this entry."}`);
   });
   lines.push("");
