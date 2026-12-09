@@ -9,7 +9,6 @@ export type ReportEntry = {
   id: string;
   goal_id: string | null;
   progress_notes: string | null;
-  notes: string | null;
   review_date: string | null;
   created_at: string | null;
   accommodations_used: string | null;
@@ -65,7 +64,7 @@ export function buildProgressReportDraft(
       lines.push("No progress observations linked to this goal were found for the selected reporting period.");
     } else {
       evidence.forEach((entry) => {
-        lines.push(`• ${formatDate(entryDate(entry))}: ${entry.progress_notes || entry.notes || "No narrative notes recorded."}`);
+        lines.push(`• ${formatDate(entryDate(entry))}: ${entry.progress_notes || "No narrative notes recorded."}`);
         lines.push(`  Supports documented: ${entry.accommodations_used?.trim() || "None recorded in this entry."}`);
       });
     }
