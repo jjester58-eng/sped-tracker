@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { buildProgressReportDraft, filterProgressEntries, type ReportEntry, type ReportGoal, type ReportStudent } from "@/lib/iepProgressReport";
 
 type Goal = ReportGoal;
-type ProgressEntry = ReportEntry & { teacher_id: string | null; class_period: string | null };
+type ProgressEntry = ReportEntry;
 type Student = ReportStudent & { id: string };
 
 type Props = {
