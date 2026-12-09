@@ -707,7 +707,7 @@ export default function CaseManagerPage() {
                           No observations recorded yet
                         </h3>
                         <p style={{ margin: 0, color: "#64748b", fontSize: "0.88rem" }}>
-                          Entries submitted by teachers on the Teacher Input page will appear here with full timestamps.
+                          Progress entries submitted by authorized teachers, staff, and case managers appear here with recorded dates and supports.
                         </p>
                       </div>
                     ) : (
