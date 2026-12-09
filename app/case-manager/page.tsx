@@ -202,12 +202,6 @@ export default function CaseManagerPage() {
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
 
-  const resolveTeacherName = (teacherId: string | null) => {
-    if (!teacherId) return "Teacher / Staff";
-    const found = teachers.find((t) => t.id === teacherId || t.name === teacherId);
-    return found ? found.name : "Teacher";
-  };
-
   const formatTimestamp = (created_at: string | null, review_date: string | null) => {
     if (created_at) {
       const d = new Date(created_at);
@@ -744,20 +738,6 @@ export default function CaseManagerPage() {
                                 >
                                   {"Staff observation"}
                                 </span>
-                                {report.class_period && (
-                                  <span
-                                    style={{
-                                      backgroundColor: "#f1f5f9",
-                                      color: "#475569",
-                                      padding: "0.25rem 0.55rem",
-                                      borderRadius: "0.4rem",
-                                      fontSize: "0.75rem",
-                                      fontWeight: 600,
-                                    }}
-                                  >
-                                    Period {report.class_period}
-                                  </span>
-                                )}
                                 {report.goal_id && (
                                   <span
                                     style={{
