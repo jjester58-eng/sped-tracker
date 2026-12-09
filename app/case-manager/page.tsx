@@ -40,13 +40,9 @@ type TeacherReport = {
   student_id: string;
   goal_id: string | null;
   progress_notes: string | null;
-  notes: string | null;
   review_date: string | null;
   created_at: string | null;
-  teacher_id: string | null;
-  class_period: string | null;
   accommodations_used: string | null;
-  school_year: string | null;
 };
 
 export default function CaseManagerPage() {
@@ -185,7 +181,7 @@ export default function CaseManagerPage() {
         supabase
           .from("weekly_progress")
           .select(
-            "id, student_id, goal_id, progress_notes, notes, review_date, created_at, teacher_id, class_period, accommodations_used, school_year"
+            "id, student_id, goal_id, progress_notes, review_date, created_at, accommodations_used"
           )
           .eq("student_id", studentId)
           .order("created_at", { ascending: false }),
@@ -746,7 +742,7 @@ export default function CaseManagerPage() {
                                     fontWeight: 700,
                                   }}
                                 >
-                                  {resolveTeacherName(report.teacher_id)}
+                                  {"Staff observation"}
                                 </span>
                                 {report.class_period && (
                                   <span
@@ -802,7 +798,7 @@ export default function CaseManagerPage() {
                                 whiteSpace: "pre-wrap",
                               }}
                             >
-                              {report.progress_notes || report.notes || "No additional notes provided."}
+                              {report.progress_notes || "No additional notes provided."}
                             </div>
 
                             {report.accommodations_used && (
@@ -878,7 +874,7 @@ export default function CaseManagerPage() {
                                   <div style={{ color: "#0f172a", fontSize: "0.84rem", fontWeight: 700, marginTop: "0.2rem" }}>{accommodationCount} of {goalReports.length}</div>
                                 </div>
                               </div>
-                              {latest && <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "0.7rem", color: "#475569", fontSize: "0.82rem", lineHeight: 1.55 }}><strong style={{ color: "#334155" }}>Latest observation:</strong> {latest.progress_notes || latest.notes || "No notes recorded."}{latest.accommodations_used && <div style={{ marginTop: "0.35rem" }}><strong>Supports recorded:</strong> {latest.accommodations_used}</div>}</div>}
+                              {latest && <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "0.7rem", color: "#475569", fontSize: "0.82rem", lineHeight: 1.55 }}><strong style={{ color: "#334155" }}>Latest observation:</strong> {latest.progress_notes || "No notes recorded."}{latest.accommodations_used && <div style={{ marginTop: "0.35rem" }}><strong>Supports recorded:</strong> {latest.accommodations_used}</div>}</div>}
                               {goalReports.length === 0 && <p style={{ margin: 0, color: "#64748b", fontSize: "0.8rem" }}>No observations are linked to this goal yet. Select this goal in Guided Progress Documentation when entering the next observation.</p>}
                             </article>
                           );
