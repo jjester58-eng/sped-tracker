@@ -445,6 +445,27 @@ main, main[style], main[style*="background"] {
   .nav-submenu:focus-within > .nav-submenu-panel { display: block; }
 }
 /* Student Progress Input: readable controls on the light teacher workspace. */
+.iep-report-print-draft { display: none; }
+@media print {
+  @page { margin: 0.65in; }
+  body:has(.progress-report-page) { background: #fff !important; color: #111 !important; }
+  body:has(.progress-report-page) > nav { display: none !important; }
+  .progress-report-page { min-height: 0 !important; padding: 0 !important; background: #fff !important; color: #111 !important; }
+  .progress-report-page > div > a,
+  .progress-report-page > div > header,
+  .progress-report-page > div > p,
+  .iep-report-controls,
+  .iep-goal-summary,
+  .iep-progress-report-center button,
+  .iep-progress-report-center textarea,
+  .iep-report-disclaimer { display: none !important; }
+  .iep-progress-report-center { border: 0 !important; border-radius: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
+  .iep-progress-report-center h2,
+  .iep-progress-report-center p,
+  .iep-progress-report-center span { color: #111 !important; }
+  .iep-report-print-draft { display: block !important; margin: 1rem 0 0; padding: 0; border: 0; color: #111 !important; background: #fff !important; white-space: pre-wrap; overflow-wrap: anywhere; font: 10.5pt/1.5 Arial, sans-serif; }
+}
+
 .theme-teacher select,
 .theme-teacher input,
 .theme-teacher textarea {

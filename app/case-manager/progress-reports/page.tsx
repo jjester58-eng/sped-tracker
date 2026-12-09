@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSupabase } from "@/lib/useSupabase";
 import IEPProgressReportCenter from "@/app/components/IEPProgressReportCenter";
 
@@ -28,6 +28,7 @@ export default function IEPProgressReportsPage() {
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [error, setError] = useState("");
+  const requestId = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -50,12 +51,14 @@ export default function IEPProgressReportsPage() {
 
   const loadStudentData = useCallback(async (id: string) => {
     if (!id) return;
+    const currentRequestId = ++requestId.current;
     setDetailsLoading(true);
     setError("");
     const [goalResult, progressResult] = await Promise.all([
       supabase.from("goals").select("id, student_id, goal_number, goal_description, subject").eq("student_id", id).order("goal_number", { ascending: true }),
       supabase.from("weekly_progress").select("id, student_id, goal_id, progress_notes, notes, review_date, created_at, accommodations_used, teacher_id, class_period").eq("student_id", id).order("created_at", { ascending: true }),
     ]);
+    if (requestId.current !== currentRequestId) return;
     if (goalResult.error || progressResult.error) {
       setError(goalResult.error?.message || progressResult.error?.message || "Unable to load this student's progress records.");
     }
@@ -66,17 +69,18 @@ export default function IEPProgressReportsPage() {
 
   useEffect(() => {
     if (studentId) loadStudentData(studentId);
+    return () => { requestId.current += 1; };
   }, [studentId, loadStudentData]);
 
   const selectedStudent = students.find((student) => student.id === studentId);
 
   return (
-    <main style={{ minHeight: "100vh", background: "#f8fafc", padding: "2rem 1.25rem", color: "#0f172a" }}>
+    <main className="progress-report-page" style={{ minHeight: "100vh", background: "#f8fafc", padding: "2rem 1.25rem", color: "#0f172a" }}>
       <div style={{ maxWidth: "72rem", margin: "0 auto" }}>
         <a href="/case-manager" style={{ color: "#4338ca", fontSize: ".85rem", fontWeight: 700, textDecoration: "none" }}>← Back to Case Manager Workspace</a>
         <header style={{ margin: "1rem 0 1.35rem", background: "#fff", border: "1px solid #e2e8f0", borderRadius: "1rem", padding: "1.4rem" }}>
           <div style={{ color: "#4338ca", fontSize: ".72rem", fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase" }}>ElevatEd · Special Education</div>
-          <h1 style={{ margin: ".25rem 0", fontSize: "1.7rem", fontWeight: 850 }}>IEP Progress Reporting</h1>
+          <h1 style={{ color: "#0f172a", margin: ".25rem 0", fontSize: "1.7rem", fontWeight: 850 }}>IEP Progress Reporting</h1>
           <p style={{ margin: 0, color: "#475569", fontSize: ".9rem" }}>Review goal-linked evidence by reporting period and prepare an editable draft for case manager review.</p>
           <div style={{ marginTop: "1rem", maxWidth: "28rem" }}>
             <label htmlFor="report-student" style={{ display: "block", color: "#334155", fontSize: ".8rem", fontWeight: 700, marginBottom: ".35rem" }}>Select student</label>
