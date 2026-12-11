@@ -302,8 +302,14 @@ export default function CaseManagerPage() {
         </div>
 
         <DataEntryReleasePanel students={students.map((student) => ({ id: student.id, name: student.name }))} />
-        {selectedStudent && (
+        {selectedStudent && detailsLoading && (
+          <div role="status" style={{ background: "#fff", border: "1px solid #cbd5e1", borderRadius: "0.75rem", padding: "1rem", marginBottom: "1.5rem", color: "#475569" }}>
+            Loading this student's IEP goals and progress history. Documentation will be available when the records finish loading.
+          </div>
+        )}
+        {selectedStudent && !detailsLoading && !error && (
           <CaseManagerGuidedEntry
+            key={selectedStudent.id}
             student={selectedStudent}
             goals={goals}
             supabase={supabase}
