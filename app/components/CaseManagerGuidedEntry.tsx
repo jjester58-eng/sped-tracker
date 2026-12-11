@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 type Student = { id: string; name: string; school_id?: string | null };
 type Goal = { id: string; goal_number: number | null; goal_description: string; subject: string | null };
 type Teacher = { id: string; name: string };
@@ -7,6 +7,10 @@ const ACCOMMODATIONS = ["Extended time","Oral reading / read aloud","Frequent br
 const STARTERS = ["When presented with…","With the support of…","Student demonstrated progress by…","Student completed… with …% accuracy.","During this observation…","The student independently…","After using the accommodation…","Next step: …"];
 export default function CaseManagerGuidedEntry({student,goals,supabase,teachers,onSaved}:{student:Student;goals:Goal[];supabase:any;teachers:Teacher[];onSaved?:()=>Promise<void>|void}) {
  const [goalId,setGoalId]=useState(""),[teacher,setTeacher]=useState(""),[period,setPeriod]=useState(""),[subject,setSubject]=useState(""),[reviewDate,setReviewDate]=useState(new Date().toLocaleDateString("en-CA")),[measure,setMeasure]=useState(""),[result,setResult]=useState(""),[notes,setNotes]=useState(""),[accommodations,setAccommodations]=useState<string[]>([]),[saving,setSaving]=useState(false),[generating,setGenerating]=useState(false),[draft,setDraft]=useState(""),[message,setMessage]=useState("");
+ useEffect(()=>{
+  setGoalId("");setTeacher("");setPeriod("");setSubject("");setMeasure("");setResult("");setNotes("");setAccommodations([]);setDraft("");setMessage("");
+  setReviewDate(new Date().toLocaleDateString("en-CA"));
+ },[student.id]);
  const selectedGoal=useMemo(()=>goals.find(g=>g.id===goalId),[goals,goalId]);
  const toggle=(item:string)=>setAccommodations(p=>p.includes(item)?p.filter(x=>x!==item):[...p,item]);
  const insertStarter=(s:string)=>setNotes(p=>p?p.trimEnd()+" "+s:s);
