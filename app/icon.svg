@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-labelledby="title">
-<title id="title">ElevatEd circuit E with graduation cap</title>
+<title id="title">ElevatEd purple and charcoal circuit E with graduation cap</title>
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M18 70h32l22 20h27M18 110h50M18 150h32l22-20h27" stroke="#145b86" stroke-width="10"/>
-  <path d="M222 70h-32l-22 20h-27M222 110h-50M222 150h-32l-22-20h-27" stroke="#145b86" stroke-width="10"/>
-  <path d="M18 110h50M222 110h-50" stroke="#9acb35" stroke-width="10"/>
-  <circle cx="18" cy="70" r="13" fill="#f7f9fb" stroke="#145b86" stroke-width="9"/>
-  <circle cx="18" cy="110" r="13" fill="#f7f9fb" stroke="#9acb35" stroke-width="9"/>
-  <circle cx="18" cy="150" r="13" fill="#f7f9fb" stroke="#145b86" stroke-width="9"/>
-  <circle cx="222" cy="70" r="13" fill="#f7f9fb" stroke="#145b86" stroke-width="9"/>
-  <circle cx="222" cy="110" r="13" fill="#f7f9fb" stroke="#9acb35" stroke-width="9"/>
-  <circle cx="222" cy="150" r="13" fill="#f7f9fb" stroke="#145b86" stroke-width="9"/>
-  <circle cx="120" cy="110" r="61" fill="#f7f9fb" stroke="#145b86" stroke-width="9"/>
-  <circle cx="120" cy="110" r="51" stroke="#145b86" stroke-width="3"/>
+  <path d="M18 70h32l22 20h27M18 110h50M18 150h32l22-20h27" stroke="#34313D" stroke-width="10"/>
+  <path d="M222 70h-32l-22 20h-27M222 110h-50M222 150h-32l-22-20h-27" stroke="#34313D" stroke-width="10"/>
+  <path d="M18 110h50M222 110h-50" stroke="#8B5CF6" stroke-width="10"/>
+  <circle cx="18" cy="70" r="13" fill="#FFFFFF" stroke="#34313D" stroke-width="9"/>
+  <circle cx="18" cy="110" r="13" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="9"/>
+  <circle cx="18" cy="150" r="13" fill="#FFFFFF" stroke="#34313D" stroke-width="9"/>
+  <circle cx="222" cy="70" r="13" fill="#FFFFFF" stroke="#34313D" stroke-width="9"/>
+  <circle cx="222" cy="110" r="13" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="9"/>
+  <circle cx="222" cy="150" r="13" fill="#FFFFFF" stroke="#34313D" stroke-width="9"/>
+  <circle cx="120" cy="110" r="61" fill="#FFFFFF" stroke="#34313D" stroke-width="9"/>
+  <circle cx="120" cy="110" r="51" stroke="#8B5CF6" stroke-width="3"/>
 </g>
-<path d="M72 27 120 9l48 18-48 18z" fill="#9acb35"/>
-<path d="M88 34v16c18 12 46 12 64 0V34l-32 12z" fill="#9acb35"/>
-<path d="M166 28v22" stroke="#9acb35" stroke-width="4" stroke-linecap="round"/>
-<path d="M160 51h12l-6 13z" fill="#9acb35"/>
-<text x="120" y="137" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="82" font-weight="700" fill="#145b86">E</text>
+<path d="M72 27 120 9l48 18-48 18z" fill="#8B5CF6"/>
+<path d="M88 34v16c18 12 46 12 64 0V34l-32 12z" fill="#8B5CF6"/>
+<path d="M166 28v22" stroke="#8B5CF6" stroke-width="4" stroke-linecap="round"/>
+<path d="M160 51h12l-6 13z" fill="#8B5CF6"/>
+<text x="120" y="137" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="82" font-weight="700" fill="#34313D">E</text>
 </svg>
