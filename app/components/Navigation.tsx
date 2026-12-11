@@ -77,10 +77,11 @@ export default function Navigation() {
 
   const scheduling = ready && signedIn && enabledModules.has("scheduling");
   const inclusion = ready && signedIn && enabledModules.has("inclusion");
+  const brandMark = <img src="/elevated-mark.svg" alt="" aria-hidden="true" style={{ width: 38, height: 32, objectFit: "contain", display: "block" }} />;
 
   if (isPublic) {
     return <header className="site-nav"><div className="site-nav-inner">
-      <Link href="/" className="site-brand"><span className="site-brand-mark">✦</span><span>ElevatEd</span></Link>
+      <Link href="/" className="site-brand">{brandMark}<span>ElevatEd</span></Link>
       <nav className="site-nav-links" aria-label="Main navigation">
         <Link href="/products/students">Students</Link><Link href="/products/scheduling">Scheduling</Link><Link href="/products/inclusion">Inclusion</Link><Link href="/about">About</Link><Link href="/demo">Demo</Link><Link href="/login" className="site-login-link">Login <span aria-hidden="true">↗</span></Link>
       </nav>
@@ -91,8 +92,8 @@ export default function Navigation() {
     <nav className="nav">
       <div className="nav-inner" style={{ padding: "0.75rem 1.5rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
-          <Link href="/" className="nav-brand" style={{ textDecoration: "none" }}>
-            <span className="nav-logo" aria-hidden="true">✦</span>
+          <Link href="/" className="nav-brand" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.55rem" }}>
+            {brandMark}
             <span>ElevatEd</span>
           </Link>
           <div className="nav-links">
