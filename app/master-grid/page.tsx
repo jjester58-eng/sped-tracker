@@ -25,6 +25,29 @@ const button:CSSProperties={border:"1px solid #a98acb",borderRadius:8,background
 const label:CSSProperties={display:"grid",gap:5,fontSize:12,fontWeight:800,color:"#ded5e7"};
 const periodColor=(name:string)=>/^A Day/i.test(name)?"#294b70":/^B Day/i.test(name)?"#67436e":"#45594b";
 const typeLabel=(type:Entry["entry_type"])=>({teaching:"Teaching",conference:"Conference",plc:"PLC",off:"Off period"}[type]);
+const subjectFamily=(subject:string|null,department:string|null)=>{
+  const value=`${subject||""} ${department||""}`.toLowerCase();
+  if(/math|algebra|geometry|calculus|statistics|financial/.test(value))return "math";
+  if(/english|ela|reading|writing|language arts/.test(value))return "english";
+  if(/science|biology|chemistry|physics|environment/.test(value))return "science";
+  if(/history|social studies|geography|government|economics/.test(value))return "social";
+  if(/career|technical|cyber|computer|engineering|business|agriculture|health science/.test(value))return "cte";
+  if(/art|music|theatre|band|choir|dance/.test(value))return "arts";
+  if(/pe|physical education|athletics/.test(value))return "pe";
+  if(/spanish|french|language/.test(value))return "language";
+  return "other";
+};
+const subjectColors:Record<string,{background:string;border:string;color:string}>={
+  math:{background:"#f9dddd",border:"#d88b8b",color:"#762727"},
+  english:{background:"#dce9fb",border:"#8eafd9",color:"#254a7a"},
+  science:{background:"#dcefe1",border:"#8fbd9b",color:"#245b35"},
+  social:{background:"#f7ead1",border:"#d5b477",color:"#704817"},
+  cte:{background:"#e9ddf7",border:"#b69bd6",color:"#57377f"},
+  arts:{background:"#f6dfea",border:"#d49ab8",color:"#783453"},
+  pe:{background:"#d8eeec",border:"#8abdb7",color:"#205b56"},
+  language:{background:"#e1e6f5",border:"#a6b2d7",color:"#3e4f7f"},
+  other:{background:"#e8e7e9",border:"#b7b4ba",color:"#4c4950"}
+};
 
 function MasterGridContent(){
   const supabase=useSupabase();const router=useRouter();const searchParams=useSearchParams();const db=supabase as any;
@@ -218,6 +241,10 @@ function MasterGridContent(){
           {mode==="edit"&&<><button style={{...button,background:"transparent"}} onClick={discardDraft} disabled={!dirty||saving}>Discard</button><button style={{...button,background:"#397453"}} onClick={saveDraft} disabled={!dirty||saving}>{saving?"Saving…":"Save Changes"}</button><button style={button} onClick={()=>setAddOpen(v=>!v)}>＋ Add Section</button></>}
         </div>
       </div>
+      <div aria-label="Subject color legend" style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center",marginTop:14,fontSize:11,color:"#ded5e7"}}>
+        <strong style={{marginRight:3}}>Subject colors:</strong>
+        {([{key:"math",label:"Math"},{key:"english",label:"English / ELA"},{key:"science",label:"Science"},{key:"social",label:"Social Studies"},{key:"cte",label:"CTE"},{key:"arts",label:"Fine Arts"},{key:"pe",label:"PE"},{key:"language",label:"Languages"},{key:"other",label:"Other / non-teaching"}] as const).map(item=><span key={item.key} style={{display:"inline-flex",padding:"4px 8px",borderRadius:999,background:subjectColors[item.key].background,color:subjectColors[item.key].color,border:"1px solid "+subjectColors[item.key].border,fontWeight:800}}>{item.label}</span>)}
+      </div>
       {isABCampus&&!hasABPeriods&&<p style={{margin:"12px 0 0",padding:10,borderRadius:8,background:"#55442f",color:"#ffe4b8",fontSize:12}}>A/B periods are not fully configured for this campus yet. The grid is showing the current period records as stored.</p>}
       <div style={{overflowX:"auto",marginTop:16,border:"1px solid #5a5263",borderRadius:10}}>
         <table style={{width:"100%",minWidth:Math.max(980,gridPeriods.length*180+220),borderCollapse:"collapse",fontSize:12}}>
@@ -231,7 +258,7 @@ function MasterGridContent(){
               return <td key={period.id} onDragOver={event=>{if(mode==="edit")event.preventDefault();}} onDrop={event=>{if(mode!=="edit")return;event.preventDefault();const id=event.dataTransfer.getData("text/plain")||draggedId;if(id)moveEntry(id,teacher.id,period.id);}}
                 style={{padding:7,verticalAlign:"top",height:112,minWidth:170,background:mode==="edit"?"#332f3b":"#393541",borderBottom:"1px solid #514a5b",borderLeft:"1px solid #514a5b",outline:mode==="edit"?"1px dashed #746980":"none"}}>
                 {cell.map(entry=><div key={entry.id} draggable={mode==="edit"} onDragStart={event=>{setDraggedId(entry.id);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",entry.id);}} onDragEnd={()=>setDraggedId("")} onClick={()=>mode==="edit"&&setSelectedId(entry.id)}
-                  style={{padding:8,marginBottom:6,borderRadius:8,border:"1px solid "+(selectedId===entry.id?"#d5b6f0":"#726780"),background:selectedId===entry.id?"#554465":"#45404d",cursor:mode==="edit"?"grab":"default",opacity:removedIds.includes(entry.id)?.35:1}}>
+                  style={{padding:8,marginBottom:6,borderRadius:8,border:"1px solid "+(selectedId===entry.id?"#6d4a91":subjectColors[entry.entry_type==="teaching"?subjectFamily(entry.subject,entry.department):"other"].border),background:selectedId===entry.id?"#e8d9f5":subjectColors[entry.entry_type==="teaching"?subjectFamily(entry.subject,entry.department):"other"].background,color:subjectColors[entry.entry_type==="teaching"?subjectFamily(entry.subject,entry.department):"other"].color,cursor:mode==="edit"?"grab":"default",opacity:removedIds.includes(entry.id)?.35:1}}>
                   <strong style={{display:"block",color:"#fff",fontSize:12}}>{entry.course_name||typeLabel(entry.entry_type)}</strong>
                   {entry.course_offering_id&&courseOfferings.find(course=>course.id===entry.course_offering_id)?.course_code&&<span style={{display:"block",color:"#d6c3e8",fontSize:10}}>{courseOfferings.find(course=>course.id===entry.course_offering_id)?.course_code}</span>}
                   <span style={{display:"block",color:"#e4dce9",fontSize:10,marginTop:3}}>{entry.room||typeLabel(entry.entry_type)}{entry.capacity?" · "+entry.capacity+" seats":""}</span>
