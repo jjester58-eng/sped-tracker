@@ -1,0 +1,58 @@
+name: Scheduling validation
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "lib/scheduling/**"
+      - "tests/scheduling/**"
+      - "docs/scheduling/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/scheduling-tests.yml"
+  push:
+    branches:
+      - "feature/scheduling-skyward-ai"
+    paths:
+      - "app/**"
+      - "lib/scheduling/**"
+      - "tests/scheduling/**"
+      - "docs/scheduling/**"
+      - "tests/scheduling/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/scheduling-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scheduling-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run scheduling validation tests
+        run: npm run test:scheduling
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check
+        run: npx tsc --noEmit

@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { useSupabase } from "@/lib/useSupabase";
 import DataEntryReleasePanel from "@/app/components/DataEntryReleasePanel";
+import CaseManagerGuidedEntry from "@/app/components/CaseManagerGuidedEntry";
 
 type CaseManager = {
   id: string;
@@ -23,6 +24,7 @@ type Student = {
   case_manager?: string | null;
   status?: string | null;
   graduation_year?: number | null;
+  school_id?: string | null;
 };
 
 type Goal = {
@@ -38,13 +40,9 @@ type TeacherReport = {
   student_id: string;
   goal_id: string | null;
   progress_notes: string | null;
-  notes: string | null;
   review_date: string | null;
   created_at: string | null;
-  teacher_id: string | null;
-  class_period: string | null;
   accommodations_used: string | null;
-  school_year: string | null;
 };
 
 export default function CaseManagerPage() {
@@ -123,7 +121,7 @@ export default function CaseManagerPage() {
     try {
       const { data, error: studentErr } = await supabase
         .from("students")
-        .select("id, name, grade_level, case_manager, status, graduation_year, is_active")
+        .select("id, name, grade_level, case_manager, status, graduation_year, school_id, is_active")
         .order("name");
 
       if (studentErr) throw studentErr;
@@ -171,6 +169,8 @@ export default function CaseManagerPage() {
     setSelectedStudentId(studentId);
     setDetailsLoading(true);
     setError(null);
+    setGoals([]);
+    setReports([]);
 
     try {
       const [goalsRes, progressRes] = await Promise.all([
@@ -183,14 +183,14 @@ export default function CaseManagerPage() {
         supabase
           .from("weekly_progress")
           .select(
-            "id, student_id, goal_id, progress_notes, notes, review_date, created_at, teacher_id, class_period, accommodations_used, school_year"
+            "id, student_id, goal_id, progress_notes, review_date, created_at, accommodations_used"
           )
           .eq("student_id", studentId)
           .order("created_at", { ascending: false }),
       ]);
 
-      if (goalsRes.error) console.error("Goals error:", goalsRes.error);
-      if (progressRes.error) console.error("Progress error:", progressRes.error);
+      if (goalsRes.error) throw goalsRes.error;
+      if (progressRes.error) throw progressRes.error;
 
       setGoals((goalsRes.data ?? []) as Goal[]);
       setReports((progressRes.data ?? []) as TeacherReport[]);
@@ -203,12 +203,6 @@ export default function CaseManagerPage() {
   };
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
-
-  const resolveTeacherName = (teacherId: string | null) => {
-    if (!teacherId) return "Teacher / Staff";
-    const found = teachers.find((t) => t.id === teacherId || t.name === teacherId);
-    return found ? found.name : "Teacher";
-  };
 
   const formatTimestamp = (created_at: string | null, review_date: string | null) => {
     if (created_at) {
@@ -267,8 +261,8 @@ export default function CaseManagerPage() {
                 marginBottom: "0.4rem",
               }}
             >
-              <span>👁️</span>
-              <span>Case Manager & Admin View-Only Portal</span>
+              <span>🧭</span>
+              <span>Case Manager Workspace</span>
             </div>
             <h1
               style={{
@@ -281,7 +275,7 @@ export default function CaseManagerPage() {
               Caseload & Observation Log
             </h1>
             <p style={{ color: "#64748b", fontSize: "0.95rem", margin: "0.25rem 0 0" }}>
-              Review teacher observation feeds, timestamps, accommodations, and IEP goals.
+              Review student progress, document observations, track accommodations, and monitor IEP goals.
             </p>
           </div>
 
@@ -308,6 +302,21 @@ export default function CaseManagerPage() {
         </div>
 
         <DataEntryReleasePanel students={students.map((student) => ({ id: student.id, name: student.name }))} />
+        {selectedStudent && detailsLoading && (
+          <div role="status" style={{ background: "#fff", border: "1px solid #cbd5e1", borderRadius: "0.75rem", padding: "1rem", marginBottom: "1.5rem", color: "#475569" }}>
+            Loading this student's IEP goals and progress history. Documentation will be available when the records finish loading.
+          </div>
+        )}
+        {selectedStudent && !detailsLoading && !error && (
+          <CaseManagerGuidedEntry
+            key={selectedStudent.id}
+            student={selectedStudent}
+            goals={goals}
+            supabase={supabase}
+            teachers={teachers}
+            onSaved={() => handleSelectStudent(selectedStudent.id)}
+          />
+        )}
 
         <section
           aria-labelledby="sped-assistant-preview-title"
@@ -696,7 +705,7 @@ export default function CaseManagerPage() {
                           No observations recorded yet
                         </h3>
                         <p style={{ margin: 0, color: "#64748b", fontSize: "0.88rem" }}>
-                          Entries submitted by teachers on the Teacher Input page will appear here with full timestamps.
+                          Progress entries submitted by authorized teachers, staff, and case managers appear here with recorded dates and supports.
                         </p>
                       </div>
                     ) : (
@@ -735,20 +744,25 @@ export default function CaseManagerPage() {
                                     fontWeight: 700,
                                   }}
                                 >
-                                  {resolveTeacherName(report.teacher_id)}
+                                  {"Staff observation"}
                                 </span>
-                                {report.class_period && (
+                                {report.goal_id && (
                                   <span
                                     style={{
-                                      backgroundColor: "#f1f5f9",
-                                      color: "#475569",
+                                      backgroundColor: "#f3e8ff",
+                                      color: "#6b21a8",
                                       padding: "0.25rem 0.55rem",
                                       borderRadius: "0.4rem",
                                       fontSize: "0.75rem",
-                                      fontWeight: 600,
+                                      fontWeight: 700,
                                     }}
                                   >
-                                    Period {report.class_period}
+                                    {(() => {
+                                      const linkedGoal = goals.find((goal) => goal.id === report.goal_id);
+                                      return linkedGoal
+                                        ? `Goal #${linkedGoal.goal_number || "—"} · ${linkedGoal.subject || "IEP goal"}`
+                                        : "Linked IEP goal";
+                                    })()}
                                   </span>
                                 )}
                               </div>
@@ -772,7 +786,7 @@ export default function CaseManagerPage() {
                                 whiteSpace: "pre-wrap",
                               }}
                             >
-                              {report.progress_notes || report.notes || "No additional notes provided."}
+                              {report.progress_notes || "No additional notes provided."}
                             </div>
 
                             {report.accommodations_used && (
@@ -816,58 +830,44 @@ export default function CaseManagerPage() {
                 ) : (
                   <div>
                     {goals.length === 0 ? (
-                      <p style={{ textAlign: "center", color: "#94a3b8", padding: "3rem 0" }}>
-                        No IEP goals entered for this student.
-                      </p>
+                      <div style={{ textAlign: "center", color: "#64748b", padding: "2.5rem 1rem", background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "0.85rem" }}>
+                        <strong style={{ display: "block", color: "#334155", marginBottom: "0.35rem" }}>No IEP goals entered for this student.</strong>
+                        Goal-linked progress monitoring will appear here after goals are added to the student's record.
+                      </div>
                     ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                        {goals.map((goal, index) => (
-                          <div
-                            key={goal.id}
-                            style={{
-                              backgroundColor: "#f8fafc",
-                              borderRadius: "0.75rem",
-                              border: "1px solid #e2e8f0",
-                              padding: "1rem 1.25rem",
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                marginBottom: "0.4rem",
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: "0.82rem",
-                                  fontWeight: 700,
-                                  color: "#2563eb",
-                                }}
-                              >
-                                Goal #{goal.goal_number || index + 1}
-                              </span>
-                              {goal.subject && (
-                                <span
-                                  style={{
-                                    backgroundColor: "#e0f2fe",
-                                    color: "#0369a1",
-                                    padding: "0.2rem 0.5rem",
-                                    borderRadius: "999px",
-                                    fontSize: "0.72rem",
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  {goal.subject}
-                                </span>
-                              )}
-                            </div>
-                            <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155", lineHeight: "1.4" }}>
-                              {goal.goal_description}
-                            </p>
-                          </div>
-                        ))}
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                        {goals.map((goal, index) => {
+                          const goalReports = reports
+                            .filter((report) => report.goal_id === goal.id)
+                            .sort((a, b) => new Date(b.review_date || b.created_at || 0).getTime() - new Date(a.review_date || a.created_at || 0).getTime());
+                          const latest = goalReports[0];
+                          const accommodationCount = goalReports.filter((report) => Boolean(report.accommodations_used?.trim())).length;
+                          return (
+                            <article key={goal.id} style={{ backgroundColor: "#ffffff", borderRadius: "0.85rem", border: "1px solid #e2e8f0", padding: "1.1rem 1.25rem", boxShadow: "0 1px 2px rgba(0,0,0,0.03)" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.6rem", flexWrap: "wrap", marginBottom: "0.55rem" }}>
+                                <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "#1d4ed8" }}>Goal #{goal.goal_number || index + 1}</span>
+                                <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
+                                  {goal.subject && <span style={{ backgroundColor: "#e0f2fe", color: "#0369a1", padding: "0.2rem 0.55rem", borderRadius: "999px", fontSize: "0.72rem", fontWeight: 700 }}>{goal.subject}</span>}
+                                  <span style={{ background: goalReports.length ? "#dcfce7" : "#f1f5f9", color: goalReports.length ? "#166534" : "#475569", padding: "0.2rem 0.55rem", borderRadius: "999px", fontSize: "0.72rem", fontWeight: 700 }}>{goalReports.length} observation{goalReports.length === 1 ? "" : "s"}</span>
+                                </div>
+                              </div>
+                              <p style={{ margin: "0 0 0.8rem", fontSize: "0.92rem", color: "#334155", lineHeight: 1.5 }}>{goal.goal_description}</p>
+                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: "0.55rem", marginBottom: latest ? "0.8rem" : 0 }}>
+                                <div style={{ background: "#f8fafc", borderRadius: "0.55rem", padding: "0.6rem 0.7rem" }}>
+                                  <div style={{ color: "#64748b", fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase" }}>Most recent data</div>
+                                  <div style={{ color: "#0f172a", fontSize: "0.84rem", fontWeight: 700, marginTop: "0.2rem" }}>{latest ? formatTimestamp(latest.created_at, latest.review_date) : "No data yet"}</div>
+                                </div>
+                                <div style={{ background: "#f8fafc", borderRadius: "0.55rem", padding: "0.6rem 0.7rem" }}>
+                                  <div style={{ color: "#64748b", fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase" }}>Entries noting supports</div>
+                                  <div style={{ color: "#0f172a", fontSize: "0.84rem", fontWeight: 700, marginTop: "0.2rem" }}>{accommodationCount} of {goalReports.length}</div>
+                                </div>
+                              </div>
+                              {latest && <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "0.7rem", color: "#475569", fontSize: "0.82rem", lineHeight: 1.55 }}><strong style={{ color: "#334155" }}>Latest observation:</strong> {latest.progress_notes || "No notes recorded."}{latest.accommodations_used && <div style={{ marginTop: "0.35rem" }}><strong>Supports recorded:</strong> {latest.accommodations_used}</div>}</div>}
+                              {goalReports.length === 0 && <p style={{ margin: 0, color: "#64748b", fontSize: "0.8rem" }}>No observations are linked to this goal yet. Select this goal in Guided Progress Documentation when entering the next observation.</p>}
+                            </article>
+                          );
+                        })}
+                        {reports.some((report) => !report.goal_id) && <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.78rem" }}>{reports.filter((report) => !report.goal_id).length} observation(s) are not linked to a specific IEP goal. They remain available in the Teacher Observations tab.</p>}
                       </div>
                     )}
                   </div>

@@ -24,6 +24,31 @@ REVOKE INSERT (
   student_id
 ) ON TABLE public.weekly_progress FROM PUBLIC, anon, authenticated;
 
+-- Keep progress identity and attribution fields immutable through the Data API.
+-- Case managers/admins may correct narrative evidence, supports, dates, or the
+-- linked goal, but cannot reassign the student, campus, case manager, or author.
+REVOKE UPDATE ON TABLE public.weekly_progress FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE (
+  accommodations_used,
+  case_manager_id,
+  class_id,
+  created_at,
+  entered_by_id,
+  entered_by_user_id,
+  goal_id,
+  id,
+  progress_notes,
+  review_date,
+  school_id,
+  student_id
+) ON TABLE public.weekly_progress FROM PUBLIC, anon, authenticated;
+GRANT UPDATE (
+  goal_id,
+  progress_notes,
+  accommodations_used,
+  review_date
+) ON TABLE public.weekly_progress TO authenticated;
+
 -- Progress records are append-only for data-entry staff. Only a current
 -- school admin or the student's current case manager may correct a record.
 DROP POLICY IF EXISTS weekly_progress_update_own_or_case_manager ON public.weekly_progress;
@@ -43,6 +68,16 @@ WITH CHECK (
     WHERE s.id = weekly_progress.student_id
       AND s.school_id = weekly_progress.school_id
       AND s.case_manager_id = weekly_progress.case_manager_id
+  )
+  AND (
+    weekly_progress.goal_id IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM public.goals g
+      WHERE g.id = weekly_progress.goal_id
+        AND g.student_id = weekly_progress.student_id
+        AND g.school_id = weekly_progress.school_id
+    )
   )
 );
 

@@ -37,6 +37,7 @@ export default function AIAssistantsPage() {
   const [schoolId, setSchoolId] = useState("");
   const [schoolYear, setSchoolYear] = useState("2026-27");
   const [task, setTask] = useState("demand");
+  const [customQuestion, setCustomQuestion] = useState("");
   const [questionLoading, setQuestionLoading] = useState(false);
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -83,7 +84,13 @@ export default function AIAssistantsPage() {
       platformFlag || districtWide || allowedSchoolIds.has(school.id)
     ) as School[];
     setSchools(visibleSchools);
-    setSchoolId(current => current && visibleSchools.some(s => s.id === current) ? current : visibleSchools[0]?.id || "");
+    const params = new URLSearchParams(window.location.search);
+    const requestedSchoolId = params.get("schoolId");
+    const requestedYear = params.get("schoolYear");
+    if (requestedYear && YEARS.includes(requestedYear)) setSchoolYear(requestedYear);
+    setSchoolId(current => requestedSchoolId && visibleSchools.some(s => s.id === requestedSchoolId)
+      ? requestedSchoolId
+      : current && visibleSchools.some(s => s.id === current) ? current : visibleSchools[0]?.id || "");
 
     const effectiveDistrictIds = districtIds.length ? districtIds : Array.from(new Set(visibleSchools.map(s => s.district_id)));
     if (effectiveDistrictIds.length) {
@@ -169,7 +176,7 @@ export default function AIAssistantsPage() {
 
       let demandRows: DemandRow[] = [];
       try {
-        const raw = window.localStorage.getItem(`spedtracker-master-schedule-demand-${schoolYear}`);
+        const raw = window.localStorage.getItem(`spedtracker-master-schedule-demand-${schoolId}-${schoolYear}`);
         if (raw) demandRows = JSON.parse(raw);
       } catch {
         demandRows = [];
@@ -184,6 +191,7 @@ export default function AIAssistantsPage() {
           schoolId,
           schoolYear,
           questionKey: task,
+          question: customQuestion.trim(),
           demandRows: demandRows.slice(0, 100),
         }),
       });
@@ -259,6 +267,10 @@ export default function AIAssistantsPage() {
           </label>
         </div>
         <p style={styles.taskDescription}>{TASKS.find(t => t.id === task)?.description}</p>
+        <label style={styles.label}>Ask a scheduling question
+          <textarea value={customQuestion} onChange={e => setCustomQuestion(e.target.value)} maxLength={500} placeholder="Example: What staffing gaps should we resolve before building student schedules?" style={{ ...styles.input, minHeight: 92, resize: "vertical" }} />
+        </label>
+        <p style={{ ...styles.taskDescription, marginTop: 6 }}>Use aggregate scheduling information only. Do not include student names, IDs, contact details, or IEP information.</p>
         {!schools.length && <div style={styles.warning}>No campus is currently available to this account. Ask a district administrator to verify your membership.</div>}
         {selectedSchool && !scheduleReady && <div style={styles.notice}>
           <strong>Not enabled yet.</strong> The Schedule Assistant requires the district AI module, documented district approval for this assistant, an approved model, and the global AI switch. It remains disabled until all checks pass.

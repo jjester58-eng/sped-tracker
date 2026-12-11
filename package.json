@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:scheduling": "node --test tests/scheduling/*.test.mjs",
+    "test:progress-reports": "node --test tests/progress-report.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",
