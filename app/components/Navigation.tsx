@@ -80,7 +80,7 @@ export default function Navigation() {
 
   if (isPublic) {
     return <header className="site-nav"><div className="site-nav-inner">
-      <Link href="/" className="site-brand"><span className="site-brand-mark">✦</span><span>ElevatEd</span></Link>
+      <Link href="/" className="site-brand"><img src="/elevated-mark.svg" alt="" width="38" height="38" className="brand-logo" /><span>ElevatEd</span></Link>
       <nav className="site-nav-links" aria-label="Main navigation">
         <Link href="/products/students">Students</Link><Link href="/products/scheduling">Scheduling</Link><Link href="/products/inclusion">Inclusion</Link><Link href="/about">About</Link><Link href="/demo">Demo</Link><Link href="/login" className="site-login-link">Login <span aria-hidden="true">↗</span></Link>
       </nav>
@@ -92,7 +92,7 @@ export default function Navigation() {
       <div className="nav-inner" style={{ padding: "0.75rem 1.5rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
           <Link href="/" className="nav-brand" style={{ textDecoration: "none" }}>
-            <span className="nav-logo" aria-hidden="true">✦</span>
+            <img src="/elevated-mark.svg" alt="" width="38" height="38" className="brand-logo" />
             <span>ElevatEd</span>
           </Link>
           <div className="nav-links">
