@@ -103,8 +103,8 @@ export default function Navigation() {
                   <div className="nav-submenu">
                     <span className="nav-menu-item nav-submenu-trigger" tabIndex={0}>Scheduler <span aria-hidden="true">›</span></span>
                     <div className="nav-submenu-panel">
-                      <Link href="/master-grid" className="nav-menu-item">Administrator Master Schedule Grid</Link>
-                      <Link href="/master-schedule" className="nav-menu-item">Schedule Planning &amp; Course Demand</Link>
+                      <Link href="/master-schedule" className="nav-menu-item">Master Schedule · Color-Coded View</Link>
+                      <Link href="/master-grid" className="nav-menu-item">Administrator Master Schedule Grid · Edit</Link>
                       <Link href="/student-scheduler" className="nav-menu-item">Student Scheduler</Link>
                       <Link href="/course-requests" className="nav-menu-item">Student Course Requests</Link>
                     </div>
