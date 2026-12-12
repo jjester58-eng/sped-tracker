@@ -256,9 +256,15 @@ ALTER TABLE public.district_invitations         VALIDATE CONSTRAINT district_inv
 --   the same child to the same parent that contains both the reference pair and
 --   the tenant pair. Column order in the key definition does not matter; the
 --   pairing does.
---   N1  If the child's binding tenant column is nullable and no satisfying key
---       is MATCH FULL, MATCH SIMPLE skips the key when that column is NULL, so
---       the binding is reported.
+--   N1  A binding counts only if the satisfying key is actually enforced for
+--       every row whose reference column is non-NULL. Under MATCH SIMPLE (the
+--       default) PostgreSQL skips the WHOLE key when ANY of its columns is
+--       NULL, so every column of the key other than the reference column
+--       itself (the tenant column and any extra column) must be NOT NULL.
+--       MATCH FULL is accepted as is: it rejects a row unless all key columns
+--       are NULL or all are non-NULL, so a row with a non-NULL reference must
+--       carry every key column and the key is checked. (MATCH PARTIAL is not
+--       implemented by PostgreSQL.) Otherwise the binding is reported.
 --   T1  A uuid column whose name looks like a tenant reference (campus,
 --       school, district or tenant ... _id) but is not school_id/district_id
 --       and is in no foreign key is reported: an unrecognised tenant column
@@ -279,7 +285,7 @@ AS $fn$
      'untenanted child references a tenant-scoped table',
      'Per-user UI preference with no tenant column of its own; not used for authorization. Restricting it is tracked as R4-08.'),
     ('public.district_invitations', 'membership_id', 'public.user_memberships',
-     'nullable child tenant column: MATCH SIMPLE skips the binding when it is NULL',
+     'nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL',
      'District-level invitations have no campus (school_id NULL). Every row is still bound to its district by district_invitations_membership_district_fkey; campus invitations are bound by district_invitations_membership_school_fkey.')
 $fn$;
 
@@ -418,7 +424,11 @@ AS $fn$
                JOIN tcol pta ON pta.rel = q.prel AND pta.tname = q.tname AND pta.attnum = r2.pk
               WHERE r1.crel = q.crel AND r1.prel = q.prel AND r1.valid
                 AND r1.ck = q.ck AND r1.pk = q.pk
-                AND (r1.matchtype = 'f' OR cta.attnotnull)
+                -- N1: MATCH FULL, or every other column of this key NOT NULL.
+                AND (r1.matchtype = 'f' OR NOT EXISTS (
+                       SELECT 1 FROM pairs r3
+                         JOIN pg_catalog.pg_attribute a3 ON a3.attrelid = r3.crel AND a3.attnum = r3.ck
+                        WHERE r3.con = r1.con AND r3.ck <> q.ck AND NOT a3.attnotnull))
            ) AS bound_not_null
       FROM requirements q
      WHERE q.problem IS NULL
@@ -431,7 +441,7 @@ AS $fn$
     SELECT crel, cname, prel, tname,
            CASE WHEN NOT bound
                 THEN 'no validated foreign key binds the reference to its tenant column'
-                ELSE 'nullable child tenant column: MATCH SIMPLE skips the binding when it is NULL'
+                ELSE 'nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL'
            END
       FROM binding_checks
      WHERE NOT bound OR NOT bound_not_null
