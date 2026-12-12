@@ -25,9 +25,11 @@
 -- and resolve them beforehand with docs/security/R5A_REFERENCE_PREFLIGHT.sql
 -- (read-only).
 --
--- Out of scope here (deliberately): user_profiles.active_school_id (a per-user
+-- Not bound here (deliberately): user_profiles.active_school_id (a per-user
 -- preference with no tenant column of its own, tracked as R4-08) and
 -- membership_audit_events (an append-only log with no foreign keys by design).
+-- The first is a reviewed exception in private.tenant_reference_exceptions();
+-- the second has no foreign keys, so the guard has nothing to check.
 
 DO $precheck$
 DECLARE
@@ -220,66 +222,259 @@ ALTER TABLE public.district_ai_usage            VALIDATE CONSTRAINT district_ai_
 ALTER TABLE public.district_invitations         VALIDATE CONSTRAINT district_invitations_membership_district_fkey;
 ALTER TABLE public.district_invitations         VALIDATE CONSTRAINT district_invitations_membership_school_fkey;
 
--- Catalog check: every single-column foreign key in public whose child table
--- and parent table share a tenant column (school_id, or district_id; schools
--- counts as carrying district_id) must also be covered by a foreign key on the
--- same child and parent that includes that tenant column. Returns the
--- references that are not. Used by the guard below and by the regression
--- suite, so a reference added later without a tenant binding is caught.
-CREATE OR REPLACE FUNCTION private.unbound_tenant_references()
-RETURNS TABLE (child text, col text, parent text, tenant_col text)
+-- Tenant-reference catalog guard (R5A.1: F1 + F2).
+--
+-- Tenant columns are recognised by name only: school_id (campus) and
+-- district_id (district). public.schools (id = a campus, plus district_id) and
+-- public.districts (id = a district) are the tenant roots. Every schema except
+-- pg_* and information_schema is scanned, so Supabase-managed schemas (auth,
+-- storage, ...) are included; they carry no tenant columns and produce no rows.
+--
+-- The guard reads each foreign key as its actual (child column -> parent
+-- column) pairs, from unnest(conkey, confkey), for keys of any arity. Rules:
+--
+--   M1  A child tenant column must map to the same-named tenant column of a
+--       non-root parent, or to schools.id / schools.district_id /
+--       districts.id when the parent is a root. Anything else is reported.
+--   M2  A non-tenant child column must not map onto a parent tenant column.
+--
+--   For every reference pair (child column -> parent column) into a tenant-
+--   scoped parent, the required tenant bindings are:
+--   B1  campus-scoped child -> campus-scoped parent: school_id -> school_id,
+--       plus district_id -> district_id when both tables carry district_id.
+--   B2  district-scoped child (district_id, no school_id) -> campus-scoped
+--       parent: district_id -> district_id, which requires the parent to carry
+--       district_id; otherwise the reference cannot be bound and is reported.
+--   B3  any child -> district-scoped parent: district_id -> district_id; a
+--       child without district_id cannot be bound and is reported.
+--   B4  child.school_id -> schools.id: district_id -> district_id when the
+--       child also carries district_id. child.district_id -> districts.id
+--       needs nothing further. Any other column into a root is reported.
+--   B5  An untenanted child (neither column) referencing a tenant-scoped
+--       table or root is reported.
+--   Each required binding must be satisfied by ONE validated foreign key from
+--   the same child to the same parent that contains both the reference pair and
+--   the tenant pair. Column order in the key definition does not matter; the
+--   pairing does.
+--   N1  If the child's binding tenant column is nullable and no satisfying key
+--       is MATCH FULL, MATCH SIMPLE skips the key when that column is NULL, so
+--       the binding is reported.
+--   T1  A uuid column whose name looks like a tenant reference (campus,
+--       school, district or tenant ... _id) but is not school_id/district_id
+--       and is in no foreign key is reported: an unrecognised tenant column
+--       must not make a table look untenanted.
+--
+-- Reviewed exceptions live in private.tenant_reference_exceptions(). Each must
+-- match a reported row exactly (child, column, parent, problem); the suite
+-- asserts every exception is still needed.
+
+CREATE OR REPLACE FUNCTION private.tenant_reference_exceptions()
+RETURNS TABLE (child text, col text, parent text, problem text, reason text)
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $fn$
+  VALUES
+    ('public.user_profiles', 'active_school_id', 'public.schools',
+     'untenanted child references a tenant-scoped table',
+     'Per-user UI preference with no tenant column of its own; not used for authorization. Restricting it is tracked as R4-08.'),
+    ('public.district_invitations', 'membership_id', 'public.user_memberships',
+     'nullable child tenant column: MATCH SIMPLE skips the binding when it is NULL',
+     'District-level invitations have no campus (school_id NULL). Every row is still bound to its district by district_invitations_membership_district_fkey; campus invitations are bound by district_invitations_membership_school_fkey.')
+$fn$;
+
+REVOKE ALL ON FUNCTION private.tenant_reference_exceptions() FROM PUBLIC;
+
+CREATE FUNCTION private.unbound_tenant_references(p_apply_exceptions boolean DEFAULT true)
+RETURNS TABLE (child text, col text, parent text, tenant_col text, problem text)
 LANGUAGE sql
 STABLE
 SET search_path = ''
 AS $fn$
-  WITH single_fk AS (
-    SELECT c.conrelid, c.confrelid, a.attname AS col
-      FROM pg_catalog.pg_constraint c
-      JOIN pg_catalog.pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-     WHERE c.contype = 'f'
-       AND c.connamespace = 'public'::regnamespace
-       AND c.confrelid IN (SELECT oid FROM pg_catalog.pg_class WHERE relnamespace = 'public'::regnamespace)
-       AND cardinality(c.conkey) = 1
+  WITH scanned_rel AS (
+    SELECT c.oid
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relkind IN ('r', 'p')
+       AND n.nspname !~ '^pg_'
+       AND n.nspname <> 'information_schema'
   ),
-  tenant_cols AS (
-    SELECT a.attrelid, a.attname
+  tcol AS (   -- tenant columns of every scanned table
+    SELECT a.attrelid AS rel, a.attnum, a.attname::text AS tname, a.attnotnull
       FROM pg_catalog.pg_attribute a
-     WHERE a.attname IN ('school_id', 'district_id') AND a.attnum > 0 AND NOT a.attisdropped
+     WHERE a.attrelid IN (SELECT oid FROM scanned_rel)
+       AND a.attname IN ('school_id', 'district_id')
+       AND a.attnum > 0 AND NOT a.attisdropped
   ),
-  shared AS (
-    SELECT f.conrelid, f.confrelid, f.col, t.attname AS tenant_col
-      FROM single_fk f
-      JOIN tenant_cols t ON t.attrelid = f.conrelid
-     WHERE t.attname <> f.col
-       AND EXISTS (SELECT 1 FROM tenant_cols p WHERE p.attrelid = f.confrelid AND p.attname = t.attname)
+  roots AS (
+    SELECT to_regclass('public.schools')::oid AS rel, 'schools'::text AS kind
+    UNION ALL
+    SELECT to_regclass('public.districts')::oid, 'districts'
+  ),
+  scope AS (  -- tenant scope of a table
+    SELECT r.oid AS rel,
+           EXISTS (SELECT 1 FROM tcol t WHERE t.rel = r.oid AND t.tname = 'school_id')   AS has_school,
+           EXISTS (SELECT 1 FROM tcol t WHERE t.rel = r.oid AND t.tname = 'district_id') AS has_district,
+           (SELECT kind FROM roots WHERE roots.rel = r.oid)                              AS root_kind
+      FROM scanned_rel r
+  ),
+  pairs AS (  -- one row per (child column -> parent column) pair of every FK
+    SELECT k.oid AS con, k.conrelid AS crel, k.confrelid AS prel, k.convalidated AS valid,
+           k.confmatchtype AS matchtype, u.ck, u.pk,
+           ca.attname::text AS cname, pa.attname::text AS pname
+      FROM pg_catalog.pg_constraint k
+      CROSS JOIN LATERAL unnest(k.conkey, k.confkey) AS u(ck, pk)
+      JOIN pg_catalog.pg_attribute ca ON ca.attrelid = k.conrelid  AND ca.attnum = u.ck
+      JOIN pg_catalog.pg_attribute pa ON pa.attrelid = k.confrelid AND pa.attnum = u.pk
+     WHERE k.contype = 'f'
+       AND (k.conrelid IN (SELECT oid FROM scanned_rel) OR k.confrelid IN (SELECT oid FROM scanned_rel))
+  ),
+  p AS (      -- pairs annotated with scopes
+    SELECT x.*,
+           ct.tname AS c_tenant,                          -- child column is a tenant column?
+           pt.tname AS p_tenant,                          -- parent column is a tenant column?
+           cs.has_school AS c_school, cs.has_district AS c_district, cs.root_kind AS c_root,
+           ps.has_school AS p_school, ps.has_district AS p_district, ps.root_kind AS p_root,
+           (ps.has_school OR ps.has_district OR ps.root_kind IS NOT NULL) AS p_tenanted
+      FROM pairs x
+      LEFT JOIN tcol ct ON ct.rel = x.crel AND ct.attnum = x.ck
+      LEFT JOIN tcol pt ON pt.rel = x.prel AND pt.attnum = x.pk
+      LEFT JOIN scope cs ON cs.rel = x.crel
+      LEFT JOIN scope ps ON ps.rel = x.prel
+  ),
+  mapping_problems AS (
+    -- M1: tenant column mapped to the wrong parent column
+    SELECT crel, cname, prel, c_tenant AS tname,
+           'tenant column mapped to the wrong parent column (' || cname || ' -> ' || pname || ')' AS problem
+      FROM p
+     WHERE c_tenant IS NOT NULL
+       AND NOT (
+             (p_root = 'schools'   AND ((c_tenant = 'school_id' AND pname = 'id') OR (c_tenant = 'district_id' AND pname = 'district_id')))
+          OR (p_root = 'districts' AND c_tenant = 'district_id' AND pname = 'id')
+          OR (p_root IS NULL AND p_tenant = c_tenant)
+       )
+    UNION ALL
+    -- M2: non-tenant column mapped onto a parent tenant column
+    SELECT crel, cname, prel, p_tenant,
+           'non-tenant column mapped onto a parent tenant column (' || cname || ' -> ' || pname || ')'
+      FROM p
+     WHERE c_tenant IS NULL AND p_tenant IS NOT NULL AND p_root IS NULL
+  ),
+  refs AS (   -- distinct reference pairs into a tenant-scoped parent
+    SELECT DISTINCT crel, prel, ck, pk, cname, pname, c_tenant,
+           c_school, c_district, p_school, p_district, p_root
+      FROM p
+     WHERE p_tenanted
+       AND (c_tenant IS NULL OR (p_root = 'schools' AND c_tenant = 'school_id' AND pname = 'id'))
+  ),
+  requirements AS (
+    -- B5: untenanted child
+    SELECT crel, ck, prel, pk, cname, NULL::text AS tname,
+           'untenanted child references a tenant-scoped table' AS problem
+      FROM refs WHERE NOT c_school AND NOT c_district
+    UNION ALL
+    -- B4: a non-tenant column into a root
+    SELECT crel, ck, prel, pk, cname, NULL, 'non-tenant column references a tenant root table'
+      FROM refs WHERE p_root IS NOT NULL AND c_tenant IS NULL AND (c_school OR c_district)
+    UNION ALL
+    -- B4: child.school_id -> schools.id, bind district when the child has one
+    SELECT crel, ck, prel, pk, cname, 'district_id', NULL
+      FROM refs WHERE p_root = 'schools' AND c_tenant = 'school_id' AND c_district
+    UNION ALL
+    -- B1: campus child -> campus parent
+    SELECT crel, ck, prel, pk, cname, 'school_id', NULL
+      FROM refs WHERE p_root IS NULL AND c_tenant IS NULL AND p_school AND c_school
+    UNION ALL
+    -- B1/B2/B3: district binding wherever both sides carry district_id
+    SELECT crel, ck, prel, pk, cname, 'district_id', NULL
+      FROM refs WHERE p_root IS NULL AND c_tenant IS NULL AND p_district AND c_district
+    UNION ALL
+    -- B2: district-scoped child -> campus parent without district_id
+    SELECT crel, ck, prel, pk, cname, NULL,
+           'district-scoped child references a campus-scoped table that has no district_id to bind'
+      FROM refs WHERE p_root IS NULL AND c_tenant IS NULL AND p_school AND NOT c_school AND c_district AND NOT p_district
+    UNION ALL
+    -- B3: child without district_id -> district-scoped parent
+    SELECT crel, ck, prel, pk, cname, NULL,
+           'child without district_id references a district-scoped table'
+      FROM refs WHERE p_root IS NULL AND c_tenant IS NULL AND p_district AND NOT p_school AND NOT c_district AND (c_school)
+  ),
+  binding_checks AS (
+    SELECT q.*,
+           EXISTS (
+             SELECT 1 FROM pairs r1
+               JOIN pairs r2 ON r2.con = r1.con
+               JOIN tcol cta ON cta.rel = q.crel AND cta.tname = q.tname AND cta.attnum = r2.ck
+               JOIN tcol pta ON pta.rel = q.prel AND pta.tname = q.tname AND pta.attnum = r2.pk
+              WHERE r1.crel = q.crel AND r1.prel = q.prel AND r1.valid
+                AND r1.ck = q.ck AND r1.pk = q.pk
+           ) AS bound,
+           EXISTS (
+             SELECT 1 FROM pairs r1
+               JOIN pairs r2 ON r2.con = r1.con
+               JOIN tcol cta ON cta.rel = q.crel AND cta.tname = q.tname AND cta.attnum = r2.ck
+               JOIN tcol pta ON pta.rel = q.prel AND pta.tname = q.tname AND pta.attnum = r2.pk
+              WHERE r1.crel = q.crel AND r1.prel = q.prel AND r1.valid
+                AND r1.ck = q.ck AND r1.pk = q.pk
+                AND (r1.matchtype = 'f' OR cta.attnotnull)
+           ) AS bound_not_null
+      FROM requirements q
+     WHERE q.problem IS NULL
+  ),
+  problems AS (
+    SELECT crel, cname, prel, tname, problem FROM mapping_problems
+    UNION ALL
+    SELECT crel, cname, prel, tname, problem FROM requirements WHERE problem IS NOT NULL
+    UNION ALL
+    SELECT crel, cname, prel, tname,
+           CASE WHEN NOT bound
+                THEN 'no validated foreign key binds the reference to its tenant column'
+                ELSE 'nullable child tenant column: MATCH SIMPLE skips the binding when it is NULL'
+           END
+      FROM binding_checks
+     WHERE NOT bound OR NOT bound_not_null
+    UNION ALL
+    -- T1: unrecognised tenant-like uuid column with no foreign key
+    SELECT a.attrelid, a.attname::text, NULL::oid, NULL::text,
+           'tenant-like column is not school_id/district_id and has no foreign key'
+      FROM pg_catalog.pg_attribute a
+     WHERE a.attrelid IN (SELECT oid FROM scanned_rel)
+       AND a.attnum > 0 AND NOT a.attisdropped
+       AND a.atttypid = 'uuid'::regtype
+       AND a.attname ~ '(campus|school|district|tenant)'
+       AND a.attname ~ '_id$'
+       AND a.attname NOT IN ('school_id', 'district_id')
+       AND NOT EXISTS (SELECT 1 FROM pairs x WHERE x.crel = a.attrelid AND x.ck = a.attnum)
+  ),
+  reported AS (
+    SELECT DISTINCT crel::regclass::text AS child, cname AS col,
+           CASE WHEN prel IS NULL THEN NULL ELSE prel::regclass::text END AS parent,
+           tname AS tenant_col, problem
+      FROM problems
   )
-  SELECT s.conrelid::regclass::text, s.col, s.confrelid::regclass::text, s.tenant_col
-    FROM shared s
-   WHERE NOT EXISTS (
-     SELECT 1
-       FROM pg_catalog.pg_constraint k
-      WHERE k.contype = 'f'
-        AND k.conrelid = s.conrelid
-        AND k.confrelid = s.confrelid
-        AND k.convalidated
-        AND (SELECT array_agg(a.attname) FROM pg_catalog.pg_attribute a
-              WHERE a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey))
-            @> ARRAY[s.col, s.tenant_col]::name[]
-   );
+  SELECT r.child, r.col, r.parent, r.tenant_col, r.problem
+    FROM reported r
+   WHERE NOT (p_apply_exceptions AND EXISTS (
+           SELECT 1 FROM private.tenant_reference_exceptions() e
+            WHERE e.child = r.child AND e.col = r.col
+              AND e.parent IS NOT DISTINCT FROM r.parent AND e.problem = r.problem))
+   ORDER BY 1, 2, 3, 5;
 $fn$;
 
-REVOKE ALL ON FUNCTION private.unbound_tenant_references() FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.unbound_tenant_references(boolean) FROM PUBLIC;
 
--- Guard: the migration fails if any tenant-implying reference is still unbound.
+-- Guard: the migration fails if any tenant-implying reference is unbound,
+-- mis-mapped or otherwise reported (after the reviewed exceptions).
 DO $guard$
 DECLARE
   v_unbound text;
 BEGIN
-  SELECT string_agg(format('%s(%s) -> %s', fk.child, fk.col, fk.parent), ', ' ORDER BY fk.child, fk.col)
+  SELECT string_agg(format('%s.%s -> %s: %s', fk.child, fk.col, coalesce(fk.parent, '-'), fk.problem), '; '
+                    ORDER BY fk.child, fk.col)
     INTO v_unbound
     FROM private.unbound_tenant_references() fk;
   IF v_unbound IS NOT NULL THEN
-    RAISE EXCEPTION 'R4-02: unbound tenant references remain: %', v_unbound;
+    RAISE EXCEPTION 'R4-02: tenant reference guard failed: %', v_unbound;
   END IF;
 END
 $guard$;
