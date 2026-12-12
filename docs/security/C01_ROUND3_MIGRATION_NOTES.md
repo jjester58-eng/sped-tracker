@@ -20,6 +20,14 @@ insert. They cannot be used to move records (school_id is immutable) and reads
 of the referenced row remain under RLS, so they are integrity gaps, listed for a
 follow-up.
 
+> **Corrected after Round 4 (R4-01, R4-02).** This inventory missed
+> `graduation_requirements` (tenant only through its plan), and calling the
+> unbound references "integrity only" was wrong: they let one district's deletes
+> cascade into, null out, or be blocked by another district's rows, and let a
+> dual-district admin move a graduation requirement between districts. Round 5A
+> binds every reference in the "Unbound" column below; see
+> `R5A_MIGRATION_NOTES.md`.
+
 | Table | Tenancy columns | Bound references | Unbound references |
 | --- | --- | --- | --- |
 | case_managers | school_id | user_id (district member, N-2) | none |
@@ -140,8 +148,9 @@ fails unless the named suite then fails.
   what moves with the student, audit) before the next campus rollover.
 - **Invitation delivery and UI** do not exist; invitations are created by SQL
   or PostgREST today.
-- **Unbound references** in the inventory (section 1) allow cross-campus
-  references on insert; integrity only, no movement or read exposure observed.
+- **Unbound references** in the inventory (section 1): resolved in Round 5A
+  (R4-01, R4-02). The original "integrity only" assessment was wrong; see the
+  correction in section 1.
 - **Platform admins can still provision memberships directly** (district
   bootstrap) and bypass the invitation flow; consider requiring invitations for
   them too once an onboarding screen exists.
