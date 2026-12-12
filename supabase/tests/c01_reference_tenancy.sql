@@ -1,0 +1,491 @@
+-- R4-01 / R4-02 regression tests: every tenant-implying reference stays inside
+-- its tenant, on INSERT and UPDATE, for authenticated users and service_role,
+-- and deletes in one district can never reach, rewrite or be blocked by rows
+-- of another district.
+--
+-- Fictional districts, campuses, people and students only. Run with psql on a
+-- disposable local database after a clean migration rebuild. Everything rolls
+-- back. Never run this file against a hosted project.
+--
+-- Every denial is matched to the exact constraint (or trigger message) that is
+-- supposed to refuse it, so a test cannot pass because some unrelated control
+-- happened to fire first.
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- Helpers (session-local)
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.id(p_type text, p_campus text)
+RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$
+  SELECT ('e5' || p_type || '0000-0000-4000-8000-0000000000' || p_campus)::uuid
+$f$;
+
+-- The statement must be refused by the named foreign key, and by nothing else.
+CREATE FUNCTION pg_temp.expect_fk(p_label text, p_sql text, p_constraint text)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE n bigint;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION WHEN foreign_key_violation THEN
+    IF SQLERRM NOT LIKE '%"' || p_constraint || '"%' THEN
+      RAISE EXCEPTION 'C01 FAIL: % was refused by the wrong key: %', p_label, SQLERRM;
+    END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'C01 FAIL: % was allowed (% rows)', p_label, n;
+END $f$;
+
+-- The statement must be refused with insufficient_privilege and a message like p_like.
+CREATE FUNCTION pg_temp.expect_denied(p_label text, p_sql text, p_like text)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE n bigint;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE p_like THEN
+      RAISE EXCEPTION 'C01 FAIL: % was denied by the wrong control: %', p_label, SQLERRM;
+    END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'C01 FAIL: % was allowed (% rows)', p_label, n;
+END $f$;
+
+CREATE FUNCTION pg_temp.expect_rows(p_label text, p_sql text, p_expected bigint)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE n bigint;
+BEGIN
+  EXECUTE p_sql;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> p_expected THEN
+    RAISE EXCEPTION 'C01 FAIL: % affected % rows; expected %', p_label, n, p_expected;
+  END IF;
+END $f$;
+
+CREATE FUNCTION pg_temp.expect_value(p_label text, p_sql text, p_expected text)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE v text;
+BEGIN
+  EXECUTE p_sql INTO v;
+  IF v IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'C01 FAIL: % returned %; expected %', p_label, coalesce(v, '<null>'), coalesce(p_expected, '<null>');
+  END IF;
+END $f$;
+
+CREATE FUNCTION pg_temp.act_as(p_user uuid)
+RETURNS void LANGUAGE sql AS $f$
+  SELECT set_config('request.jwt.claim.sub', p_user::text, true),
+         set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+$f$;
+
+CREATE FUNCTION pg_temp.act_as_service()
+RETURNS void LANGUAGE sql AS $f$
+  SELECT set_config('request.jwt.claim.sub', '', true),
+         set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+$f$;
+
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_temp TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Fixtures
+--   District A (da): campuses a1 and a2.  District B (db): campus b1.
+--   Every campus gets one of each referenced object, all on its own campus.
+--   Users: 1 = district admin of A and B (dual), 2 = case manager at a1 only,
+--          3 = course-planning scheduler at a1 only, 4 = campus admin at a1,
+--          5 = district admin of B only.
+-- ---------------------------------------------------------------------------
+DO $setup$
+DECLARE
+  c text;
+  d text;
+  yr constant text := '2026-2027';
+BEGIN
+  INSERT INTO public.districts (id, name, slug) VALUES
+    (pg_temp.id('00', 'da'), 'R5 Fictional District A', 'r5-fictional-a'),
+    (pg_temp.id('00', 'db'), 'R5 Fictional District B', 'r5-fictional-b');
+
+  INSERT INTO public.district_module_entitlements (district_id, module_key, is_enabled, entitlement_source)
+  SELECT dd, m, true, 'manual'
+    FROM unnest(ARRAY[pg_temp.id('00', 'da'), pg_temp.id('00', 'db')]) dd,
+         unnest(ARRAY['student_management', 'student_portal', 'scheduling', 'course_planning', 'case_management',
+                      'inclusion', 'graduation_tracking', 'data_entry', 'reporting', 'ai_assistants']) m;
+
+  INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+  SELECT pg_temp.id('10', '0' || n), 'authenticated', 'authenticated', e, '', now(), now(), now()
+    FROM (VALUES (1, 'r5-dual-admin@example.test'), (2, 'r5-cm-a1@example.test'), (3, 'r5-scheduler-a1@example.test'),
+                 (4, 'r5-campus-admin-a1@example.test'), (5, 'r5-admin-b@example.test')) v(n, e);
+
+  FOREACH c IN ARRAY ARRAY['a1', 'a2', 'b1'] LOOP
+    d := CASE WHEN c LIKE 'a%' THEN 'da' ELSE 'db' END;
+
+    INSERT INTO public.schools (id, district_id, name) VALUES (pg_temp.id('00', c), pg_temp.id('00', d), 'R5 Campus ' || upper(c));
+    INSERT INTO public.class_periods (id, school_id, name) VALUES (pg_temp.id('41', c), pg_temp.id('00', c), 'R5 Period 1');
+    INSERT INTO public.teachers (id, school_id, name) VALUES
+      (pg_temp.id('31', c), pg_temp.id('00', c), 'Lead teacher ' || c),
+      (pg_temp.id('32', c), pg_temp.id('00', c), 'Support teacher ' || c),
+      (pg_temp.id('34', c), pg_temp.id('00', c), 'Spare teacher ' || c);
+    INSERT INTO public.data_entry_people (id, school_id, name) VALUES (pg_temp.id('33', c), pg_temp.id('00', c), 'Data entry ' || c);
+    INSERT INTO public.case_managers (id, school_id, name) VALUES (pg_temp.id('30', c), pg_temp.id('00', c), 'Case manager ' || c);
+    INSERT INTO public.students (id, school_id, name, grade_level, case_manager_id) VALUES
+      (pg_temp.id('40', c), pg_temp.id('00', c), 'Fictional student ' || c, '10', pg_temp.id('30', c));
+    INSERT INTO public.classes (id, school_id, class_name, class_period_id, data_entry_person_id) VALUES
+      (pg_temp.id('42', c), pg_temp.id('00', c), 'R5 English ' || c, pg_temp.id('41', c), pg_temp.id('33', c));
+    INSERT INTO public.goals (id, school_id, student_id, goal_description, class_id) VALUES
+      (pg_temp.id('43', c), pg_temp.id('00', c), pg_temp.id('40', c), 'Fictional goal ' || c, pg_temp.id('42', c));
+    INSERT INTO public.weekly_progress (id, school_id, student_id, case_manager_id, progress_notes, goal_id, class_id, entered_by_id) VALUES
+      (pg_temp.id('44', c), pg_temp.id('00', c), pg_temp.id('40', c), pg_temp.id('30', c), 'Fictional progress ' || c,
+       pg_temp.id('43', c), pg_temp.id('42', c), pg_temp.id('33', c));
+    INSERT INTO public.data_entry_assignments (id, school_id, data_entry_person_id, student_id, class_id, is_released) VALUES
+      (pg_temp.id('45', c), pg_temp.id('00', c), pg_temp.id('33', c), pg_temp.id('40', c), pg_temp.id('42', c), true);
+    INSERT INTO public.master_schedule_entries (id, school_id, teacher_id, class_period_id, school_year, entry_type, course_name, room) VALUES
+      (pg_temp.id('50', c), pg_temp.id('00', c), pg_temp.id('31', c), pg_temp.id('41', c), yr, 'teaching', 'R5 English', '1' || c);
+    INSERT INTO public.inclusion_assignments (id, school_id, schedule_entry_id, inclusion_teacher_id, class_period_id, school_year) VALUES
+      (pg_temp.id('51', c), pg_temp.id('00', c), pg_temp.id('50', c), pg_temp.id('32', c), pg_temp.id('41', c), yr);
+    INSERT INTO public.course_offerings (id, school_id, school_year, course_name) VALUES
+      (pg_temp.id('52', c), pg_temp.id('00', c), '2027-2028', 'R5 Biology');
+    INSERT INTO public.course_selection_windows (id, school_id, school_year) VALUES
+      (pg_temp.id('53', c), pg_temp.id('00', c), '2027-2028');
+    INSERT INTO public.student_course_requests (id, school_id, student_id, window_id) VALUES
+      (pg_temp.id('54', c), pg_temp.id('00', c), pg_temp.id('40', c), pg_temp.id('53', c));
+    INSERT INTO public.student_course_request_items (id, school_id, request_id, course_offering_id) VALUES
+      (pg_temp.id('55', c), pg_temp.id('00', c), pg_temp.id('54', c), pg_temp.id('52', c));
+    INSERT INTO public.student_schedule_entries (id, school_id, student_id, course_name, school_year, class_period_id,
+                                                 course_offering_id, master_schedule_entry_id, teacher_id) VALUES
+      (pg_temp.id('56', c), pg_temp.id('00', c), pg_temp.id('40', c), 'R5 English', yr, pg_temp.id('41', c),
+       pg_temp.id('52', c), pg_temp.id('50', c), pg_temp.id('31', c));
+    INSERT INTO public.graduation_plans (id, school_id, plan_code, plan_name) VALUES
+      (pg_temp.id('60', c), pg_temp.id('00', c), 'R5FHSP', 'R5 Foundation ' || c);
+    INSERT INTO public.graduation_requirements (id, graduation_plan_id, school_id, subject_area, requirement_name) VALUES
+      (pg_temp.id('61', c), pg_temp.id('60', c), pg_temp.id('00', c), 'English', 'English I-IV');
+    INSERT INTO public.student_graduation_progress (id, school_id, student_id, school_year, graduation_plan_id) VALUES
+      (pg_temp.id('62', c), pg_temp.id('00', c), pg_temp.id('40', c), yr, pg_temp.id('60', c));
+    INSERT INTO public.student_course_history (id, school_id, student_id, school_year, course_name, completion_status) VALUES
+      (pg_temp.id('63', c), pg_temp.id('00', c), pg_temp.id('40', c), '2025-2026', 'R5 Algebra I', 'failed');
+    INSERT INTO public.student_course_history (id, school_id, student_id, school_year, course_name, completion_status, repeat_of) VALUES
+      (pg_temp.id('64', c), pg_temp.id('00', c), pg_temp.id('40', c), yr, 'R5 Algebra I', 'in_progress', pg_temp.id('63', c));
+    INSERT INTO public.student_enrollments (id, school_id, student_id, school_year, grade_level, enrollment_status) VALUES
+      (pg_temp.id('65', c), pg_temp.id('00', c), pg_temp.id('40', c), '2025-2026', '9', 'withdrawn');
+    INSERT INTO public.student_enrollments (id, school_id, student_id, school_year, grade_level, reentry_of) VALUES
+      (pg_temp.id('66', c), pg_temp.id('00', c), pg_temp.id('40', c), yr, '10', pg_temp.id('65', c));
+    INSERT INTO public.district_ai_usage (id, user_id, district_id, school_id, assistant_key, model) VALUES
+      (pg_temp.id('70', c), pg_temp.id('10', '01'), pg_temp.id('00', d), pg_temp.id('00', c), 'schedule', 'fictional-model');
+  END LOOP;
+
+  -- Spare B objects nobody in B uses (deletion-blocking probes).
+  INSERT INTO public.teachers (id, school_id, name) VALUES (pg_temp.id('35', 'b1'), pg_temp.id('00', 'b1'), 'Unused teacher b1');
+  INSERT INTO public.class_periods (id, school_id, name) VALUES (pg_temp.id('46', 'b1'), pg_temp.id('00', 'b1'), 'Unused period b1');
+
+  INSERT INTO public.user_memberships (id, user_id, district_id, school_id, role, enabled_modules, is_active) VALUES
+    (pg_temp.id('20', '01'), pg_temp.id('10', '01'), pg_temp.id('00', 'da'), NULL, 'district_admin', '{}', true),
+    (pg_temp.id('20', '02'), pg_temp.id('10', '01'), pg_temp.id('00', 'db'), NULL, 'district_admin', '{}', true),
+    (pg_temp.id('20', '03'), pg_temp.id('10', '02'), pg_temp.id('00', 'da'), pg_temp.id('00', 'a1'), 'case_manager', '{case_management,student_data}', true),
+    (pg_temp.id('20', '04'), pg_temp.id('10', '03'), pg_temp.id('00', 'da'), pg_temp.id('00', 'a1'), 'scheduler', '{course_planning,scheduling,scheduler}', true),
+    (pg_temp.id('20', '05'), pg_temp.id('10', '04'), pg_temp.id('00', 'da'), pg_temp.id('00', 'a1'), 'school_admin', '{scheduling,course_planning,inclusion,graduation_tracking,student_management,case_management,data_entry}', true),
+    (pg_temp.id('20', '06'), pg_temp.id('10', '05'), pg_temp.id('00', 'db'), NULL, 'district_admin', '{}', true),
+    (pg_temp.id('20', '07'), pg_temp.id('10', '02'), pg_temp.id('00', 'da'), pg_temp.id('00', 'a2'), 'viewer', '{}', true);
+
+  UPDATE public.case_managers SET user_id = pg_temp.id('10', '02') WHERE id = pg_temp.id('30', 'a1');
+
+  -- One accepted invitation per campus, linked to a membership on that campus.
+  INSERT INTO public.district_invitations (id, district_id, school_id, role, enabled_modules, invited_email) VALUES
+    (pg_temp.id('71', 'a1'), pg_temp.id('00', 'da'), pg_temp.id('00', 'a1'), 'case_manager', '{case_management}', 'r5-cm-a1@example.test');
+  UPDATE public.district_invitations
+     SET status = 'accepted', accepted_by = pg_temp.id('10', '02'), accepted_at = now(), membership_id = pg_temp.id('20', '03')
+   WHERE id = pg_temp.id('71', 'a1');
+  -- A district-level invitation (no campus): only the district key applies.
+  INSERT INTO public.district_invitations (id, district_id, school_id, role, enabled_modules, invited_email) VALUES
+    (pg_temp.id('72', 'da'), pg_temp.id('00', 'da'), NULL, 'district_admin', '{}', 'r5-dual-admin@example.test');
+  UPDATE public.district_invitations
+     SET status = 'accepted', accepted_by = pg_temp.id('10', '01'), accepted_at = now(), membership_id = pg_temp.id('20', '01')
+   WHERE id = pg_temp.id('72', 'da');
+END
+$setup$;
+
+-- ---------------------------------------------------------------------------
+-- 1. R4-01: graduation requirements cannot move between plans of different
+--    campuses or districts (attack from the Round 4 report).
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.act_as(pg_temp.id('10', '01'));
+SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.expect_fk('R4-01 dual admin re-points an A requirement to a B plan (cross-district)',
+  $$UPDATE public.graduation_requirements SET graduation_plan_id = pg_temp.id('60', 'b1') WHERE id = pg_temp.id('61', 'a1')$$,
+  'graduation_requirements_plan_school_fkey');
+SELECT pg_temp.expect_fk('R4-01 dual admin re-points an A1 requirement to an A2 plan (cross-campus)',
+  $$UPDATE public.graduation_requirements SET graduation_plan_id = pg_temp.id('60', 'a2') WHERE id = pg_temp.id('61', 'a1')$$,
+  'graduation_requirements_plan_school_fkey');
+SELECT pg_temp.expect_denied('R4-01 dual admin moves requirement and its school_id to B together',
+  $$UPDATE public.graduation_requirements SET graduation_plan_id = pg_temp.id('60', 'b1'), school_id = pg_temp.id('00', 'b1') WHERE id = pg_temp.id('61', 'a1')$$,
+  'record_tenancy: graduation_requirements cannot move between districts%');
+SELECT pg_temp.expect_fk('R4-01 dual admin inserts a requirement claiming campus A1 on a B plan',
+  $$INSERT INTO public.graduation_requirements (graduation_plan_id, school_id, subject_area, requirement_name)
+    VALUES (pg_temp.id('60', 'b1'), pg_temp.id('00', 'a1'), 'Math', 'Smuggled')$$,
+  'graduation_requirements_plan_school_fkey');
+-- Positive control: a normal requirement insert (no school_id) still works.
+DO $compat$
+BEGIN
+  INSERT INTO public.graduation_requirements (graduation_plan_id, subject_area, requirement_name)
+  VALUES (pg_temp.id('60', 'a1'), 'Math', 'Algebra I');
+EXCEPTION WHEN OTHERS THEN
+  RAISE EXCEPTION 'C01 FAIL: R4-01 requirement insert without school_id (existing callers) failed: %', SQLERRM;
+END
+$compat$;
+SELECT pg_temp.expect_value('R4-01 new requirement got campus A1',
+  $$SELECT school_id::text FROM public.graduation_requirements WHERE requirement_name = 'Algebra I' AND graduation_plan_id = pg_temp.id('60', 'a1')$$,
+  pg_temp.id('00', 'a1')::text);
+SELECT pg_temp.expect_rows('R4-01 dual admin edits an A1 requirement in place',
+  $$UPDATE public.graduation_requirements SET requirement_name = 'English I-IV (edited)' WHERE id = pg_temp.id('61', 'a1')$$, 1);
+
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- 2. R4-02 attacks from the Round 4 report, as ordinary single-district users.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.act_as(pg_temp.id('10', '02'));   -- case manager at A1 only
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.expect_fk('A1 case manager points progress at a District B goal',
+  $$UPDATE public.weekly_progress SET goal_id = pg_temp.id('43', 'b1') WHERE id = pg_temp.id('44', 'a1')$$,
+  'weekly_progress_goal_school_fkey');
+SELECT pg_temp.expect_fk('A1 case manager points a goal at a District B class',
+  $$UPDATE public.goals SET class_id = pg_temp.id('42', 'b1') WHERE id = pg_temp.id('43', 'a1')$$,
+  'goals_class_school_fkey');
+SELECT pg_temp.expect_fk('A1 case manager inserts a goal linked to a District B class',
+  $$INSERT INTO public.goals (school_id, student_id, goal_description, class_id)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('40', 'a1'), 'Smuggled goal', pg_temp.id('42', 'b1'))$$,
+  'goals_class_school_fkey');
+-- Positive controls: same-campus goal and progress workflows still work.
+SELECT pg_temp.expect_rows('A1 case manager clears and restores a goal class on A1',
+  $$UPDATE public.goals SET class_id = NULL WHERE id = pg_temp.id('43', 'a1')$$, 1);
+SELECT pg_temp.expect_rows('A1 case manager links the goal back to the A1 class',
+  $$UPDATE public.goals SET class_id = pg_temp.id('42', 'a1') WHERE id = pg_temp.id('43', 'a1')$$, 1);
+SELECT pg_temp.expect_value('A1 case manager submits progress for an A1 goal through the RPC',
+  $$SELECT (public.submit_weekly_progress(pg_temp.id('40', 'a1'), 'Fictional weekly note', NULL, CURRENT_DATE, pg_temp.id('43', 'a1')) IS NOT NULL)::text$$,
+  'true');
+RESET ROLE;
+
+SELECT pg_temp.act_as(pg_temp.id('10', '03'));   -- course-planning scheduler at A1 only
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.expect_fk('A1 scheduler adds an A1 item to a District B request',
+  $$INSERT INTO public.student_course_request_items (school_id, request_id, course_offering_id)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('54', 'b1'), pg_temp.id('52', 'a1'))$$,
+  'student_course_request_items_request_school_fkey');
+SELECT pg_temp.expect_fk('A1 scheduler adds a District B course to an A1 request',
+  $$INSERT INTO public.student_course_request_items (school_id, request_id, course_offering_id, choice_type)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('54', 'a1'), pg_temp.id('52', 'b1'), 'elective')$$,
+  'student_course_request_items_offering_school_fkey');
+SELECT pg_temp.expect_fk('A1 scheduler re-points an A1 request to a District B window',
+  $$UPDATE public.student_course_requests SET window_id = pg_temp.id('53', 'b1') WHERE id = pg_temp.id('54', 'a1')$$,
+  'student_course_requests_window_school_fkey');
+SELECT pg_temp.expect_rows('A1 scheduler updates an A1 request item on A1 (positive)',
+  $$UPDATE public.student_course_request_items SET preference_rank = 2 WHERE id = pg_temp.id('55', 'a1')$$, 1);
+RESET ROLE;
+
+SELECT pg_temp.act_as(pg_temp.id('10', '04'));   -- campus admin at A1 only
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.expect_fk('A1 campus admin schedules a District B teacher on A1',
+  $$INSERT INTO public.master_schedule_entries (school_id, teacher_id, class_period_id, school_year, entry_type)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('35', 'b1'), pg_temp.id('41', 'a1'), '2026-2027', 'conference')$$,
+  'master_schedule_entries_teacher_school_fkey');
+SELECT pg_temp.expect_fk('A1 campus admin schedules an A1 teacher in a District B period',
+  $$INSERT INTO public.master_schedule_entries (school_id, teacher_id, class_period_id, school_year, entry_type)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('34', 'a1'), pg_temp.id('46', 'b1'), '2026-2027', 'conference')$$,
+  'master_schedule_entries_class_period_school_fkey');
+SELECT pg_temp.expect_fk('A1 campus admin schedules an A2 teacher on A1 (same district, other campus)',
+  $$INSERT INTO public.master_schedule_entries (school_id, teacher_id, class_period_id, school_year, entry_type)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('34', 'a2'), pg_temp.id('41', 'a1'), '2026-2027', 'conference')$$,
+  'master_schedule_entries_teacher_school_fkey');
+-- Positive controls: same-campus scheduling and inclusion still work.
+SELECT pg_temp.expect_rows('A1 campus admin schedules an A1 teacher in an A1 period',
+  $$INSERT INTO public.master_schedule_entries (school_id, teacher_id, class_period_id, school_year, entry_type)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('34', 'a1'), pg_temp.id('41', 'a1'), '2026-2027', 'conference')$$, 1);
+SELECT pg_temp.expect_rows('A1 campus admin reassigns an A1 inclusion teacher on A1',
+  $$UPDATE public.inclusion_assignments SET school_year = '2026-2027' WHERE id = pg_temp.id('51', 'a1')$$, 1);
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- 3. Every bound reference, as service_role (RLS bypassed, so the key is the
+--    only control): cross-district UPDATE, same-district cross-campus UPDATE,
+--    and cross-district INSERT, each refused by its own key.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.act_as_service();
+SET LOCAL ROLE service_role;
+
+DO $matrix$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT * FROM (VALUES
+      ('classes',                      'class_period_id',          '41', '42', 'classes_class_period_school_fkey'),
+      ('classes',                      'data_entry_person_id',     '33', '42', 'classes_data_entry_person_school_fkey'),
+      ('data_entry_assignments',       'class_id',                 '42', '45', 'data_entry_assignments_class_school_fkey'),
+      ('data_entry_assignments',       'data_entry_person_id',     '33', '45', 'data_entry_assignments_person_school_fkey'),
+      ('goals',                        'class_id',                 '42', '43', 'goals_class_school_fkey'),
+      ('weekly_progress',              'goal_id',                  '43', '44', 'weekly_progress_goal_school_fkey'),
+      ('weekly_progress',              'class_id',                 '42', '44', 'weekly_progress_class_school_fkey'),
+      ('weekly_progress',              'entered_by_id',            '33', '44', 'weekly_progress_entered_by_school_fkey'),
+      ('master_schedule_entries',      'teacher_id',               '34', '50', 'master_schedule_entries_teacher_school_fkey'),
+      ('master_schedule_entries',      'class_period_id',          '41', '50', 'master_schedule_entries_class_period_school_fkey'),
+      ('inclusion_assignments',        'inclusion_teacher_id',     '34', '51', 'inclusion_assignments_teacher_school_fkey'),
+      ('student_schedule_entries',     'class_period_id',          '41', '56', 'student_schedule_entries_class_period_school_fkey'),
+      ('student_schedule_entries',     'course_offering_id',       '52', '56', 'student_schedule_entries_offering_school_fkey'),
+      ('student_schedule_entries',     'master_schedule_entry_id', '50', '56', 'student_schedule_entries_master_entry_school_fkey'),
+      ('student_schedule_entries',     'teacher_id',               '34', '56', 'student_schedule_entries_teacher_school_fkey'),
+      ('student_course_requests',      'window_id',                '53', '54', 'student_course_requests_window_school_fkey'),
+      ('student_course_request_items', 'request_id',               '54', '55', 'student_course_request_items_request_school_fkey'),
+      ('student_course_request_items', 'course_offering_id',       '52', '55', 'student_course_request_items_offering_school_fkey'),
+      ('student_graduation_progress',  'graduation_plan_id',       '60', '62', 'student_graduation_progress_plan_school_fkey'),
+      ('graduation_requirements',      'graduation_plan_id',       '60', '61', 'graduation_requirements_plan_school_fkey'),
+      ('student_course_history',       'repeat_of',                '63', '64', 'student_course_history_repeat_of_school_fkey'),
+      ('student_enrollments',          'reentry_of',               '65', '66', 'student_enrollments_reentry_of_school_fkey')
+    ) v(tbl, col, parent_type, row_type, con)
+  LOOP
+    PERFORM pg_temp.expect_fk(
+      format('service_role %s.%s -> District B', r.tbl, r.col),
+      format('UPDATE public.%I SET %I = %L WHERE id = %L', r.tbl, r.col, pg_temp.id(r.parent_type, 'b1'), pg_temp.id(r.row_type, 'a1')),
+      r.con);
+    PERFORM pg_temp.expect_fk(
+      format('service_role %s.%s -> other campus A2', r.tbl, r.col),
+      format('UPDATE public.%I SET %I = %L WHERE id = %L', r.tbl, r.col, pg_temp.id(r.parent_type, 'a2'), pg_temp.id(r.row_type, 'a1')),
+      r.con);
+    -- INSERT: copy the A1 row under a new id with only this reference switched
+    -- to District B. Any other column stays on A1, so only this key can refuse it.
+    PERFORM pg_temp.expect_fk(
+      format('service_role INSERT %s with %s -> District B', r.tbl, r.col),
+      format($i$INSERT INTO public.%1$I SELECT (jsonb_populate_record(NULL::public.%1$I,
+                 to_jsonb(t) || jsonb_build_object('id', gen_random_uuid(), %2$L, %3$L))).*
+               FROM public.%1$I t WHERE t.id = %4$L$i$,
+             r.tbl, r.col, pg_temp.id(r.parent_type, 'b1'), pg_temp.id(r.row_type, 'a1')),
+      r.con);
+  END LOOP;
+END
+$matrix$;
+
+-- inclusion_assignments.schedule_entry_id / class_period_id are also checked by
+-- the older validate_inclusion_assignment trigger, which refuses a section or
+-- period it cannot find on the row's campus before the key is reached. That
+-- trigger is a business rule, not a tenancy control, so the keys are tested on
+-- their own below with it disabled (as the owner, inside a savepoint).
+RESET ROLE;
+SAVEPOINT inclusion_keys;
+ALTER TABLE public.inclusion_assignments DISABLE TRIGGER validate_inclusion_assignment_before_write;
+SELECT pg_temp.expect_fk('owner inclusion_assignments.schedule_entry_id -> District B (key alone)',
+  $$UPDATE public.inclusion_assignments SET schedule_entry_id = pg_temp.id('50', 'b1') WHERE id = pg_temp.id('51', 'a1')$$,
+  'inclusion_assignments_schedule_entry_school_fkey');
+SELECT pg_temp.expect_fk('owner inclusion_assignments.schedule_entry_id -> other campus A2 (key alone)',
+  $$UPDATE public.inclusion_assignments SET schedule_entry_id = pg_temp.id('50', 'a2') WHERE id = pg_temp.id('51', 'a1')$$,
+  'inclusion_assignments_schedule_entry_school_fkey');
+SELECT pg_temp.expect_fk('owner INSERT inclusion assignment on a District B section (key alone)',
+  $$INSERT INTO public.inclusion_assignments (school_id, schedule_entry_id, inclusion_teacher_id, class_period_id, school_year)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('50', 'b1'), pg_temp.id('34', 'a1'), pg_temp.id('41', 'a1'), '2026-2027')$$,
+  'inclusion_assignments_schedule_entry_school_fkey');
+SELECT pg_temp.expect_fk('owner inclusion_assignments.class_period_id -> District B (key alone)',
+  $$UPDATE public.inclusion_assignments SET class_period_id = pg_temp.id('41', 'b1') WHERE id = pg_temp.id('51', 'a1')$$,
+  'inclusion_assignments_class_period_school_fkey');
+SELECT pg_temp.expect_fk('owner inclusion_assignments.class_period_id -> other campus A2 (key alone)',
+  $$UPDATE public.inclusion_assignments SET class_period_id = pg_temp.id('41', 'a2') WHERE id = pg_temp.id('51', 'a1')$$,
+  'inclusion_assignments_class_period_school_fkey');
+SELECT pg_temp.expect_fk('owner INSERT inclusion assignment in a District B period (key alone)',
+  $$INSERT INTO public.inclusion_assignments (school_id, schedule_entry_id, inclusion_teacher_id, class_period_id, school_year)
+    VALUES (pg_temp.id('00', 'a1'), pg_temp.id('50', 'a1'), pg_temp.id('34', 'a1'), pg_temp.id('41', 'b1'), '2026-2027')$$,
+  'inclusion_assignments_class_period_school_fkey');
+ROLLBACK TO SAVEPOINT inclusion_keys;
+SET LOCAL ROLE service_role;
+
+-- District-level references.
+-- (Changing school_id on an existing usage row is already refused by the N-1
+-- tenancy trigger; the key matters for INSERT.)
+SELECT pg_temp.expect_fk('service_role inserts AI usage for District A at a District B campus',
+  $$INSERT INTO public.district_ai_usage (user_id, district_id, school_id, assistant_key, model)
+    VALUES (pg_temp.id('10', '01'), pg_temp.id('00', 'da'), pg_temp.id('00', 'b1'), 'schedule', 'fictional-model')$$,
+  'district_ai_usage_school_district_fkey');
+SELECT pg_temp.expect_rows('service_role inserts District A usage at campus A2 (allowed)',
+  $$INSERT INTO public.district_ai_usage (user_id, district_id, school_id, assistant_key, model)
+    VALUES (pg_temp.id('10', '01'), pg_temp.id('00', 'da'), pg_temp.id('00', 'a2'), 'schedule', 'fictional-model')$$, 1);
+SELECT pg_temp.expect_fk('service_role links a District A district-level invitation to a District B membership',
+  $$UPDATE public.district_invitations SET membership_id = pg_temp.id('20', '02') WHERE id = pg_temp.id('72', 'da')$$,
+  'district_invitations_membership_district_fkey');
+SELECT pg_temp.expect_fk('service_role links an A1 invitation to an A2 membership',
+  $$UPDATE public.district_invitations SET membership_id = pg_temp.id('20', '07') WHERE id = pg_temp.id('71', 'a1')$$,
+  'district_invitations_membership_school_fkey');
+
+-- Positive controls: same-campus re-pointing works for nullable and required references.
+SELECT pg_temp.expect_rows('service_role points an A1 schedule entry at the A1 spare teacher',
+  $$UPDATE public.student_schedule_entries SET teacher_id = pg_temp.id('34', 'a1') WHERE id = pg_temp.id('56', 'a1')$$, 1);
+SELECT pg_temp.expect_rows('service_role clears an A1 progress class',
+  $$UPDATE public.weekly_progress SET class_id = NULL WHERE id = pg_temp.id('44', 'a1')$$, 1);
+SELECT pg_temp.expect_rows('service_role sets an A1 progress class back to A1',
+  $$UPDATE public.weekly_progress SET class_id = pg_temp.id('42', 'a1') WHERE id = pg_temp.id('44', 'a1')$$, 1);
+
+-- graduation_requirements.school_id is immutable (N-1 trigger now covers it).
+SELECT pg_temp.expect_denied('service_role moves a requirement to campus A2',
+  $$UPDATE public.graduation_requirements SET school_id = pg_temp.id('00', 'a2'), graduation_plan_id = pg_temp.id('60', 'a2') WHERE id = pg_temp.id('61', 'a1')$$,
+  'record_tenancy: graduation_requirements campus transfers require the audited transfer workflow%');
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- 4. Deletes in District B touch only District B. The District B admin
+--    (no District A access) deletes its own objects; District A rows are
+--    untouched and nothing in District A can block the delete.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.act_as(pg_temp.id('10', '05'));
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.expect_rows('B admin deletes an unused B teacher that A tried to schedule',
+  $$DELETE FROM public.teachers WHERE id = pg_temp.id('35', 'b1')$$, 1);
+SELECT pg_temp.expect_rows('B admin deletes an unused B period that A tried to use',
+  $$DELETE FROM public.class_periods WHERE id = pg_temp.id('46', 'b1')$$, 1);
+SELECT pg_temp.expect_rows('B admin deletes its selection window (cascades to B requests only)',
+  $$DELETE FROM public.course_selection_windows WHERE id = pg_temp.id('53', 'b1')$$, 1);
+SELECT pg_temp.expect_rows('B admin deletes its graduation plan',
+  $$DELETE FROM public.graduation_plans WHERE id = pg_temp.id('60', 'b1')$$, 1);
+RESET ROLE;
+
+-- Goals and classes are deleted by the owner here so the probe does not depend
+-- on which admin policies allow those deletes; the cascade path is the same.
+DELETE FROM public.goals WHERE id = pg_temp.id('43', 'b1');
+DELETE FROM public.data_entry_assignments WHERE id = pg_temp.id('45', 'b1');
+UPDATE public.weekly_progress SET class_id = NULL WHERE id = pg_temp.id('44', 'b1');
+DELETE FROM public.classes WHERE id = pg_temp.id('42', 'b1');
+
+SELECT pg_temp.expect_value('A1 request survives the B window delete',
+  $$SELECT count(*)::text FROM public.student_course_requests WHERE id = pg_temp.id('54', 'a1')$$, '1');
+SELECT pg_temp.expect_value('A1 request item survives the B window delete',
+  $$SELECT count(*)::text FROM public.student_course_request_items WHERE request_id = pg_temp.id('54', 'a1')$$, '1');
+SELECT pg_temp.expect_value('A1 data-entry assignment survives the B class delete',
+  $$SELECT count(*)::text FROM public.data_entry_assignments WHERE id = pg_temp.id('45', 'a1')$$, '1');
+SELECT pg_temp.expect_value('A1 progress keeps its A1 goal after the B goal delete',
+  $$SELECT goal_id::text FROM public.weekly_progress WHERE id = pg_temp.id('44', 'a1')$$, pg_temp.id('43', 'a1')::text);
+SELECT pg_temp.expect_value('A1 graduation requirements survive the B plan delete',
+  $$SELECT count(*)::text FROM public.graduation_requirements WHERE school_id = pg_temp.id('00', 'a1')$$, '2');
+SELECT pg_temp.expect_value('A1 graduation progress keeps its A1 plan',
+  $$SELECT graduation_plan_id::text FROM public.student_graduation_progress WHERE id = pg_temp.id('62', 'a1')$$, pg_temp.id('60', 'a1')::text);
+SELECT pg_temp.expect_value('B requirements were removed with the B plan',
+  $$SELECT count(*)::text FROM public.graduation_requirements WHERE school_id = pg_temp.id('00', 'b1')$$, '0');
+
+-- Same-campus delete actions still behave as before.
+DELETE FROM public.goals WHERE id = pg_temp.id('43', 'a2');
+SELECT pg_temp.expect_value('A2 progress goal is cleared when its A2 goal is deleted (SET NULL keeps school_id)',
+  $$SELECT coalesce(goal_id::text, 'null') || '/' || school_id::text FROM public.weekly_progress WHERE id = pg_temp.id('44', 'a2')$$,
+  'null/' || pg_temp.id('00', 'a2')::text);
+
+-- ---------------------------------------------------------------------------
+-- 5. Catalog (last, so the behavioral tests above must catch a missing key on
+--    their own): no tenant-implying reference is left unbound, and the checker
+--    really does notice an unbound one.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.expect_value('unbound tenant references after R5A',
+  $$SELECT count(*)::text FROM private.unbound_tenant_references()$$, '0');
+
+SAVEPOINT checker_probe;
+ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_class_school_fkey;
+SELECT pg_temp.expect_value('checker reports a deliberately unbound reference',
+  $$SELECT string_agg(child || '.' || col, ',') FROM private.unbound_tenant_references()$$, 'public.goals.class_id');
+ROLLBACK TO SAVEPOINT checker_probe;
+
+DO $done$ BEGIN RAISE NOTICE 'PASS: R4-01/R4-02 reference tenancy suite'; END $done$;
+
+ROLLBACK;
