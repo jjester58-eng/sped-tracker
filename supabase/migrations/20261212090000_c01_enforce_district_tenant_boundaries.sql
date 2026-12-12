@@ -1,8 +1,8 @@
 -- C-01: enforce district ownership and prevent cross-district privilege escalation.
 -- This migration is intentionally additive. It does not move or rewrite existing
 -- membership rows. Validation fails closed if legacy rows violate the new rules.
-
-BEGIN;
+-- The migration runner wraps each file in its own transaction, so this file
+-- does not issue BEGIN/COMMIT itself.
 
 -- A composite key lets PostgreSQL enforce that a campus and membership belong
 -- to the same district, rather than validating each UUID independently.
@@ -309,5 +309,3 @@ CREATE POLICY memberships_school_admin_manage
         'ai_assistants'
       ]::text[]
   );
-
-COMMIT;
