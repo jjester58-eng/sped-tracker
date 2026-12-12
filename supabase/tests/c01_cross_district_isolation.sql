@@ -41,12 +41,36 @@ BEGIN
     (district_id, module_key, is_enabled, entitlement_source)
   VALUES
     (district_a, 'student_management', true, 'manual'),
-    (district_b, 'student_management', true, 'manual');
+    (district_a, 'case_management', true, 'manual'),
+    (district_b, 'student_management', true, 'manual'),
+    (district_b, 'case_management', true, 'manual');
 
-  INSERT INTO public.students (id, school_id, name, grade_level)
+  INSERT INTO public.case_managers (id, school_id, name)
   VALUES
-    ('a1000000-0000-4000-8000-000000000201', school_a, 'Synthetic Student A', '8'),
-    ('b2000000-0000-4000-8000-000000000202', school_b, 'Synthetic Student B', '8');
+    ('a1000000-0000-4000-8000-000000000301', school_a, 'Synthetic Case Manager A'),
+    ('b2000000-0000-4000-8000-000000000302', school_b, 'Synthetic Case Manager B');
+
+  INSERT INTO public.students (id, school_id, name, grade_level, case_manager_id)
+  VALUES
+    ('a1000000-0000-4000-8000-000000000201', school_a, 'Synthetic Student A', '8', 'a1000000-0000-4000-8000-000000000301'),
+    ('b2000000-0000-4000-8000-000000000202', school_b, 'Synthetic Student B', '8', 'b2000000-0000-4000-8000-000000000302');
+
+  INSERT INTO public.goals (id, school_id, student_id, goal_description)
+  VALUES
+    ('a1000000-0000-4000-8000-000000000401', school_a, 'a1000000-0000-4000-8000-000000000201', 'Synthetic goal A'),
+    ('b2000000-0000-4000-8000-000000000402', school_b, 'b2000000-0000-4000-8000-000000000202', 'Synthetic goal B');
+
+  INSERT INTO public.weekly_progress
+    (id, school_id, student_id, case_manager_id, progress_notes)
+  VALUES
+    ('a1000000-0000-4000-8000-000000000501', school_a, 'a1000000-0000-4000-8000-000000000201', 'a1000000-0000-4000-8000-000000000301', 'Synthetic progress A'),
+    ('b2000000-0000-4000-8000-000000000502', school_b, 'b2000000-0000-4000-8000-000000000202', 'b2000000-0000-4000-8000-000000000302', 'Synthetic progress B');
+
+  INSERT INTO public.meetings
+    (id, school_id, student_id, case_manager_id, owner_user_id, title, starts_at, ends_at)
+  VALUES
+    ('a1000000-0000-4000-8000-000000000601', school_a, 'a1000000-0000-4000-8000-000000000201', 'a1000000-0000-4000-8000-000000000301', district_admin_a, 'Synthetic meeting A', now(), now() + interval '30 minutes'),
+    ('b2000000-0000-4000-8000-000000000602', school_b, 'b2000000-0000-4000-8000-000000000202', 'b2000000-0000-4000-8000-000000000302', district_admin_a, 'Synthetic meeting B', now(), now() + interval '30 minutes');
 END;
 $setup$;
 
@@ -62,6 +86,9 @@ SELECT set_config(
 DO $school_admin_tests$
 DECLARE
   visible_students bigint;
+  visible_goals bigint;
+  visible_progress bigint;
+  visible_meetings bigint;
 BEGIN
   IF NOT private.is_school_admin('a1000000-0000-4000-8000-000000000011') THEN
     RAISE EXCEPTION 'C01 FAIL: campus administrator was not recognized at their own campus';
@@ -82,6 +109,14 @@ BEGIN
   SELECT count(*) INTO visible_students FROM public.students;
   IF visible_students <> 1 THEN
     RAISE EXCEPTION 'C01 FAIL: campus administrator saw % students; expected exactly 1', visible_students;
+  END IF;
+
+  SELECT count(*) INTO visible_goals FROM public.goals;
+  SELECT count(*) INTO visible_progress FROM public.weekly_progress;
+  SELECT count(*) INTO visible_meetings FROM public.meetings;
+  IF visible_goals <> 1 OR visible_progress <> 1 OR visible_meetings <> 1 THEN
+    RAISE EXCEPTION 'C01 FAIL: campus admin saw goals %, progress %, meetings %; expected one of each',
+      visible_goals, visible_progress, visible_meetings;
   END IF;
 
   -- A campus administrator may provision an ordinary staff member on their campus.
@@ -107,6 +142,22 @@ BEGIN
        ARRAY[]::text[],
        true);
     RAISE EXCEPTION 'C01 FAIL: campus administrator created a district administrator';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  -- They cannot grant a wildcard module permission to ordinary staff.
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000103',
+       'a1000000-0000-4000-8000-000000000001',
+       'a1000000-0000-4000-8000-000000000011',
+       'viewer',
+       ARRAY['*']::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: campus administrator granted wildcard module access';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -153,6 +204,9 @@ SELECT set_config(
 DO $district_admin_tests$
 DECLARE
   visible_students bigint;
+  visible_goals bigint;
+  visible_progress bigint;
+  visible_meetings bigint;
 BEGIN
   IF NOT private.is_district_admin('a1000000-0000-4000-8000-000000000001') THEN
     RAISE EXCEPTION 'C01 FAIL: district administrator was not recognized in their district';
@@ -175,6 +229,14 @@ BEGIN
     RAISE EXCEPTION 'C01 FAIL: district administrator saw % students; expected exactly 1', visible_students;
   END IF;
 
+  SELECT count(*) INTO visible_goals FROM public.goals;
+  SELECT count(*) INTO visible_progress FROM public.weekly_progress;
+  SELECT count(*) INTO visible_meetings FROM public.meetings;
+  IF visible_goals <> 1 OR visible_progress <> 1 OR visible_meetings <> 1 THEN
+    RAISE EXCEPTION 'C01 FAIL: district admin saw goals %, progress %, meetings %; expected one of each',
+      visible_goals, visible_progress, visible_meetings;
+  END IF;
+
   -- District A administrators cannot create a membership in District B.
   BEGIN
     INSERT INTO public.user_memberships
@@ -188,6 +250,38 @@ BEGIN
        true);
     RAISE EXCEPTION 'C01 FAIL: District A administrator created a District B membership';
   EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  -- A district administrator cannot pair District A with District B's campus.
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000103',
+       'a1000000-0000-4000-8000-000000000001',
+       'b2000000-0000-4000-8000-000000000022',
+       'case_manager',
+       ARRAY['case_management']::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: mismatched district/campus membership was accepted';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+
+  -- District administrators cannot create district-wide school_admin roles.
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000103',
+       'a1000000-0000-4000-8000-000000000001',
+       NULL,
+       'school_admin',
+       ARRAY[]::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: district-wide school_admin membership was accepted';
+  EXCEPTION WHEN check_violation THEN
     NULL;
   END;
 
