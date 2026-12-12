@@ -17,8 +17,10 @@
 -- NULL only clears the reference column, never the tenant column.
 --
 -- Same-district, cross-campus references are refused too: every referenced
--- table here is campus-scoped and the application only offers same-campus
--- choices.
+-- table here is campus-scoped. (The master-schedule and inclusion-support
+-- pages currently list teachers and periods from every campus the user can
+-- see, so a cross-campus pick there is now refused by these keys; that page
+-- behaviour is tracked separately as F3.)
 --
 -- Existing data is never rewritten or deleted. The migration first counts rows
 -- that would violate each new key and aborts, listing them, if any exist. Find
@@ -271,20 +273,21 @@ ALTER TABLE public.district_invitations         VALIDATE CONSTRAINT district_inv
 --       must not make a table look untenanted.
 --
 -- Reviewed exceptions live in private.tenant_reference_exceptions(). Each must
--- match a reported row exactly (child, column, parent, problem); the suite
--- asserts every exception is still needed.
+-- match a reported row exactly (child, column, parent, tenant column,
+-- problem; NULL-safe); the suite asserts every exception is still needed and
+-- that a defect on a different tenant column is not excused.
 
 CREATE OR REPLACE FUNCTION private.tenant_reference_exceptions()
-RETURNS TABLE (child text, col text, parent text, problem text, reason text)
+RETURNS TABLE (child text, col text, parent text, tenant_col text, problem text, reason text)
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $fn$
   VALUES
-    ('public.user_profiles', 'active_school_id', 'public.schools',
+    ('public.user_profiles', 'active_school_id', 'public.schools', NULL::text,
      'untenanted child references a tenant-scoped table',
      'Per-user UI preference with no tenant column of its own; not used for authorization. Restricting it is tracked as R4-08.'),
-    ('public.district_invitations', 'membership_id', 'public.user_memberships',
+    ('public.district_invitations', 'membership_id', 'public.user_memberships', 'school_id',
      'nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL',
      'District-level invitations have no campus (school_id NULL). Every row is still bound to its district by district_invitations_membership_district_fkey; campus invitations are bound by district_invitations_membership_school_fkey.')
 $fn$;
@@ -469,7 +472,9 @@ AS $fn$
    WHERE NOT (p_apply_exceptions AND EXISTS (
            SELECT 1 FROM private.tenant_reference_exceptions() e
             WHERE e.child = r.child AND e.col = r.col
-              AND e.parent IS NOT DISTINCT FROM r.parent AND e.problem = r.problem))
+              AND e.parent IS NOT DISTINCT FROM r.parent
+              AND e.tenant_col IS NOT DISTINCT FROM r.tenant_col
+              AND e.problem = r.problem))
    ORDER BY 1, 2, 3, 5;
 $fn$;
 
