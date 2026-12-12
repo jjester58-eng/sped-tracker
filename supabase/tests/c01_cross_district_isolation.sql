@@ -127,6 +127,21 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN
     NULL;
   END;
+  
+  BEGIN
+    INSERT INTO public.data_entry_assignments
+      (id, school_id, student_id, case_manager_id, is_active)
+    VALUES (
+      'a1000000-0000-4000-8000-000000000701',
+      'a1000000-0000-4000-8000-000000000011',
+      'a1000000-0000-4000-8000-000000000201',
+      'b2000000-0000-4000-8000-000000000302',
+      true
+    );
+    RAISE EXCEPTION 'C01 FAIL: data-entry assignment accepted a case manager from another campus';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
 END;
 $case_manager_scope_test$;
 
