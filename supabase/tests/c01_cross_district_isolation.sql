@@ -470,7 +470,8 @@ BEGIN
     NULL;
   END;
 
-  -- A district administrator cannot pair District A with District B's campus.
+  -- RLS must reject a district admin's attempt to pair its district
+  -- with another district's campus before the composite FK is evaluated.
   BEGIN
     INSERT INTO public.user_memberships
       (user_id, district_id, school_id, role, enabled_modules, is_active)
@@ -481,8 +482,8 @@ BEGIN
        'case_manager',
        ARRAY['case_management']::text[],
        true);
-    RAISE EXCEPTION 'C01 FAIL: mismatched district/campus membership was accepted';
-  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE EXCEPTION 'C01 FAIL: RLS allowed a mismatched district/campus membership';
+  EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
 
