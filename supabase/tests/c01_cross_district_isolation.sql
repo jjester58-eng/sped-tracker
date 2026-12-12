@@ -98,7 +98,7 @@ BEGIN
   BEGIN
     INSERT INTO public.students (id, school_id, name, grade_level, case_manager_id)
     VALUES (
-      'a1000000-0000-4000-8000-000000000203',
+      'a1000000-0000-4000-8000-000000000204',
       'a1000000-0000-4000-8000-000000000011',
       'Synthetic Invalid Student',
       '8',
@@ -113,7 +113,7 @@ BEGIN
     INSERT INTO public.weekly_progress
       (id, school_id, student_id, case_manager_id, progress_notes)
     VALUES (
-      'a1000000-0000-4000-8000-000000000503',
+      'a1000000-0000-4000-8000-000000000504',
       'a1000000-0000-4000-8000-000000000011',
       'a1000000-0000-4000-8000-000000000201',
       'b2000000-0000-4000-8000-000000000302',
@@ -128,7 +128,7 @@ BEGIN
     INSERT INTO public.meetings
       (id, school_id, student_id, case_manager_id, owner_user_id, title, starts_at, ends_at)
     VALUES (
-      'a1000000-0000-4000-8000-000000000603',
+      'a1000000-0000-4000-8000-000000000604',
       'a1000000-0000-4000-8000-000000000011',
       'a1000000-0000-4000-8000-000000000201',
       'b2000000-0000-4000-8000-000000000302',
