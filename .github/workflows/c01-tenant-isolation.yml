@@ -1,0 +1,50 @@
+name: C-01 tenant isolation
+
+on:
+  push:
+    branches:
+      - security/phase-1-tenant-and-identity
+  pull_request:
+    branches:
+      - integration/elevated-unified-product
+
+permissions:
+  contents: read
+
+jobs:
+  c01-local-postgres:
+    name: Clean rebuild and C-01 authorization tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start disposable local Supabase
+        run: supabase start
+
+      - name: Rebuild database from migrations
+        run: supabase db reset --local
+
+      - name: Run C-01 synthetic attack tests (local database only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          case "${DB_URL:-}" in
+            *127.0.0.1:54322*|*localhost:54322*) ;;
+            *)
+              echo "Refusing to run C-01 tests: DB_URL is not the expected local Supabase database."
+              exit 1
+              ;;
+          esac
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/c01_cross_district_isolation.sql
+
+      - name: Stop disposable Supabase
+        if: always()
+        run: supabase stop --no-backup
