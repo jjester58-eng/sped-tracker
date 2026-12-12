@@ -473,18 +473,199 @@ SELECT pg_temp.expect_value('A2 progress goal is cleared when its A2 goal is del
   'null/' || pg_temp.id('00', 'a2')::text);
 
 -- ---------------------------------------------------------------------------
--- 5. Catalog (last, so the behavioral tests above must catch a missing key on
---    their own): no tenant-implying reference is left unbound, and the checker
---    really does notice an unbound one.
+-- 5. Catalog guard (last, so the behavioral tests above must catch a missing
+--    key on their own). private.unbound_tenant_references() must report
+--    nothing on the real schema, and must itself report each kind of defect
+--    below. Every probe builds one defect inside a savepoint and compares the
+--    guard's COMPLETE report with the exact expected rows, so each rule of the
+--    guard is proven on its own: no other key, policy or trigger is involved,
+--    because nothing is written to the tables.
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.expect_value('unbound tenant references after R5A',
-  $$SELECT count(*)::text FROM private.unbound_tenant_references()$$, '0');
+CREATE FUNCTION pg_temp.expect_guard(p_label text, p_expected text[], p_apply_exceptions boolean DEFAULT true)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+  v_actual   text[];
+  v_expected text[];
+BEGIN
+  SELECT coalesce(array_agg(r ORDER BY r), '{}') INTO v_actual
+    FROM (SELECT g.child || '.' || g.col || ' | ' || g.problem AS r
+            FROM private.unbound_tenant_references(p_apply_exceptions) g) q;
+  SELECT coalesce(array_agg(e ORDER BY e), '{}') INTO v_expected FROM unnest(p_expected) e;
+  IF v_actual IS DISTINCT FROM v_expected THEN
+    RAISE EXCEPTION 'C01 FAIL: guard % reported [%]; expected [%]',
+      p_label, array_to_string(v_actual, '; '), array_to_string(v_expected, '; ');
+  END IF;
+END $f$;
 
-SAVEPOINT checker_probe;
+SELECT pg_temp.expect_guard('baseline (real schema)', '{}');
+
+-- The reviewed exceptions are exactly what the rules would otherwise report:
+-- no stale exception, and nothing else is being excused.
+SELECT pg_temp.expect_guard('baseline without exceptions', ARRAY[
+  'public.district_invitations.membership_id | nullable child tenant column: MATCH SIMPLE skips the binding when it is NULL',
+  'public.user_profiles.active_school_id | untenanted child references a tenant-scoped table'], false);
+SELECT pg_temp.expect_value('reviewed exceptions count',
+  $$SELECT count(*)::text FROM private.tenant_reference_exceptions()$$, '2');
+
+-- G1 missing composite tenant key
+SAVEPOINT guard_probe;
 ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_class_school_fkey;
-SELECT pg_temp.expect_value('checker reports a deliberately unbound reference',
-  $$SELECT string_agg(child || '.' || col, ',') FROM private.unbound_tenant_references()$$, 'public.goals.class_id');
-ROLLBACK TO SAVEPOINT checker_probe;
+SELECT pg_temp.expect_guard('G1 missing composite key', ARRAY[
+  'public.goals.class_id | no validated foreign key binds the reference to its tenant column']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G2 composite key present but NOT VALID
+SAVEPOINT guard_probe;
+ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_class_school_fkey;
+ALTER TABLE public.goals ADD CONSTRAINT goals_class_school_fkey
+  FOREIGN KEY (class_id, school_id) REFERENCES public.classes (id, school_id) NOT VALID;
+SELECT pg_temp.expect_guard('G2 NOT VALID composite key', ARRAY[
+  'public.goals.class_id | no validated foreign key binds the reference to its tenant column']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G3-G5 use VALIDATED mis-mapped keys, so the guard cannot report them merely
+-- for being NOT VALID: the fixture goals' class_id is cleared inside the
+-- savepoint first, which lets the wrong mapping validate (MATCH SIMPLE skips
+-- rows whose class_id is NULL). This is the reviewer's fail-open shape.
+-- G3 swapped child-to-parent mapping
+SAVEPOINT guard_probe;
+UPDATE public.goals SET class_id = NULL;
+ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_class_school_fkey;
+ALTER TABLE public.goals ADD CONSTRAINT goals_class_school_fkey
+  FOREIGN KEY (school_id, class_id) REFERENCES public.classes (id, school_id);
+SELECT pg_temp.expect_value('G3 mis-mapped key is validated',
+  $$SELECT convalidated::text FROM pg_constraint WHERE conname = 'goals_class_school_fkey'$$, 'true');
+SELECT pg_temp.expect_guard('G3 swapped mapping', ARRAY[
+  'public.goals.class_id | no validated foreign key binds the reference to its tenant column',
+  'public.goals.class_id | non-tenant column mapped onto a parent tenant column (class_id -> school_id)',
+  'public.goals.school_id | tenant column mapped to the wrong parent column (school_id -> id)']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G4 tenant column mapped to the wrong parent column
+SAVEPOINT guard_probe;
+UPDATE public.goals SET class_id = NULL;
+ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_class_school_fkey;
+ALTER TABLE public.classes ADD CONSTRAINT r5g_classes_id_period_key UNIQUE (id, class_period_id);
+ALTER TABLE public.goals ADD CONSTRAINT goals_class_school_fkey
+  FOREIGN KEY (class_id, school_id) REFERENCES public.classes (id, class_period_id);
+SELECT pg_temp.expect_value('G4 mis-mapped key is validated',
+  $$SELECT convalidated::text FROM pg_constraint WHERE conname = 'goals_class_school_fkey'$$, 'true');
+SELECT pg_temp.expect_guard('G4 wrong parent tenant column', ARRAY[
+  'public.goals.class_id | no validated foreign key binds the reference to its tenant column',
+  'public.goals.school_id | tenant column mapped to the wrong parent column (school_id -> class_period_id)']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G5 three-column key with the tenant column mapped to the wrong parent column
+SAVEPOINT guard_probe;
+UPDATE public.goals SET class_id = NULL;
+ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_class_school_fkey;
+ALTER TABLE public.classes ADD CONSTRAINT r5g_classes_three_key UNIQUE (id, school_id, class_period_id);
+ALTER TABLE public.goals ADD CONSTRAINT goals_class_school_fkey
+  FOREIGN KEY (class_id, student_id, school_id) REFERENCES public.classes (id, school_id, class_period_id);
+SELECT pg_temp.expect_value('G5 mis-mapped key is validated',
+  $$SELECT convalidated::text FROM pg_constraint WHERE conname = 'goals_class_school_fkey'$$, 'true');
+SELECT pg_temp.expect_guard('G5 three-column mis-mapping', ARRAY[
+  'public.goals.class_id | no validated foreign key binds the reference to its tenant column',
+  'public.goals.school_id | tenant column mapped to the wrong parent column (school_id -> class_period_id)',
+  'public.goals.student_id | no validated foreign key binds the reference to its tenant column',
+  'public.goals.student_id | non-tenant column mapped onto a parent tenant column (student_id -> school_id)']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G6 new reference created only as a composite key, with no single-column seed
+SAVEPOINT guard_probe;
+ALTER TABLE public.goals ADD COLUMN r5g_alt_class_id uuid, ADD COLUMN r5g_alt_class_name text;
+ALTER TABLE public.classes ADD CONSTRAINT r5g_classes_id_name_key UNIQUE (id, class_name);
+ALTER TABLE public.goals ADD CONSTRAINT r5g_goals_alt_class_fkey
+  FOREIGN KEY (r5g_alt_class_id, r5g_alt_class_name) REFERENCES public.classes (id, class_name);
+SELECT pg_temp.expect_guard('G6 composite-only key without a tenant column', ARRAY[
+  'public.goals.r5g_alt_class_id | no validated foreign key binds the reference to its tenant column',
+  'public.goals.r5g_alt_class_name | no validated foreign key binds the reference to its tenant column']);
+ROLLBACK TO SAVEPOINT guard_probe;
+-- Control: the same composite-only reference correctly bound is accepted.
+SAVEPOINT guard_probe;
+ALTER TABLE public.goals ADD COLUMN r5g_alt_class_id uuid;
+ALTER TABLE public.goals ADD CONSTRAINT r5g_goals_alt_class_fkey
+  FOREIGN KEY (r5g_alt_class_id, school_id) REFERENCES public.classes (id, school_id);
+SELECT pg_temp.expect_guard('G6 control: composite-only key bound to school_id', '{}');
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G7 district-scoped child referencing a campus-scoped table
+SAVEPOINT guard_probe;
+CREATE TABLE public.r5g_district_notes (
+  id uuid PRIMARY KEY,
+  district_id uuid NOT NULL REFERENCES public.districts (id),
+  teacher_id uuid REFERENCES public.teachers (id));
+SELECT pg_temp.expect_guard('G7 district child -> campus parent', ARRAY[
+  'public.r5g_district_notes.teacher_id | district-scoped child references a campus-scoped table that has no district_id to bind']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G8 nullable child tenant column, MATCH SIMPLE composite key
+SAVEPOINT guard_probe;
+CREATE TABLE public.r5g_loose (
+  id uuid PRIMARY KEY,
+  school_id uuid REFERENCES public.schools (id),
+  teacher_id uuid,
+  CONSTRAINT r5g_loose_teacher_school_fkey FOREIGN KEY (teacher_id, school_id) REFERENCES public.teachers (id, school_id));
+SELECT pg_temp.expect_guard('G8 nullable tenant column, MATCH SIMPLE', ARRAY[
+  'public.r5g_loose.teacher_id | nullable child tenant column: MATCH SIMPLE skips the binding when it is NULL']);
+ROLLBACK TO SAVEPOINT guard_probe;
+-- Control: MATCH FULL closes the gap.
+SAVEPOINT guard_probe;
+CREATE TABLE public.r5g_loose (
+  id uuid PRIMARY KEY,
+  school_id uuid REFERENCES public.schools (id),
+  teacher_id uuid,
+  CONSTRAINT r5g_loose_teacher_school_fkey FOREIGN KEY (teacher_id, school_id) REFERENCES public.teachers (id, school_id) MATCH FULL);
+SELECT pg_temp.expect_guard('G8 control: MATCH FULL', '{}');
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G9 reference into a tenant-scoped table outside public
+SAVEPOINT guard_probe;
+CREATE SCHEMA r5g_ext;
+CREATE TABLE r5g_ext.campus_things (id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id));
+ALTER TABLE public.goals ADD COLUMN r5g_thing_id uuid REFERENCES r5g_ext.campus_things (id);
+SELECT pg_temp.expect_guard('G9 cross-schema reference', ARRAY[
+  'public.goals.r5g_thing_id | no validated foreign key binds the reference to its tenant column']);
+ROLLBACK TO SAVEPOINT guard_probe;
+-- Control: the same cross-schema reference correctly bound is accepted.
+SAVEPOINT guard_probe;
+CREATE SCHEMA r5g_ext;
+CREATE TABLE r5g_ext.campus_things (id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id), UNIQUE (id, school_id));
+ALTER TABLE public.goals ADD COLUMN r5g_thing_id uuid,
+  ADD CONSTRAINT r5g_goals_thing_fkey FOREIGN KEY (r5g_thing_id, school_id) REFERENCES r5g_ext.campus_things (id, school_id);
+SELECT pg_temp.expect_guard('G9 control: cross-schema reference bound to school_id', '{}');
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G10 tenant column under another name must not make a table look untenanted
+SAVEPOINT guard_probe;
+CREATE TABLE public.r5g_campus_named (
+  id uuid PRIMARY KEY,
+  campus_id uuid NOT NULL REFERENCES public.schools (id),
+  teacher_id uuid REFERENCES public.teachers (id));
+SELECT pg_temp.expect_guard('G10 differently named tenant column', ARRAY[
+  'public.r5g_campus_named.campus_id | untenanted child references a tenant-scoped table',
+  'public.r5g_campus_named.teacher_id | untenanted child references a tenant-scoped table']);
+ROLLBACK TO SAVEPOINT guard_probe;
+SAVEPOINT guard_probe;
+ALTER TABLE public.goals ADD COLUMN home_campus_id uuid;
+SELECT pg_temp.expect_guard('G10b tenant-like column with no foreign key', ARRAY[
+  'public.goals.home_campus_id | tenant-like column is not school_id/district_id and has no foreign key']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G11 campus child without district_id referencing a district-scoped table
+SAVEPOINT guard_probe;
+ALTER TABLE public.district_ai_assistant_settings ADD CONSTRAINT r5g_settings_id_key UNIQUE (id);
+ALTER TABLE public.goals ADD COLUMN r5g_setting_id uuid REFERENCES public.district_ai_assistant_settings (id);
+SELECT pg_temp.expect_guard('G11 campus child -> district parent', ARRAY[
+  'public.goals.r5g_setting_id | child without district_id references a district-scoped table']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- G12 new ordinary single-column reference between campus tables
+SAVEPOINT guard_probe;
+ALTER TABLE public.goals ADD COLUMN r5g_teacher_id uuid REFERENCES public.teachers (id);
+SELECT pg_temp.expect_guard('G12 new single-column campus reference', ARRAY[
+  'public.goals.r5g_teacher_id | no validated foreign key binds the reference to its tenant column']);
+ROLLBACK TO SAVEPOINT guard_probe;
 
 DO $done$ BEGIN RAISE NOTICE 'PASS: R4-01/R4-02 reference tenancy suite'; END $done$;
 
