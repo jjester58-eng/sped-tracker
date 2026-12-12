@@ -29,7 +29,8 @@ BEGIN
   VALUES
     (district_admin_a, 'authenticated', 'authenticated', 'c01-district-admin-a@example.test', '', now(), now(), now()),
     (school_admin_a, 'authenticated', 'authenticated', 'c01-school-admin-a@example.test', '', now(), now(), now()),
-    (staff_user, 'authenticated', 'authenticated', 'c01-staff@example.test', '', now(), now(), now());
+    (staff_user, 'authenticated', 'authenticated', 'c01-staff@example.test', '', now(), now(), now()),
+    ('a1000000-0000-4000-8000-000000000104', 'authenticated', 'authenticated', 'c01-teacher@example.test', '', now(), now(), now());
 
   INSERT INTO public.user_memberships
     (user_id, district_id, school_id, role, enabled_modules, is_active)
@@ -74,6 +75,27 @@ BEGIN
 END;
 $setup$;
 
+-- Cross-campus case-manager references must fail even for privileged SQL
+-- writers. The student and case manager IDs are valid individually; only the
+-- campus relationship is invalid.
+DO $case_manager_scope_test$
+BEGIN
+  BEGIN
+    INSERT INTO public.students (id, school_id, name, grade_level, case_manager_id)
+    VALUES (
+      'a1000000-0000-4000-8000-000000000203',
+      'a1000000-0000-4000-8000-000000000011',
+      'Synthetic Invalid Student',
+      '8',
+      'b2000000-0000-4000-8000-000000000302'
+    );
+    RAISE EXCEPTION 'C01 FAIL: student accepted a case manager from another campus';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+END;
+$case_manager_scope_test$;
+
 -- Campus administrator A: campus A only, ordinary staff assignments only.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000102', true);
@@ -89,6 +111,7 @@ DECLARE
   visible_goals bigint;
   visible_progress bigint;
   visible_meetings bigint;
+  affected_rows integer;
 BEGIN
   IF NOT private.is_school_admin('a1000000-0000-4000-8000-000000000011') THEN
     RAISE EXCEPTION 'C01 FAIL: campus administrator was not recognized at their own campus';
@@ -129,6 +152,43 @@ BEGIN
      'case_manager',
      ARRAY['case_management']::text[],
      true);
+
+  -- Teacher/data-entry memberships retain the legacy module aliases used by
+  -- the existing progress-entry authorization path.
+  INSERT INTO public.user_memberships
+    (user_id, district_id, school_id, role, enabled_modules, is_active)
+  VALUES
+    ('a1000000-0000-4000-8000-000000000104',
+     'a1000000-0000-4000-8000-000000000001',
+     'a1000000-0000-4000-8000-000000000011',
+     'teacher',
+     ARRAY['student_data', 'data_entry', 'scheduler']::text[],
+     true);
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.user_memberships
+    WHERE user_id = 'a1000000-0000-4000-8000-000000000104'
+      AND role = 'teacher'
+      AND enabled_modules @> ARRAY['student_data', 'data_entry', 'scheduler']::text[]
+  ) THEN
+    RAISE EXCEPTION 'C01 FAIL: valid teacher data-entry module aliases were not retained';
+  END IF;
+
+  -- Unknown module keys remain rejected rather than silently granted.
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000104',
+       'a1000000-0000-4000-8000-000000000001',
+       'a1000000-0000-4000-8000-000000000011',
+       'teacher',
+       ARRAY['unrecognized_privileged_module']::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: unrecognized module key was accepted';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 
   -- They cannot create a district administrator membership.
   BEGIN
@@ -183,7 +243,10 @@ BEGIN
     UPDATE public.schools
        SET district_id = 'b2000000-0000-4000-8000-000000000002'
      WHERE id = 'a1000000-0000-4000-8000-000000000011';
-    RAISE EXCEPTION 'C01 FAIL: campus administrator transferred campus ownership';
+    GET DIAGNOSTICS affected_rows = ROW_COUNT;
+    IF affected_rows <> 0 THEN
+      RAISE EXCEPTION 'C01 FAIL: campus administrator transferred campus ownership';
+    END IF;
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -207,6 +270,7 @@ DECLARE
   visible_goals bigint;
   visible_progress bigint;
   visible_meetings bigint;
+  affected_rows integer;
 BEGIN
   IF NOT private.is_district_admin('a1000000-0000-4000-8000-000000000001') THEN
     RAISE EXCEPTION 'C01 FAIL: district administrator was not recognized in their district';
@@ -292,7 +356,10 @@ BEGIN
      WHERE user_id = 'a1000000-0000-4000-8000-000000000101'
        AND district_id = 'a1000000-0000-4000-8000-000000000001'
        AND role = 'district_admin';
-    RAISE EXCEPTION 'C01 FAIL: district administrator reassigned a membership across districts';
+    GET DIAGNOSTICS affected_rows = ROW_COUNT;
+    IF affected_rows <> 0 THEN
+      RAISE EXCEPTION 'C01 FAIL: district administrator reassigned a membership across districts';
+    END IF;
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
