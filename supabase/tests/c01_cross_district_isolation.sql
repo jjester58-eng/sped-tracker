@@ -48,6 +48,20 @@ BEGIN
     (district_admin_b, district_b, NULL, 'district_admin', ARRAY[]::text[], true),
     (school_admin_a, district_a, school_a, 'school_admin', ARRAY[]::text[], true);
 
+  -- N-2: admins may only add memberships for people who already belong to the
+  -- district (new people join by accepting an invitation; see
+  -- c01_membership_invitations.sql). These baseline rows stand in for
+  -- previously accepted invitations so the assertions below still exercise
+  -- the role, module and district rules rather than the consent rule.
+  INSERT INTO public.user_memberships
+    (user_id, district_id, school_id, role, enabled_modules, is_active)
+  VALUES
+    (staff_user, district_a, school_a, 'viewer', ARRAY[]::text[], true),
+    ('a1000000-0000-4000-8000-000000000104', district_a, school_a, 'viewer', ARRAY[]::text[], true),
+    ('a1000000-0000-4000-8000-000000000105', district_a, school_a, 'viewer', ARRAY[]::text[], true),
+    ('a1000000-0000-4000-8000-000000000106', district_a, school_a, 'viewer', ARRAY[]::text[], true),
+    ('a1000000-0000-4000-8000-000000000107', district_a, school_a, 'viewer', ARRAY[]::text[], true);
+
   INSERT INTO public.district_module_entitlements
     (district_id, module_key, is_enabled, entitlement_source)
   VALUES
