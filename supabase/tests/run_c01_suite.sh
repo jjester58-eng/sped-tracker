@@ -95,7 +95,33 @@ MUTATIONS=(
   "c01_reference_tenancy.sql|ALTER TABLE public.district_invitations DROP CONSTRAINT district_invitations_membership_school_fkey"
   "c01_reference_tenancy.sql|DROP TRIGGER fill_graduation_requirement_school ON public.graduation_requirements"
   "c01_reference_tenancy.sql|DROP TRIGGER zz_enforce_record_tenancy ON public.graduation_requirements"
-  "c01_reference_tenancy.sql|CREATE OR REPLACE FUNCTION private.unbound_tenant_references() RETURNS TABLE (child text, col text, parent text, tenant_col text) LANGUAGE sql STABLE SET search_path = '' AS \$m\$ SELECT NULL::text, NULL::text, NULL::text, NULL::text WHERE false \$m\$"
+  "c01_reference_tenancy.sql|CREATE OR REPLACE FUNCTION private.unbound_tenant_references(p_apply_exceptions boolean DEFAULT true) RETURNS TABLE (child text, col text, parent text, tenant_col text, problem text) LANGUAGE sql STABLE SET search_path = '' AS \$m\$ SELECT NULL::text, NULL::text, NULL::text, NULL::text, NULL::text WHERE false \$m\$"
+  # guard: ignore NOT VALID keys
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND r1.valid##g"
+  # guard: unordered containment (old behaviour)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND r1.pk = q.pk##g;s#AND pta.attnum = r2.pk##g"
+  # guard: drop rule M1 (tenant column mapping)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND NOT coalesce(#AND false AND NOT coalesce(#"
+  # guard: drop rule M2 (non-tenant onto tenant)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE c_tenant IS NULL AND p_tenant IS NOT NULL AND p_root IS NULL#WHERE false#"
+  # guard: drop rule N1 (nullable MATCH SIMPLE)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR cta.attnotnull)##"
+  # guard: scan public only
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND n.nspname <> 'information_schema'#AND n.nspname = 'public'#"
+  # guard: drop rule B2 (district child to campus parent)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND p_school AND NOT c_school AND c_district AND NOT p_district#AND false#"
+  # guard: drop rule B3 (campus child to district parent)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND p_district AND NOT p_school AND NOT c_district AND (c_school)#AND false#"
+  # guard: drop rule B5 (untenanted child)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#FROM refs WHERE NOT c_school AND NOT c_district#FROM refs WHERE false#"
+  # guard: drop rule T1 (tenant-like column)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND a.atttypid = 'uuid'::regtype#AND false#"
+  # guard: drop binding check
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE NOT bound OR NOT bound_not_null#WHERE false#"
+  # guard: seed only from single-column keys
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE p_tenanted#WHERE p_tenanted AND con IN (SELECT oid FROM pg_catalog.pg_constraint WHERE cardinality(conkey) = 1)#"
+  # guard: treat NULL mapping as allowed (pre-fix bug)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#OR (p_root IS NULL AND p_tenant IS NOT DISTINCT FROM c_tenant),#OR (p_root IS NULL AND p_tenant = c_tenant),#;s#          false)#          true)#"
 )
 
 echo "== Mutation checks (each protection removed in turn must make its suite fail)"
@@ -104,6 +130,21 @@ for entry in "${MUTATIONS[@]}"; do
   suite="${entry%%|*}"
   mutation="${entry#*|}"
 
+  # "@sed <function signature> :: <sed script>" rewrites the live definition of
+  # one function with sed. The rewrite must actually change the definition.
+  if [[ "$mutation" == "@sed "* ]]; then
+    spec="${mutation#@sed }"
+    fn="${spec%% :: *}"
+    script="${spec#* :: }"
+    original=$(psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "SELECT pg_get_functiondef('$fn'::regprocedure)")
+    mutated=$(printf '%s\n' "$original" | sed "$script")
+    if [ "$original" == "$mutated" ]; then
+      echo "ERROR sed mutation changed nothing: $fn :: $script" >&2
+      exit 1
+    fi
+    mutation="$mutated"
+  fi
+
   # The mutation itself must apply cleanly, otherwise a failure proves nothing.
   if ! psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "BEGIN" -c "$mutation" -c "ROLLBACK" >/dev/null; then
     echo "ERROR mutation does not apply: $mutation" >&2
@@ -111,10 +152,10 @@ for entry in "${MUTATIONS[@]}"; do
   fi
 
   if psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "BEGIN" -c "$mutation" -f "$suite" >/dev/null 2>&1; then
-    echo "SURVIVED  [$suite] $mutation" >&2
+    echo "SURVIVED  [$suite] ${entry#*|}" >&2
     survivors=$((survivors + 1))
   else
-    echo "caught    [$suite] ${mutation:0:110}"
+    echo "caught    [$suite] ${entry#*|}" | cut -c1-150
   fi
 done
 
