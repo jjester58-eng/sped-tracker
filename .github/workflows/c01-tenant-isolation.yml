@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: c01-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   c01-local-postgres:
     name: Clean rebuild and C-01 authorization tests
