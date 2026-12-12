@@ -10,7 +10,9 @@ DECLARE
   district_b uuid := 'b2000000-0000-4000-8000-000000000002';
   school_a uuid := 'a1000000-0000-4000-8000-000000000011';
   school_b uuid := 'b2000000-0000-4000-8000-000000000022';
+  school_c uuid := 'a1000000-0000-4000-8000-000000000033';
   district_admin_a uuid := 'a1000000-0000-4000-8000-000000000101';
+  district_admin_b uuid := 'b2000000-0000-4000-8000-000000000111';
   school_admin_a uuid := 'a1000000-0000-4000-8000-000000000102';
   staff_user uuid := 'a1000000-0000-4000-8000-000000000103';
 BEGIN
@@ -22,12 +24,14 @@ BEGIN
   INSERT INTO public.schools (id, district_id, name)
   VALUES
     (school_a, district_a, 'C01 Test Campus A'),
-    (school_b, district_b, 'C01 Test Campus B');
+    (school_b, district_b, 'C01 Test Campus B'),
+    (school_c, district_a, 'C01 Test Campus C');
 
   INSERT INTO auth.users
     (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
   VALUES
     (district_admin_a, 'authenticated', 'authenticated', 'c01-district-admin-a@example.test', '', now(), now(), now()),
+    (district_admin_b, 'authenticated', 'authenticated', 'c01-district-admin-b@example.test', '', now(), now(), now()),
     (school_admin_a, 'authenticated', 'authenticated', 'c01-school-admin-a@example.test', '', now(), now(), now()),
     (staff_user, 'authenticated', 'authenticated', 'c01-staff@example.test', '', now(), now(), now()),
     ('a1000000-0000-4000-8000-000000000104', 'authenticated', 'authenticated', 'c01-teacher@example.test', '', now(), now(), now()),
@@ -41,6 +45,7 @@ BEGIN
     (user_id, district_id, school_id, role, enabled_modules, is_active)
   VALUES
     (district_admin_a, district_a, NULL, 'district_admin', ARRAY[]::text[], true),
+    (district_admin_b, district_b, NULL, 'district_admin', ARRAY[]::text[], true),
     (school_admin_a, district_a, school_a, 'school_admin', ARRAY[]::text[], true);
 
   INSERT INTO public.district_module_entitlements
@@ -54,29 +59,34 @@ BEGIN
   INSERT INTO public.case_managers (id, school_id, name)
   VALUES
     ('a1000000-0000-4000-8000-000000000301', school_a, 'Synthetic Case Manager A'),
-    ('b2000000-0000-4000-8000-000000000302', school_b, 'Synthetic Case Manager B');
+    ('b2000000-0000-4000-8000-000000000302', school_b, 'Synthetic Case Manager B'),
+    ('a1000000-0000-4000-8000-000000000303', school_c, 'Synthetic Case Manager C');
 
   INSERT INTO public.students (id, school_id, name, grade_level, case_manager_id)
   VALUES
     ('a1000000-0000-4000-8000-000000000201', school_a, 'Synthetic Student A', '8', 'a1000000-0000-4000-8000-000000000301'),
-    ('b2000000-0000-4000-8000-000000000202', school_b, 'Synthetic Student B', '8', 'b2000000-0000-4000-8000-000000000302');
+    ('b2000000-0000-4000-8000-000000000202', school_b, 'Synthetic Student B', '8', 'b2000000-0000-4000-8000-000000000302'),
+    ('a1000000-0000-4000-8000-000000000203', school_c, 'Synthetic Student C', '8', 'a1000000-0000-4000-8000-000000000303');
 
   INSERT INTO public.goals (id, school_id, student_id, goal_description)
   VALUES
     ('a1000000-0000-4000-8000-000000000401', school_a, 'a1000000-0000-4000-8000-000000000201', 'Synthetic goal A'),
-    ('b2000000-0000-4000-8000-000000000402', school_b, 'b2000000-0000-4000-8000-000000000202', 'Synthetic goal B');
+    ('b2000000-0000-4000-8000-000000000402', school_b, 'b2000000-0000-4000-8000-000000000202', 'Synthetic goal B'),
+    ('a1000000-0000-4000-8000-000000000403', school_c, 'a1000000-0000-4000-8000-000000000203', 'Synthetic goal C');
 
   INSERT INTO public.weekly_progress
     (id, school_id, student_id, case_manager_id, progress_notes)
   VALUES
     ('a1000000-0000-4000-8000-000000000501', school_a, 'a1000000-0000-4000-8000-000000000201', 'a1000000-0000-4000-8000-000000000301', 'Synthetic progress A'),
-    ('b2000000-0000-4000-8000-000000000502', school_b, 'b2000000-0000-4000-8000-000000000202', 'b2000000-0000-4000-8000-000000000302', 'Synthetic progress B');
+    ('b2000000-0000-4000-8000-000000000502', school_b, 'b2000000-0000-4000-8000-000000000202', 'b2000000-0000-4000-8000-000000000302', 'Synthetic progress B'),
+    ('a1000000-0000-4000-8000-000000000503', school_c, 'a1000000-0000-4000-8000-000000000203', 'a1000000-0000-4000-8000-000000000303', 'Synthetic progress C');
 
   INSERT INTO public.meetings
     (id, school_id, student_id, case_manager_id, owner_user_id, title, starts_at, ends_at)
   VALUES
     ('a1000000-0000-4000-8000-000000000601', school_a, 'a1000000-0000-4000-8000-000000000201', 'a1000000-0000-4000-8000-000000000301', district_admin_a, 'Synthetic meeting A', now(), now() + interval '30 minutes'),
-    ('b2000000-0000-4000-8000-000000000602', school_b, 'b2000000-0000-4000-8000-000000000202', 'b2000000-0000-4000-8000-000000000302', district_admin_a, 'Synthetic meeting B', now(), now() + interval '30 minutes');
+    ('b2000000-0000-4000-8000-000000000602', school_b, 'b2000000-0000-4000-8000-000000000202', 'b2000000-0000-4000-8000-000000000302', district_admin_a, 'Synthetic meeting B', now(), now() + interval '30 minutes'),
+    ('a1000000-0000-4000-8000-000000000603', school_c, 'a1000000-0000-4000-8000-000000000203', 'a1000000-0000-4000-8000-000000000303', district_admin_a, 'Synthetic meeting C', now(), now() + interval '30 minutes');
 END;
 $setup$;
 
@@ -207,6 +217,13 @@ BEGIN
 
   IF private.is_school_admin('b2000000-0000-4000-8000-000000000022') THEN
     RAISE EXCEPTION 'C01 FAIL: campus administrator gained authority in District B';
+  END IF;
+  IF private.is_school_admin('a1000000-0000-4000-8000-000000000033') THEN
+    RAISE EXCEPTION 'C01 FAIL: campus administrator gained authority at another campus in their own district';
+  END IF;
+
+  IF private.has_school_access('a1000000-0000-4000-8000-000000000033', NULL) THEN
+    RAISE EXCEPTION 'C01 FAIL: campus administrator gained data access at another campus in their own district';
   END IF;
 
   IF NOT private.has_school_access('a1000000-0000-4000-8000-000000000011', NULL) THEN
@@ -371,21 +388,28 @@ BEGIN
   IF NOT private.is_school_admin('a1000000-0000-4000-8000-000000000011') THEN
     RAISE EXCEPTION 'C01 FAIL: district administrator lost campus administration in District A';
   END IF;
+  IF NOT private.is_school_admin('a1000000-0000-4000-8000-000000000033') THEN
+    RAISE EXCEPTION 'C01 FAIL: district administrator lost administration at a second campus in District A';
+  END IF;
+
+  IF NOT private.has_school_access('a1000000-0000-4000-8000-000000000033', NULL) THEN
+    RAISE EXCEPTION 'C01 FAIL: district administrator lost data access at a second campus in District A';
+  END IF;
 
   IF private.is_school_admin('b2000000-0000-4000-8000-000000000022') THEN
     RAISE EXCEPTION 'C01 FAIL: district administrator gained campus administration in District B';
   END IF;
 
   SELECT count(*) INTO visible_students FROM public.students;
-  IF visible_students <> 1 THEN
-    RAISE EXCEPTION 'C01 FAIL: district administrator saw % students; expected exactly 1', visible_students;
+  IF visible_students <> 2 THEN
+    RAISE EXCEPTION 'C01 FAIL: District A administrator saw % students; expected exactly 2', visible_students;
   END IF;
 
   SELECT count(*) INTO visible_goals FROM public.goals;
   SELECT count(*) INTO visible_progress FROM public.weekly_progress;
   SELECT count(*) INTO visible_meetings FROM public.meetings;
-  IF visible_goals <> 1 OR visible_progress <> 1 OR visible_meetings <> 1 THEN
-    RAISE EXCEPTION 'C01 FAIL: district admin saw goals %, progress %, meetings %; expected one of each',
+  IF visible_goals <> 2 OR visible_progress <> 2 OR visible_meetings <> 2 THEN
+    RAISE EXCEPTION 'C01 FAIL: District A admin saw goals %, progress %, meetings %; expected two of each',
       visible_goals, visible_progress, visible_meetings;
   END IF;
 
@@ -471,6 +495,84 @@ BEGIN
   END;
 END;
 $district_admin_tests$;
+
+RESET ROLE;
+
+-- District administrator B must see only District B, proving isolation in
+-- both directions rather than relying on a single tenant's policy path.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'b2000000-0000-4000-8000-000000000111', true);
+SELECT set_config(
+  'request.jwt.claims',
+  '{"sub":"b2000000-0000-4000-8000-000000000111","role":"authenticated"}',
+  true
+);
+
+DO $district_b_admin_tests$
+DECLARE
+  visible_students bigint;
+  visible_goals bigint;
+  visible_progress bigint;
+  visible_meetings bigint;
+  affected_rows integer;
+BEGIN
+  IF NOT private.is_district_admin('b2000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'C01 FAIL: District B administrator was not recognized in District B';
+  END IF;
+
+  IF private.is_district_admin('a1000000-0000-4000-8000-000000000001') THEN
+    RAISE EXCEPTION 'C01 FAIL: District B administrator gained District A authority';
+  END IF;
+
+  IF NOT private.is_school_admin('b2000000-0000-4000-8000-000000000022') THEN
+    RAISE EXCEPTION 'C01 FAIL: District B administrator lost campus administration in District B';
+  END IF;
+
+  IF private.is_school_admin('a1000000-0000-4000-8000-000000000011')
+     OR private.is_school_admin('a1000000-0000-4000-8000-000000000033') THEN
+    RAISE EXCEPTION 'C01 FAIL: District B administrator gained campus administration in District A';
+  END IF;
+
+  SELECT count(*) INTO visible_students FROM public.students;
+  SELECT count(*) INTO visible_goals FROM public.goals;
+  SELECT count(*) INTO visible_progress FROM public.weekly_progress;
+  SELECT count(*) INTO visible_meetings FROM public.meetings;
+  IF visible_students <> 1 OR visible_goals <> 1
+     OR visible_progress <> 1 OR visible_meetings <> 1 THEN
+    RAISE EXCEPTION 'C01 FAIL: District B admin saw students %, goals %, progress %, meetings %; expected one of each',
+      visible_students, visible_goals, visible_progress, visible_meetings;
+  END IF;
+
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000105',
+       'a1000000-0000-4000-8000-000000000001',
+       'a1000000-0000-4000-8000-000000000011',
+       'data_entry',
+       ARRAY['data_entry']::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: District B administrator created a District A membership';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE public.user_memberships
+       SET district_id = 'a1000000-0000-4000-8000-000000000001'
+     WHERE user_id = 'b2000000-0000-4000-8000-000000000111'
+       AND district_id = 'b2000000-0000-4000-8000-000000000002'
+       AND role = 'district_admin';
+    GET DIAGNOSTICS affected_rows = ROW_COUNT;
+    IF affected_rows <> 0 THEN
+      RAISE EXCEPTION 'C01 FAIL: District B administrator reassigned membership into District A';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$district_b_admin_tests$;
 
 RESET ROLE;
 ROLLBACK;
