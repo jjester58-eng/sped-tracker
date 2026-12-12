@@ -5,9 +5,10 @@ security/phase-1-tenant-and-identity in jjester58-eng/sped-tracker.
 
 ## Scope and safety rules
 
-- Review only. Do not edit files, commit, push, merge, deploy, or apply migrations.
+- Review only. Do not edit files, commit, push, merge, deploy, or apply migrations to any hosted Supabase project.
 - Never connect to or modify the production Supabase project.
-- Use only a disposable local Supabase database or a clearly separate staging project with synthetic records.
+- You MUST apply the candidate migration to a disposable local Supabase/PostgreSQL database as part of verification. Local migration execution is required and is not prohibited by this instruction.
+- Use only a disposable local database with synthetic records. Do not use a hosted staging project for this challenge.
 - Do not use real student, staff, IEP, progress, or schedule information.
 - Treat this as an adversarial review. Do not assume the migration is correct because it has comments or tests.
 - Report every uncertainty. A migration applying successfully is not proof of authorization.
@@ -51,8 +52,10 @@ Attempt to prove that any of these still work:
 - Check every policy's command, roles, USING, and WITH CHECK expressions.
 - Check whether a FOR ALL policy inadvertently grants SELECT or creates unexpected policy interactions.
 - Check if district admins are supposed to create school-admin and district-admin memberships and whether the migration preserves that workflow.
-- Run the SQL migration on a clean local rebuild.
-- Run supabase test db and verify the C-01 test file actually exercises RLS as separate authenticated identities.
+- Run the complete migration chain on a clean local rebuild, then execute `supabase/tests/c01_cross_district_isolation.sql` using the local database connection. The GitHub Actions workflow `.github/workflows/c01-tenant-isolation.yml` performs this sequence.
+- Verify the C-01 test file actually exercises RLS as separate authenticated identities and that all fixtures roll back.
+- Specifically test the campus-scoped case-manager foreign keys for students, weekly_progress, meetings, and data_entry_assignments.
+- Verify the school-admin membership allowlist preserves the legacy `student_data` and `scheduler` module aliases used by current staff workflows, while rejecting unknown module keys.
 - Add adversarial tests mentally or in a disposable local copy, but do not change the repository.
 
 ## Required output
@@ -68,3 +71,12 @@ Return a concise but rigorous report with:
 7. Evidence: commands run, test output, and whether a clean rebuild succeeded.
 
 Do not rubber-stamp the work. Your job is to find a path across the district boundary if one exists.
+
+## Second-pass review notes
+
+The first review reported that the test file failed, CI could not execute it, and the school-admin module allowlist blocked teacher data entry. The remediation branch now includes:
+- A local-only Supabase CLI configuration and GitHub Actions clean-rebuild workflow.
+- Regression assertions for cross-campus case-manager references and the legacy `student_data` / `scheduler` membership module aliases.
+- Test assertions for row-level UPDATE denials that correctly handle both a trigger exception and an RLS-filtered zero-row update.
+
+Do not assume these corrections work. Inspect the current branch, run the workflow, and report any new failures with exact output. Also evaluate the unresolved policy question in attack scenario 15: a district admin may provision a new membership for a user who already has a membership in another district. Determine whether multi-district staff identities are intentionally supported; do not recommend blocking them without identifying the product impact and required invitation/verification/audit controls.
