@@ -39,6 +39,7 @@ Attempt to prove that any of these still work:
 12. A school administrator can use a forged user ID, membership ID, school ID, or district ID to affect a different tenant.
 13. Existing district-owned child records can be reached through foreign-key joins even when the caller cannot read the parent student row.
 14. Platform-admin bypass behavior creates a C-01 gap. Specifically identify the dependency on the existing email-based allowlist and distinguish this from P-01, which is scheduled next.
+15. A District A administrator creates a new District A membership for a user_id that already has an active District B membership. Determine whether this creates unintended multi-district access, whether the product intentionally supports staff working across districts, and what control/audit requirement is needed. Do not silently assume either policy.
 
 ## Required technical checks
 
