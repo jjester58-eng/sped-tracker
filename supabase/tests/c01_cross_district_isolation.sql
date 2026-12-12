@@ -1,5 +1,5 @@
 -- C-01 regression tests: two isolated fictional districts, no student data.
--- Run with: supabase test db
+-- Run only on a disposable local database with psql; CI rebuilds the full migration chain first.
 -- All fixtures are rolled back; this file must never be run against production.
 
 BEGIN;
@@ -91,6 +91,39 @@ BEGIN
       'b2000000-0000-4000-8000-000000000302'
     );
     RAISE EXCEPTION 'C01 FAIL: student accepted a case manager from another campus';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.weekly_progress
+      (id, school_id, student_id, case_manager_id, progress_notes)
+    VALUES (
+      'a1000000-0000-4000-8000-000000000503',
+      'a1000000-0000-4000-8000-000000000011',
+      'a1000000-0000-4000-8000-000000000201',
+      'b2000000-0000-4000-8000-000000000302',
+      'Synthetic invalid cross-campus case manager'
+    );
+    RAISE EXCEPTION 'C01 FAIL: progress accepted a case manager from another campus';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.meetings
+      (id, school_id, student_id, case_manager_id, owner_user_id, title, starts_at, ends_at)
+    VALUES (
+      'a1000000-0000-4000-8000-000000000603',
+      'a1000000-0000-4000-8000-000000000011',
+      'a1000000-0000-4000-8000-000000000201',
+      'b2000000-0000-4000-8000-000000000302',
+      'a1000000-0000-4000-8000-000000000101',
+      'Synthetic invalid cross-campus meeting',
+      now(),
+      now() + interval '30 minutes'
+    );
+    RAISE EXCEPTION 'C01 FAIL: meeting accepted a case manager from another campus';
   EXCEPTION WHEN foreign_key_violation THEN
     NULL;
   END;
