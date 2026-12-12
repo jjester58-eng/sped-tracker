@@ -105,7 +105,7 @@ MUTATIONS=(
   # guard: drop rule M2 (non-tenant onto tenant)
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE c_tenant IS NULL AND p_tenant IS NOT NULL AND p_root IS NULL#WHERE false#"
   # guard: drop rule N1 (nullable MATCH SIMPLE)
-  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR cta.attnotnull)##"
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR NOT EXISTS (#AND (true OR NOT EXISTS (#"
   # guard: scan public only
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND n.nspname <> 'information_schema'#AND n.nspname = 'public'#"
   # guard: drop rule B2 (district child to campus parent)
@@ -122,10 +122,51 @@ MUTATIONS=(
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE p_tenanted#WHERE p_tenanted AND con IN (SELECT oid FROM pg_catalog.pg_constraint WHERE cardinality(conkey) = 1)#"
   # guard: treat NULL mapping as allowed (pre-fix bug)
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#OR (p_root IS NULL AND p_tenant IS NOT DISTINCT FROM c_tenant),#OR (p_root IS NULL AND p_tenant = c_tenant),#;s#          false)#          true)#"
+  # guard (5A.2): B-1 revert N1 to the tenant-column-only check
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR NOT EXISTS (#AND (r1.matchtype = 'f' OR cta.attnotnull OR NOT EXISTS (#"
+  # guard (5A.2): B-3 exceptions ignore the tenant column
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND e.tenant_col IS NOT DISTINCT FROM r.tenant_col##"
+  # guard (5A.2): X01 drop B4 non-tenant column into a root
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#FROM refs WHERE p_root IS NOT NULL AND c_tenant IS NULL AND (c_school OR c_district)#FROM refs WHERE false#"
+  # guard (5A.2): X02 drop B4 district binding for school_id -> schools.id
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#FROM refs WHERE p_root = 'schools' AND c_tenant = 'school_id' AND c_district#FROM refs WHERE false#"
+  # guard (5A.2): X04 drop the district binding (B1/B2/B3)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#FROM refs WHERE p_root IS NULL AND c_tenant IS NULL AND p_district AND c_district#FROM refs WHERE false#"
+  # guard (5A.2): X05 binding key may point at any parent
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE r1.crel = q.crel AND r1.prel = q.prel AND r1.valid#WHERE r1.crel = q.crel AND r1.valid#g"
+  # guard (5A.2): X06 exceptions match child and column only
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND e.parent IS NOT DISTINCT FROM r.parent##;s#AND e.tenant_col IS NOT DISTINCT FROM r.tenant_col##;s#AND e.problem = r.problem))#))#"
+  # guard (5A.2): X07 M1 accepts any mapping into a root
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#(p_root = 'schools'   AND ((c_tenant = 'school_id' AND pname = 'id') OR (c_tenant = 'district_id' AND pname = 'district_id')))#(p_root IS NOT NULL)#"
+  # guard (5A.2): X08 T1 recognises only campus
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#(campus|school|district|tenant)#(campus)#"
+  # guard (5A.2): X09 school_id -> schools.id never treated as a reference
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (c_tenant IS NULL OR (p_root = 'schools' AND c_tenant = 'school_id' AND pname = 'id'))#AND c_tenant IS NULL#"
+  # guard (5A.2): X10 skip partitioned tables
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#c.relkind IN ('r', 'p')#c.relkind IN ('r')#"
+  # guard (5A.2): X12 M2 only for school_id
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE c_tenant IS NULL AND p_tenant IS NOT NULL AND p_root IS NULL#WHERE c_tenant IS NULL AND p_tenant = 'school_id' AND p_root IS NULL#"
+  # guard (5A.2): X13 M1 district-root branch accepts any column
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#OR (p_root = 'districts' AND c_tenant = 'district_id' AND pname = 'id')#OR (p_root = 'districts')#"
+  # guard (5A.2): X14 (adapted) exceptions ignore the problem text
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND e.problem = r.problem))#))#"
 )
 
 echo "== Mutation checks (each protection removed in turn must make its suite fail)"
 survivors=0
+incidental=0
+
+# Pre-Round-5A mutations that the suites catch only through an unrelated
+# error (Round 5A.1 review R-9; identical at 68a0dc5). Listed explicitly so they
+# are reported, not silently counted as caught. Fixing them is out of scope.
+KNOWN_INCIDENTAL=(
+  "c01_record_district_immutability.sql|DROP TRIGGER zz_enforce_record_tenancy ON public.case_managers"
+  "c01_record_district_immutability.sql|DROP TRIGGER zz_enforce_record_tenancy ON public.data_entry_people"
+  "c01_record_district_immutability.sql|DROP TRIGGER zz_enforce_record_tenancy ON public.district_module_entitlements"
+  "c01_record_district_immutability.sql|REVOKE EXECUTE ON FUNCTION private.get_scheduling_student_directory() FROM authenticated"
+  "c01_membership_invitations.sql|DROP TRIGGER prepare_district_invitation ON public.district_invitations"
+  "c01_membership_invitations.sql|CREATE OR REPLACE FUNCTION private.find_district_member_by_email(p_school_id uuid, p_email text) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS \$m\$ SELECT u.id FROM auth.users u WHERE lower(u.email) = lower(btrim(p_email)) LIMIT 1 \$m\$"
+)
 for entry in "${MUTATIONS[@]}"; do
   suite="${entry%%|*}"
   mutation="${entry#*|}"
@@ -151,16 +192,30 @@ for entry in "${MUTATIONS[@]}"; do
     exit 1
   fi
 
-  if psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "BEGIN" -c "$mutation" -f "$suite" >/dev/null 2>&1; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "BEGIN" -c "$mutation" -f "$suite" 2>&1 >/dev/null); then
     echo "SURVIVED  [$suite] ${entry#*|}" >&2
     survivors=$((survivors + 1))
+    continue
+  fi
+  # A mutation counts as caught only if the suite failed on one of its own
+  # "C01 FAIL:" assertions, not on an unrelated SQL error.
+  reason=$(printf '%s\n' "$out" | grep -m1 'ERROR' | sed 's/^psql:[^ ]* //; s/^ERROR: *//' | cut -c1-200)
+  label=$(printf '%s' "${entry#*|}" | head -c 140 | tr '\n' ' ')
+  if [[ "$reason" == "C01 FAIL:"* ]]; then
+    echo "caught    [$suite] $label"
+    echo "            -> $reason"
+  elif printf '%s\n' "${KNOWN_INCIDENTAL[@]}" | grep -Fxq -- "$entry"; then
+    echo "incidental (known, pre-Round-5A R-9) [$suite] $label"
+    echo "            -> $reason"
   else
-    echo "caught    [$suite] ${entry#*|}" | cut -c1-150
+    echo "INCIDENTAL [$suite] $label" >&2
+    echo "            -> $reason" >&2
+    incidental=$((incidental + 1))
   fi
 done
 
-if [ "$survivors" -ne 0 ]; then
-  echo "$survivors mutation(s) survived: those protections are not tested." >&2
+if [ "$survivors" -ne 0 ] || [ "$incidental" -ne 0 ]; then
+  echo "$survivors mutation(s) survived and $incidental were caught only by an unrelated error: those protections are not proven." >&2
   exit 1
 fi
-echo "All ${#MUTATIONS[@]} mutations caught."
+echo "All ${#MUTATIONS[@]} mutations caught (${#KNOWN_INCIDENTAL[@]} of them only incidentally, listed above as known pre-Round-5A R-9 cases)."
