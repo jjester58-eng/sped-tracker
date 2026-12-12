@@ -194,6 +194,29 @@ BEGIN
 END;
 $admin_scope_constraint_tests$;
 
+-- Run this integrity assertion as the migration/test owner (postgres), not as
+-- an authenticated district admin. RLS should reject unauthorized writes first;
+-- this separate check proves the composite FK independently rejects a forged
+-- district/campus pair even for a privileged database writer.
+DO $membership_composite_fk_test$
+BEGIN
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000103',
+       'a1000000-0000-4000-8000-000000000001',
+       'b2000000-0000-4000-8000-000000000022',
+       'case_manager',
+       ARRAY['case_management']::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: privileged writer created a mismatched district/campus membership';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+END;
+$membership_composite_fk_test$;
+
 -- Campus administrator A: campus A only, ordinary staff assignments only.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000102', true);
