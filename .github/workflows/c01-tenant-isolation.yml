@@ -50,6 +50,44 @@ jobs:
           export DB_URL
           bash supabase/tests/run_c01_suite.sh
 
+      # Round 5A.2: does the Supabase CLI roll back a migration file that fails
+      # part-way? Write a throwaway migration (never committed) that creates a
+      # table and then fails, apply it with the real CLI, and check that
+      # neither the table nor a migration-history row is left behind. This is
+      # the evidence for the atomicity statement in R5A_MIGRATION_NOTES.md; a
+      # non-atomic result fails the job.
+      - name: Check that a failing migration leaves nothing behind (local only)
+        shell: bash
+        run: |
+          set -uo pipefail
+          eval "$(supabase status -o env)"
+          case "${DB_URL:-}" in
+            *127.0.0.1:54322*|*localhost:54322*) ;;
+            *) echo "Refusing to run the atomicity probe: DB_URL is not the expected local Supabase database."; exit 1 ;;
+          esac
+          probe=supabase/migrations/29991231235959_ci_atomicity_probe.sql
+          trap 'rm -f "$probe"' EXIT
+          cat > "$probe" <<'SQL'
+          CREATE TABLE public.ci_atomicity_probe (id integer PRIMARY KEY);
+          CREATE FUNCTION private.ci_atomicity_probe() RETURNS integer LANGUAGE sql AS 'SELECT 1';
+          DO $$ BEGIN RAISE EXCEPTION 'ci_atomicity_probe: deliberate failure after DDL'; END $$;
+          SQL
+          if supabase migration up --local > atomicity.log 2>&1; then
+            cat atomicity.log
+            echo "The deliberately failing probe migration was reported as applied; cannot judge atomicity."
+            exit 1
+          fi
+          cat atomicity.log
+          table_left=$(psql "$DB_URL" -X -A -t -c "SELECT count(*) FROM pg_class WHERE oid = to_regclass('public.ci_atomicity_probe')")
+          function_left=$(psql "$DB_URL" -X -A -t -c "SELECT count(*) FROM pg_proc WHERE proname = 'ci_atomicity_probe'")
+          recorded=$(psql "$DB_URL" -X -A -t -c "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version = '29991231235959'")
+          echo "atomicity probe: table left=$table_left function left=$function_left history row=$recorded"
+          if [ "$table_left" != "0" ] || [ "$function_left" != "0" ] || [ "$recorded" != "0" ]; then
+            echo "NOT ATOMIC: the Supabase CLI left part of a failed migration behind."
+            exit 1
+          fi
+          echo "ATOMIC: the Supabase CLI rolled back the failed migration completely."
+
       - name: Stop disposable Supabase
         if: always()
         run: supabase stop --no-backup
