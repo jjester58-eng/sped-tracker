@@ -72,12 +72,15 @@ single-column keys are left in place.
 reference was treated as tenant-implying when the child and parent tables share
 a tenant column (`schools` counts as carrying `district_id`).
 
-### Catalog guard: `private.unbound_tenant_references()` (revised in Round 5A.1)
+### Catalog guard: `private.unbound_tenant_references()` (revised in Rounds 5A.1 and 5A.2)
 
 The first version only checked that some validated key *contained* the right
 child column names, and only looked at single-column keys inside `public`. The
 independent review showed that swapped or wrongly mapped keys passed it (F1) and
 that whole kinds of new reference were invisible to it (F2). It was rewritten.
+The Round 5A.1 review then found that N1 ignored extra nullable columns in a
+binding key (B-1), that several rules had no test (B-2), and that exceptions
+ignored the tenant column (B-3); Round 5A.2 fixed those.
 
 **What it inspects.** Every foreign key, of any arity, in every schema except
 `pg_*` and `information_schema`, read as its actual (child column → parent
@@ -98,17 +101,22 @@ tenant roots.
 | B3 | child without `district_id` → district-only parent: reported (cannot be bound) |
 | B4 | `child.school_id → schools.id` must also bind `district_id` when the child has one; any other column into a root is reported |
 | B5 | a child with no tenant column references a tenant-scoped table or root |
-| N1 | the binding tenant column is nullable and no satisfying key is `MATCH FULL` (MATCH SIMPLE skips the key when it is NULL) |
-| T1 | a `uuid` column named like a tenant reference (`campus`, `school`, `district`, `tenant`, ending `_id`) that is not `school_id`/`district_id` and is in no foreign key |
+| N1 | the satisfying key is not enforced whenever the reference identifies a parent row. Under MATCH SIMPLE PostgreSQL skips the **whole** key when **any** of its columns is NULL, so for every unique index U of the parent that contains the referenced column and is fully covered by the key (normally the primary key), every key column mapped outside U (the tenant column and any extra column) must be NOT NULL. A `MATCH FULL` key is accepted: it rejects rows that mix NULL and non-NULL key columns. A column that does not identify a parent row on its own (mapped to a non-unique parent column) is not flagged for this. |
+| T1 | a `uuid` column named like a tenant reference (`campus`, `school`, `district`, `tenant`, ending `_id`) that is not `school_id`/`district_id` and is in no foreign key. Limits: the match is case-sensitive and needs both the `_id` suffix and the `uuid` type, so names like `site_id`, `org_id`, `school_uuid`, `"Campus_ID"` or a `text` campus code are not caught; and **any** foreign key on the column, even a NOT VALID one or one to an unrelated table, suppresses T1. |
 
 **Reviewed exceptions** are in `private.tenant_reference_exceptions()` and are
-changed only by a migration. There are two, and the suite asserts that the
-rules report exactly these two when exceptions are switched off:
-- `user_profiles.active_school_id → schools` (B5): a per-user preference with no
-  tenant column of its own, not used for authorization; tracked as R4-08.
-- `district_invitations.membership_id → user_memberships` (N1): district-level
-  invitations have no campus; every row is still bound to its district by
-  `district_invitations_membership_district_fkey`.
+changed only by a migration. An exception excuses one finding only: it must
+match child, column, parent, **tenant column** and problem (NULL-safe). There
+are two, and the suite asserts that the rules report exactly these two when
+exceptions are switched off:
+- `user_profiles.active_school_id → schools`, tenant column none (B5): a
+  per-user preference with no tenant column of its own, not used for
+  authorization; tracked as R4-08.
+- `district_invitations.membership_id → user_memberships`, tenant column
+  `school_id` (N1): district-level invitations have no campus; every row is
+  still bound to its district by `district_invitations_membership_district_fkey`.
+  A defect on the `district_id` binding of the same reference, or a different
+  problem on it, is reported (tested).
 
 **Proven by tests.** `c01_reference_tenancy.sql` §5 builds each defect inside a
 savepoint and requires the guard's exact report:
@@ -123,10 +131,41 @@ savepoint and requires the guard's exact report:
 - **G10:** a tenant column under another name.
 - **G11:** a campus child referencing a district parent.
 - **G12:** a new single-column campus reference.
+- **Round 5A.2:**
+  - **B-1:** a validated key with an extra nullable column. It is reported, both
+    alongside the legacy single-column key and as the only key. An ordinary A1
+    case manager is shown using that unsafe key to link a District B class.
+    The same key with the column NOT NULL is silent.
+  - **B4:** `school_id → schools` without the district pairing (with a control),
+    and non-tenant columns into both roots.
+  - **District binding:** a campus+district child missing its district binding
+    (with a control).
+  - **Different parent:** a validated binding key that points to a different
+    parent.
+  - **Partitioned child:** a partitioned table and its partition (with a
+    control).
+  - **M1 and M2:** M1 mis-mappings into both roots, and M2 onto `district_id`.
+  - **T1:** names containing `school`, `district` and `tenant`.
+  - **B-3:** a district-binding defect, and a missing campus key, on the excused
+    invitations reference.
 
-Each of G6, G8 and G9 has a correctly bound control that must report nothing.
-Thirteen runner mutations each disable one rule; each is caught by a guard
-assertion.
+Every finding is compared in full: child, column, parent, tenant column and
+problem. Each of G6, G8, G9 and several 5A.2 probes has a correctly bound
+control that must report nothing.
+
+**Mutations.** 28 runner mutations each rewrite the guard to disable or weaken
+one specific rule, and each is caught by a guard assertion.
+- **Rules covered:** validation, column pairing, both mapping rules (including
+  their root and `district_id` branches), N1, the all-schema scan, partitioned
+  tables, B2, B3, B4 (both parts), B5, the district binding, parent matching,
+  composite seeding, T1 (rule and name pattern), the binding check, and
+  exception matching on parent, tenant column and problem.
+- **Not covered:** parts of the guard outside this list are not individually
+  mutation-tested, and the list is not a proof that the guard is complete. One
+  of the Round 5A.1 reviewer's mutations (X14, "exceptions excuse every N1
+  finding") is no longer included. With tenant-column matching it can no longer
+  change any result (an equivalent mutant), so an adapted version is used
+  instead.
 
 **Where it runs, and what that covers.**
 - At the end of migration `20261212161000`, which fails if the guard reports
@@ -134,16 +173,31 @@ assertion.
   migrations are not re-checked by it.
 - As the first assertion of the suite's §5 (`baseline (real schema)` must be
   empty). CI runs the suite on a clean rebuild of *all* migrations, so a later
-  migration that adds a reference the guard reports fails CI. The workflow
+  migration that adds a reference **that the guard's rules report** fails CI.
+  A new reference that falls outside those rules (see below) does not. The workflow
   `c01-tenant-isolation.yml` runs on pushes to
   `security/phase-1-tenant-and-identity` and on pull requests into
   `integration/elevated-unified-product`. It does not run on other branches, and
   a schema change made outside the migrations (in the dashboard) is never seen.
 
-**What it does not cover.** Do not read it as complete detection:
+**What it does not cover.** The guard does not prove all tenant relationships
+in the database. It examines declared foreign keys and the T1 name pattern,
+nothing else:
 - **References without a foreign key.** A plain `uuid` column with no key is
   invisible unless its name matches T1. For example, `membership_audit_events`
   has no keys by design.
+- **Tenant columns that lose their own key (R-4).** The guard does not require
+  `school_id`/`district_id` themselves to be anchored to `schools`/`districts`.
+  If every foreign key on a tenant column were dropped, the guard would not
+  notice. T1 deliberately excludes those two names. In the current schema:
+  - every `school_id`/`district_id` column has a validated key to its root,
+    except `graduation_requirements.school_id` and `membership_audit_events`;
+  - `graduation_requirements.school_id` is anchored through
+    `(graduation_plan_id, school_id) → graduation_plans`;
+  - `membership_audit_events` is the keyless append-only log.
+
+  This is a residual risk for future migrations, proposed as a separate
+  follow-up rule, not fixed here.
 - **Tenant columns under other names.**
   - They are caught as B5 only when the table also has a foreign key into a
     tenant table, and as T1 only when the name matches the pattern.
@@ -153,17 +207,33 @@ assertion.
   examined.
 - **Within-tenant consistency.** For example, whether a progress row's goal
   belongs to the same *student*. That is not a tenancy question.
+- **Referential actions.** The guard does not examine actions such as
+  `ON UPDATE CASCADE` on a binding key. The record-tenancy triggers are what
+  stop tenant columns from changing.
 - **Supabase-managed schemas on the real stack.** Schemas such as `auth` and
   `storage` are scanned, and locally they carry no tenant columns. The PG17
-  Supabase stack has not been checked here. If a managed table ever matched T1,
-  the migration would fail closed. The first CI run is where to check.
+  Supabase stack has not been checked here. If a managed table ever matched a
+  rule, the guard would report it and the migration would fail. The first CI
+  run is where to check.
+- **Atomicity of a guard failure.** The guard is the last statement of
+  `20261212161000`. Locally:
+  - applied as one transaction (`psql -1`), a failure leaves nothing behind;
+  - applied in autocommit, the keys and functions created before the guard
+    remain. No data is changed either way: the migration contains no data
+    changes.
+
+  Whether the Supabase CLI applies each file as one transaction has **not been
+  verified** with the real runner. The CI step "Check that a failing migration
+  leaves nothing behind" records it on the real stack and fails the job if not.
 
 ## 2. Behavior changes
 
 - Any write that links a record to an object on **another campus, even in the
   same district,** is refused with a foreign-key error naming the key. Every
-  referenced object here is campus-scoped and the application only offers
-  same-campus choices, so no legitimate screen is expected to hit this.
+  referenced object here is campus-scoped. Not every screen restricts choices
+  to one campus: the master-schedule and inclusion-support pages list teachers
+  and periods from every campus the user can see. A cross-campus pick there is
+  now refused by these keys. Those pages are tracked as F3 and are unchanged.
 - A delete in one district can no longer remove, rewrite or be blocked by rows
   of another district.
 - `graduation_requirements` has a new `school_id` column. Callers that do not
@@ -180,10 +250,18 @@ assertion.
    and changes nothing. `20261212160000` is independent and applies on its own.
 3. Section 3 (name collisions) must be empty. Section 4 shows the current keys on
    the affected tables, for drift review.
-4. Each migration runs in one transaction and takes table locks that block
-   writes (the unique constraints, the new column and the keys), held until it
-   commits. The tables are small, so this should be brief; apply outside school
-   hours anyway.
+4. **Locks.** Adding a unique constraint, adding a column and `SET NOT NULL`
+   take `ACCESS EXCLUSIVE` locks, which block reads as well as writes. That
+   applies to:
+   - `graduation_plans` and `graduation_requirements` (R4-01);
+   - class_periods, classes, teachers, goals, master_schedule_entries,
+     course_offerings, course_selection_windows, student_course_history,
+     student_enrollments and `user_memberships` (R4-02).
+
+   Adding the foreign keys takes `SHARE ROW EXCLUSIVE` on each child and parent.
+   If the runner applies each file as one transaction, all of these locks are
+   held until it commits. Apply in a maintenance window, not during school
+   hours.
 
 ## 4. Tests
 
@@ -198,16 +276,23 @@ assertion.
   - deletes on the District B side that must neither touch nor be blocked by District A
   - same-campus positive controls (goal editing, the progress RPC, scheduling, inclusion, course requests)
   - the catalog guard tests G1–G12 described in §1
-- `run_c01_suite.sh` runs it and 43 new mutation checks (68 in all):
+- `run_c01_suite.sh` runs it and 57 new mutation checks (82 in all):
   - each new key
   - the two N-4 keys, which Round 4 showed were untested
   - the fill trigger
   - the requirement tenancy trigger
   - a stub that disables the guard entirely
-  - 13 rewrites of the guard that each disable one rule (Round 5A.1)
+  - 28 guard rewrites: 13 from Round 5A.1, plus 15 from Round 5A.2 (14 new, and
+    one existing N1 mutation retargeted)
 
-  Each mutation was confirmed to fail on a `C01 FAIL` assertion about the
-  protection it removes, not on an unrelated error.
+  The runner prints each mutation's failure reason. It counts a mutation as
+  caught only when the suite fails on a `C01 FAIL:` assertion.
+  - All 57 reference-suite mutations meet that bar.
+  - Six older mutations from before Round 5A are caught only by an unrelated
+    error. These are the Round 5A.1 review's R-9 cases, and they behave the
+    same at `68a0dc5`. They are listed in the runner as known and reported on
+    every run; they are not fixed here.
+  - Any other incidental catch fails the run.
 
 ## 5. Observed, not changed (outside R5A scope)
 
