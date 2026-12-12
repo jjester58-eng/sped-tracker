@@ -153,7 +153,7 @@ Every finding is compared in full: child, column, parent, tenant column and
 problem. Each of G6, G8, G9 and several 5A.2 probes has a correctly bound
 control that must report nothing.
 
-**Mutations.** 28 runner mutations each rewrite the guard to disable or weaken
+**Mutations.** 27 runner mutations each rewrite the guard to disable or weaken
 one specific rule, and each is caught by a guard assertion.
 - **Rules covered:** validation, column pairing, both mapping rules (including
   their root and `district_id` branches), N1, the all-schema scan, partitioned
@@ -282,8 +282,8 @@ nothing else:
   - the fill trigger
   - the requirement tenancy trigger
   - a stub that disables the guard entirely
-  - 28 guard rewrites: 13 from Round 5A.1, plus 15 from Round 5A.2 (14 new, and
-    one existing N1 mutation retargeted)
+  - 27 guard rewrites: 13 from Round 5A.1 (one of them, the N1 rewrite,
+    retargeted to the new N1 text in Round 5A.2) and 14 new in Round 5A.2
 
   The runner prints each mutation's failure reason. It counts a mutation as
   caught only when the suite fails on a `C01 FAIL:` assertion.
