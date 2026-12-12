@@ -23,6 +23,7 @@ TESTS=(
   c01_record_district_immutability.sql
   c01_membership_invitations.sql
   c01_platform_admin_identity.sql
+  c01_reference_tenancy.sql
 )
 
 echo "== C-01 regression suites"
@@ -64,6 +65,37 @@ MUTATIONS=(
   "c01_platform_admin_identity.sql|CREATE OR REPLACE FUNCTION private.is_platform_admin_user(p_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS \$m\$ SELECT EXISTS (SELECT 1 FROM auth.users u JOIN public.platform_admin_allowlist a ON lower(a.email) = lower(u.email) WHERE u.id = p_user_id AND a.active) \$m\$"
   "c01_cross_district_isolation.sql|ALTER TABLE public.user_memberships DROP CONSTRAINT user_memberships_school_district_fkey"
   "c01_cross_district_isolation.sql|ALTER TABLE public.students DROP CONSTRAINT students_case_manager_school_fkey"
+  # R4-01 / R4-02 reference keys (and the two N-4 keys, untested before R5A).
+  "c01_reference_tenancy.sql|ALTER TABLE public.classes DROP CONSTRAINT classes_class_period_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.classes DROP CONSTRAINT classes_data_entry_person_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.data_entry_assignments DROP CONSTRAINT data_entry_assignments_class_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.data_entry_assignments DROP CONSTRAINT data_entry_assignments_person_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.goals DROP CONSTRAINT goals_class_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.weekly_progress DROP CONSTRAINT weekly_progress_goal_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.weekly_progress DROP CONSTRAINT weekly_progress_class_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.weekly_progress DROP CONSTRAINT weekly_progress_entered_by_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.master_schedule_entries DROP CONSTRAINT master_schedule_entries_teacher_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.master_schedule_entries DROP CONSTRAINT master_schedule_entries_class_period_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.inclusion_assignments DROP CONSTRAINT inclusion_assignments_schedule_entry_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.inclusion_assignments DROP CONSTRAINT inclusion_assignments_teacher_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.inclusion_assignments DROP CONSTRAINT inclusion_assignments_class_period_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_schedule_entries DROP CONSTRAINT student_schedule_entries_class_period_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_schedule_entries DROP CONSTRAINT student_schedule_entries_offering_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_schedule_entries DROP CONSTRAINT student_schedule_entries_master_entry_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_schedule_entries DROP CONSTRAINT student_schedule_entries_teacher_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_course_requests DROP CONSTRAINT student_course_requests_window_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_course_request_items DROP CONSTRAINT student_course_request_items_request_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_course_request_items DROP CONSTRAINT student_course_request_items_offering_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_graduation_progress DROP CONSTRAINT student_graduation_progress_plan_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.graduation_requirements DROP CONSTRAINT graduation_requirements_plan_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_course_history DROP CONSTRAINT student_course_history_repeat_of_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.student_enrollments DROP CONSTRAINT student_enrollments_reentry_of_school_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.district_ai_usage DROP CONSTRAINT district_ai_usage_school_district_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.district_invitations DROP CONSTRAINT district_invitations_membership_district_fkey"
+  "c01_reference_tenancy.sql|ALTER TABLE public.district_invitations DROP CONSTRAINT district_invitations_membership_school_fkey"
+  "c01_reference_tenancy.sql|DROP TRIGGER fill_graduation_requirement_school ON public.graduation_requirements"
+  "c01_reference_tenancy.sql|DROP TRIGGER zz_enforce_record_tenancy ON public.graduation_requirements"
+  "c01_reference_tenancy.sql|CREATE OR REPLACE FUNCTION private.unbound_tenant_references() RETURNS TABLE (child text, col text, parent text, tenant_col text) LANGUAGE sql STABLE SET search_path = '' AS \$m\$ SELECT NULL::text, NULL::text, NULL::text, NULL::text WHERE false \$m\$"
 )
 
 echo "== Mutation checks (each protection removed in turn must make its suite fail)"
