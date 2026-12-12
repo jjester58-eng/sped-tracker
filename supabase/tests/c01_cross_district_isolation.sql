@@ -31,7 +31,11 @@ BEGIN
     (school_admin_a, 'authenticated', 'authenticated', 'c01-school-admin-a@example.test', '', now(), now(), now()),
     (staff_user, 'authenticated', 'authenticated', 'c01-staff@example.test', '', now(), now(), now()),
     ('a1000000-0000-4000-8000-000000000104', 'authenticated', 'authenticated', 'c01-teacher@example.test', '', now(), now(), now()),
-    ('a1000000-0000-4000-8000-000000000105', 'authenticated', 'authenticated', 'c01-unknown-module@example.test', '', now(), now(), now());
+    ('a1000000-0000-4000-8000-000000000105', 'authenticated', 'authenticated', 'c01-unknown-module@example.test', '', now(), now(), now()),
+    ('a1000000-0000-4000-8000-000000000106', 'authenticated', 'authenticated', 'c01-new-campus-admin@example.test', '', now(), now(), now()),
+    ('a1000000-0000-4000-8000-000000000107', 'authenticated', 'authenticated', 'c01-new-district-admin@example.test', '', now(), now(), now()),
+    ('a1000000-0000-4000-8000-000000000108', 'authenticated', 'authenticated', 'c01-invalid-admin-scope-a@example.test', '', now(), now(), now()),
+    ('a1000000-0000-4000-8000-000000000109', 'authenticated', 'authenticated', 'c01-invalid-admin-scope-b@example.test', '', now(), now(), now());
 
   INSERT INTO public.user_memberships
     (user_id, district_id, school_id, role, enabled_modules, is_active)
@@ -144,6 +148,41 @@ BEGIN
   END;
 END;
 $case_manager_scope_test$;
+
+-- Invalid administrator role/scope combinations must fail at the schema layer.
+DO $admin_scope_constraint_tests$
+BEGIN
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000108',
+       'a1000000-0000-4000-8000-000000000001',
+       'a1000000-0000-4000-8000-000000000011',
+       'district_admin',
+       ARRAY[]::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: district_admin membership accepted a campus scope';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.user_memberships
+      (user_id, district_id, school_id, role, enabled_modules, is_active)
+    VALUES
+      ('a1000000-0000-4000-8000-000000000109',
+       'a1000000-0000-4000-8000-000000000001',
+       NULL,
+       'school_admin',
+       ARRAY[]::text[],
+       true);
+    RAISE EXCEPTION 'C01 FAIL: school_admin membership accepted district-wide scope';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$admin_scope_constraint_tests$;
 
 -- Campus administrator A: campus A only, ordinary staff assignments only.
 SET LOCAL ROLE authenticated;
@@ -349,6 +388,24 @@ BEGIN
     RAISE EXCEPTION 'C01 FAIL: district admin saw goals %, progress %, meetings %; expected one of each',
       visible_goals, visible_progress, visible_meetings;
   END IF;
+
+  -- District administrators retain the legitimate ability to provision
+  -- campus-scoped school admins and district-scoped district admins.
+  INSERT INTO public.user_memberships
+    (user_id, district_id, school_id, role, enabled_modules, is_active)
+  VALUES
+    ('a1000000-0000-4000-8000-000000000106',
+     'a1000000-0000-4000-8000-000000000001',
+     'a1000000-0000-4000-8000-000000000011',
+     'school_admin',
+     ARRAY[]::text[],
+     true),
+    ('a1000000-0000-4000-8000-000000000107',
+     'a1000000-0000-4000-8000-000000000001',
+     NULL,
+     'district_admin',
+     ARRAY[]::text[],
+     true);
 
   -- District A administrators cannot create a membership in District B.
   BEGIN
