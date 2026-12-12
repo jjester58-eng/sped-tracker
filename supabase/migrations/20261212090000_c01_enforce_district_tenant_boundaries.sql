@@ -9,6 +9,49 @@ BEGIN;
 ALTER TABLE public.schools
   ADD CONSTRAINT schools_id_district_id_unique UNIQUE (id, district_id);
 
+-- A case-manager UUID alone is not enough to prove campus ownership. These
+-- composite references prevent a student or related record in one campus
+-- from being paired with a case manager belonging to another campus.
+ALTER TABLE public.case_managers
+  ADD CONSTRAINT case_managers_id_school_id_unique UNIQUE (id, school_id);
+
+ALTER TABLE public.students
+  ADD CONSTRAINT students_case_manager_school_fkey
+  FOREIGN KEY (case_manager_id, school_id)
+  REFERENCES public.case_managers (id, school_id)
+  ON DELETE SET NULL (case_manager_id)
+  NOT VALID;
+
+ALTER TABLE public.weekly_progress
+  ADD CONSTRAINT weekly_progress_case_manager_school_fkey
+  FOREIGN KEY (case_manager_id, school_id)
+  REFERENCES public.case_managers (id, school_id)
+  ON DELETE RESTRICT
+  NOT VALID;
+
+ALTER TABLE public.meetings
+  ADD CONSTRAINT meetings_case_manager_school_fkey
+  FOREIGN KEY (case_manager_id, school_id)
+  REFERENCES public.case_managers (id, school_id)
+  ON DELETE SET NULL (case_manager_id)
+  NOT VALID;
+
+ALTER TABLE public.data_entry_assignments
+  ADD CONSTRAINT data_entry_assignments_case_manager_school_fkey
+  FOREIGN KEY (case_manager_id, school_id)
+  REFERENCES public.case_managers (id, school_id)
+  ON DELETE CASCADE
+  NOT VALID;
+
+ALTER TABLE public.students
+  VALIDATE CONSTRAINT students_case_manager_school_fkey;
+ALTER TABLE public.weekly_progress
+  VALIDATE CONSTRAINT weekly_progress_case_manager_school_fkey;
+ALTER TABLE public.meetings
+  VALIDATE CONSTRAINT meetings_case_manager_school_fkey;
+ALTER TABLE public.data_entry_assignments
+  VALIDATE CONSTRAINT data_entry_assignments_case_manager_school_fkey;
+
 ALTER TABLE public.user_memberships
   ADD CONSTRAINT user_memberships_school_district_fkey
   FOREIGN KEY (school_id, district_id)
@@ -254,6 +297,8 @@ CREATE POLICY memberships_school_admin_manage
       <@ ARRAY[
         'student_management',
         'student_portal',
+        'student_data', -- legacy data-entry membership key
+        'scheduler', -- legacy scheduling membership key
         'scheduling',
         'course_planning',
         'case_management',
