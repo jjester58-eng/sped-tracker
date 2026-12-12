@@ -258,15 +258,22 @@ ALTER TABLE public.district_invitations         VALIDATE CONSTRAINT district_inv
 --   the same child to the same parent that contains both the reference pair and
 --   the tenant pair. Column order in the key definition does not matter; the
 --   pairing does.
---   N1  A binding counts only if the satisfying key is actually enforced for
---       every row whose reference column is non-NULL. Under MATCH SIMPLE (the
---       default) PostgreSQL skips the WHOLE key when ANY of its columns is
---       NULL, so every column of the key other than the reference column
---       itself (the tenant column and any extra column) must be NOT NULL.
---       MATCH FULL is accepted as is: it rejects a row unless all key columns
---       are NULL or all are non-NULL, so a row with a non-NULL reference must
---       carry every key column and the key is checked. (MATCH PARTIAL is not
---       implemented by PostgreSQL.) Otherwise the binding is reported.
+--   N1  A binding counts only if the satisfying key is actually enforced
+--       whenever the reference identifies a parent row. Under MATCH SIMPLE
+--       (the default) PostgreSQL skips the WHOLE key when ANY of its columns is
+--       NULL. So for every unique index U of the parent that contains the
+--       referenced parent column and is fully covered by the key (the primary
+--       key `id` in the usual case), every key column mapped OUTSIDE U - the
+--       tenant column and any extra column - must be NOT NULL; otherwise a row
+--       can name a parent row through U while the key, and with it the tenant
+--       binding, is skipped. Columns that do not identify a parent row on
+--       their own (e.g. a consistency column mapped to a non-unique parent
+--       column) are not references by themselves and are not flagged for
+--       this. Unique indexes with expressions or predicates are treated the
+--       same (conservatively). MATCH FULL is accepted as is: it rejects a row
+--       unless all key columns are NULL or all are non-NULL, so a row with a
+--       non-NULL reference carries every key column and the key is checked.
+--       (MATCH PARTIAL is not implemented by PostgreSQL.)
 --   T1  A uuid column whose name looks like a tenant reference (campus,
 --       school, district or tenant ... _id) but is not school_id/district_id
 --       and is in no foreign key is reported: an unrecognised tenant column
@@ -427,11 +434,24 @@ AS $fn$
                JOIN tcol pta ON pta.rel = q.prel AND pta.tname = q.tname AND pta.attnum = r2.pk
               WHERE r1.crel = q.crel AND r1.prel = q.prel AND r1.valid
                 AND r1.ck = q.ck AND r1.pk = q.pk
-                -- N1: MATCH FULL, or every other column of this key NOT NULL.
+                -- N1: MATCH FULL, or no identifying unique index U of the parent
+                -- (containing the referenced column, fully covered by this key)
+                -- leaves a nullable key column outside U.
                 AND (r1.matchtype = 'f' OR NOT EXISTS (
-                       SELECT 1 FROM pairs r3
-                         JOIN pg_catalog.pg_attribute a3 ON a3.attrelid = r3.crel AND a3.attnum = r3.ck
-                        WHERE r3.con = r1.con AND r3.ck <> q.ck AND NOT a3.attnotnull))
+                       SELECT 1 FROM pg_catalog.pg_index ui
+                        WHERE ui.indrelid = q.prel
+                          AND ui.indisunique
+                          AND q.pk = ANY (ui.indkey::int2[])
+                          AND NOT EXISTS (   -- U fully covered by this key
+                                SELECT 1 FROM unnest(ui.indkey::int2[]) AS uk(att)
+                                 WHERE uk.att <> 0
+                                   AND NOT EXISTS (SELECT 1 FROM pairs r4 WHERE r4.con = r1.con AND r4.pk = uk.att))
+                          AND EXISTS (       -- a nullable key column outside U
+                                SELECT 1 FROM pairs r3
+                                  JOIN pg_catalog.pg_attribute a3 ON a3.attrelid = r3.crel AND a3.attnum = r3.ck
+                                 WHERE r3.con = r1.con
+                                   AND NOT (r3.pk = ANY (ui.indkey::int2[]))
+                                   AND NOT a3.attnotnull)))
            ) AS bound_not_null
       FROM requirements q
      WHERE q.problem IS NULL
