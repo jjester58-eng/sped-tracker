@@ -67,26 +67,7 @@ revoke all on function private.has_school_access(uuid,text) from public, anon;
 grant execute on function private.has_district_module_access(uuid,text) to authenticated;
 grant execute on function private.has_school_access(uuid,text) to authenticated;
 
-insert into public.district_module_entitlements
-  (district_id, module_key, is_enabled, entitlement_source, settings)
-select d.id, v.module_key, v.is_enabled, 'complimentary', jsonb_build_object('provisioning_note','Initial Weatherford district setup')
-from public.districts d
-cross join (values
-  ('student_management', true),
-  ('student_portal', true),
-  ('scheduling', true),
-  ('course_planning', true),
-  ('case_management', true),
-  ('inclusion', true),
-  ('graduation_tracking', true),
-  ('data_entry', true),
-  ('reporting', true),
-  ('ai_assistants', false)
-) as v(module_key, is_enabled)
-where d.slug = 'weatherford-isd'
-on conflict (district_id, module_key)
-do update set
-  is_enabled = excluded.is_enabled,
-  entitlement_source = excluded.entitlement_source,
-  settings = public.district_module_entitlements.settings || excluded.settings,
-  updated_at = now();
+-- The original tenant-specific entitlement seed for one district was removed
+-- from the shared migration chain. Environments that already applied this
+-- migration keep their rows; new districts receive entitlements during
+-- onboarding (see docs/security/TENANT_BOOTSTRAP.md).

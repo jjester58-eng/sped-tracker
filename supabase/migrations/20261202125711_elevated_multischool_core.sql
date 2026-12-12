@@ -451,13 +451,10 @@ begin
   end loop;
 end $$;
 
-insert into public.districts(name, slug)
-values ('Weatherford ISD', 'weatherford-isd')
-on conflict (slug) do nothing;
-
-insert into public.platform_admin_allowlist(email, active)
-values ('jjester@weatherfordisd.com', true), ('jkarcher@weatherfordisd.com', true)
-on conflict (email) do update set active = excluded.active;
+-- Tenant-specific district rows and platform-administrator identities do not
+-- belong in the shared migration chain. Environments that already applied this
+-- migration keep their existing rows; new environments provision districts and
+-- platform administrators per environment (see docs/security/TENANT_BOOTSTRAP.md).
 
 alter table public.districts enable row level security;
 alter table public.schools enable row level security;
