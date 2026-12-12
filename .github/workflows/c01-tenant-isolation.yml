@@ -35,7 +35,7 @@ jobs:
       - name: Rebuild database from migrations
         run: supabase db reset --local
 
-      - name: Run C-01 synthetic attack tests (local database only)
+      - name: Run C-01 suites and mutation checks (local database only)
         shell: bash
         run: |
           set -euo pipefail
@@ -47,7 +47,8 @@ jobs:
               exit 1
               ;;
           esac
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/c01_cross_district_isolation.sql
+          export DB_URL
+          bash supabase/tests/run_c01_suite.sh
 
       - name: Stop disposable Supabase
         if: always()

@@ -24,3 +24,9 @@ site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = ["http://localhost:3000"]
 jwt_expiry = 3600
 enable_signup = true
+
+# Local and CI use only. Never apply this file to a hosted project with
+# `supabase config push`: hosted Auth settings are managed in the dashboard.
+[auth.email]
+enable_signup = true
+enable_confirmations = true
