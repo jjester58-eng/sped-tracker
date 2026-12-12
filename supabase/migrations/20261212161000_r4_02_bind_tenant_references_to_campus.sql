@@ -348,11 +348,13 @@ AS $fn$
            'tenant column mapped to the wrong parent column (' || cname || ' -> ' || pname || ')' AS problem
       FROM p
      WHERE c_tenant IS NOT NULL
-       AND NOT (
+       -- NULL-safe: p_root / p_tenant are NULL for ordinary columns, and a NULL
+       -- here must count as "not allowed", never drop the row.
+       AND NOT coalesce(
              (p_root = 'schools'   AND ((c_tenant = 'school_id' AND pname = 'id') OR (c_tenant = 'district_id' AND pname = 'district_id')))
           OR (p_root = 'districts' AND c_tenant = 'district_id' AND pname = 'id')
-          OR (p_root IS NULL AND p_tenant = c_tenant)
-       )
+          OR (p_root IS NULL AND p_tenant IS NOT DISTINCT FROM c_tenant),
+          false)
     UNION ALL
     -- M2: non-tenant column mapped onto a parent tenant column
     SELECT crel, cname, prel, p_tenant,
