@@ -30,7 +30,8 @@ BEGIN
     (district_admin_a, 'authenticated', 'authenticated', 'c01-district-admin-a@example.test', '', now(), now(), now()),
     (school_admin_a, 'authenticated', 'authenticated', 'c01-school-admin-a@example.test', '', now(), now(), now()),
     (staff_user, 'authenticated', 'authenticated', 'c01-staff@example.test', '', now(), now(), now()),
-    ('a1000000-0000-4000-8000-000000000104', 'authenticated', 'authenticated', 'c01-teacher@example.test', '', now(), now(), now());
+    ('a1000000-0000-4000-8000-000000000104', 'authenticated', 'authenticated', 'c01-teacher@example.test', '', now(), now(), now()),
+    ('a1000000-0000-4000-8000-000000000105', 'authenticated', 'authenticated', 'c01-unknown-module@example.test', '', now(), now(), now());
 
   INSERT INTO public.user_memberships
     (user_id, district_id, school_id, role, enabled_modules, is_active)
@@ -161,14 +162,14 @@ BEGIN
     ('a1000000-0000-4000-8000-000000000104',
      'a1000000-0000-4000-8000-000000000001',
      'a1000000-0000-4000-8000-000000000011',
-     'teacher',
+     'data_entry',
      ARRAY['student_data', 'data_entry', 'scheduler']::text[],
      true);
 
   IF NOT EXISTS (
     SELECT 1 FROM public.user_memberships
     WHERE user_id = 'a1000000-0000-4000-8000-000000000104'
-      AND role = 'teacher'
+      AND role = 'data_entry'
       AND enabled_modules @> ARRAY['student_data', 'data_entry', 'scheduler']::text[]
   ) THEN
     RAISE EXCEPTION 'C01 FAIL: valid teacher data-entry module aliases were not retained';
@@ -179,10 +180,10 @@ BEGIN
     INSERT INTO public.user_memberships
       (user_id, district_id, school_id, role, enabled_modules, is_active)
     VALUES
-      ('a1000000-0000-4000-8000-000000000104',
+      ('a1000000-0000-4000-8000-000000000105',
        'a1000000-0000-4000-8000-000000000001',
        'a1000000-0000-4000-8000-000000000011',
-       'teacher',
+       'data_entry',
        ARRAY['unrecognized_privileged_module']::text[],
        true);
     RAISE EXCEPTION 'C01 FAIL: unrecognized module key was accepted';
