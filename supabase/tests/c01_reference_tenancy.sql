@@ -987,41 +987,77 @@ SELECT pg_temp.expect_guard('5A.3-P3 identity only through an expression index',
   'public.r5n_child | par_y | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
 ROLLBACK TO SAVEPOINT guard_probe;
 
--- 5A.3-P3b: a primary key exists, but the parent ALSO has an expression unique
--- index: still unclassifiable, still fail closed.
+-- 5A.3-P3b: a primary key exists, and code is identifying ONLY through an
+-- expression unique index lower(code); the foreign key's own target
+-- (id, school_id, code) is a superset of the primary key, so without the
+-- fail-closed expression rule code would not count as identity. A row with
+-- par_id NULL and par_code set names a parent through lower(code) while the
+-- key is skipped.
 SAVEPOINT guard_probe;
 CREATE TABLE public.r5n_par (
-  id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id), code text NOT NULL, y uuid NOT NULL,
-  UNIQUE (code, school_id, y));
+  id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id), code text NOT NULL,
+  UNIQUE (id, school_id, code));
 CREATE UNIQUE INDEX r5n_par_lower_code ON public.r5n_par (lower(code));
 CREATE TABLE public.r5n_child (
-  id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id), par_code text, par_y uuid,
-  FOREIGN KEY (par_code, school_id, par_y) REFERENCES public.r5n_par (code, school_id, y));
-SELECT pg_temp.expect_guard('5A.3-P3b expression unique index alongside a primary key', ARRAY[
-  'public.r5n_child | par_code | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL',
-  'public.r5n_child | par_y | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
+  id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id),
+  par_id uuid,                                      -- nullable
+  par_code text NOT NULL DEFAULT 'x',
+  FOREIGN KEY (par_id, school_id, par_code) REFERENCES public.r5n_par (id, school_id, code));
+SELECT pg_temp.expect_guard('5A.3-P3b expression unique index is the only identity for code', ARRAY[
+  'public.r5n_child | par_code | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
 ROLLBACK TO SAVEPOINT guard_probe;
 
--- 5A.3-U: a non-primary unique key (code) is an identity too, and a partial
--- unique index (code2 WHERE active) also counts. par_y is reported as well:
+-- 5A.3-U: a non-primary unique key (code) is an identity too. par_y is reported as well:
 -- y is a key attribute of the non-primary unique keys (code, school_id, y),
 -- so it counts as identity. That is conservative (a NULL par_code does not let
 -- y alone name a row) and is a documented fail-closed false positive.
 SAVEPOINT guard_probe;
 CREATE TABLE public.r5n_par (
   id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id),
-  code text NOT NULL UNIQUE, code2 text, active boolean, y uuid NOT NULL,
-  UNIQUE (code, school_id, y), UNIQUE (code2, school_id, y));
+  code text NOT NULL UNIQUE, y uuid NOT NULL,
+  UNIQUE (code, school_id, y));
+CREATE TABLE public.r5n_child (
+  id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id),
+  par_code text, par_y uuid,
+  FOREIGN KEY (par_code, school_id, par_y) REFERENCES public.r5n_par (code, school_id, y));
+SELECT pg_temp.expect_guard('5A.3-U non-primary unique key is an identity', ARRAY[
+  'public.r5n_child | par_code | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL',
+  'public.r5n_child | par_y | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- 5A.3-U2: code2 is identifying ONLY through a partial unique index
+-- (code2 WHERE active); the foreign key's target (id, school_id, code2) is a
+-- superset of the primary key. Partial unique indexes still count.
+SAVEPOINT guard_probe;
+CREATE TABLE public.r5n_par (
+  id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id), code2 text NOT NULL, active boolean,
+  UNIQUE (id, school_id, code2));
 CREATE UNIQUE INDEX r5n_par_code2_active ON public.r5n_par (code2) WHERE active;
 CREATE TABLE public.r5n_child (
   id uuid PRIMARY KEY, school_id uuid NOT NULL REFERENCES public.schools (id),
-  par_code text, par_code2 text, par_y uuid,
-  FOREIGN KEY (par_code, school_id, par_y) REFERENCES public.r5n_par (code, school_id, y),
-  FOREIGN KEY (par_code2, school_id, par_y) REFERENCES public.r5n_par (code2, school_id, y));
-SELECT pg_temp.expect_guard('5A.3-U non-primary and partial unique keys are identities', ARRAY[
-  'public.r5n_child | par_code | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL',
-  'public.r5n_child | par_code2 | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL',
-  'public.r5n_child | par_y | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
+  par_id uuid,                                      -- nullable
+  par_code2 text NOT NULL DEFAULT 'x',
+  FOREIGN KEY (par_id, school_id, par_code2) REFERENCES public.r5n_par (id, school_id, code2));
+SELECT pg_temp.expect_guard('5A.3-U2 partial unique index is the only identity for code2', ARRAY[
+  'public.r5n_child | par_code2 | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
+ROLLBACK TO SAVEPOINT guard_probe;
+
+-- 5A.3-D: rule (a) on its own. The parent's primary key is the tenant column
+-- itself (one row per campus), so it has no non-tenant identity column and
+-- rule (b) never applies; only rule (a) reports the nullable child school_id.
+SAVEPOINT guard_probe;
+CREATE TABLE public.r5n_par (
+  school_id uuid PRIMARY KEY REFERENCES public.schools (id), code text NOT NULL,
+  UNIQUE (code, school_id));
+CREATE TABLE public.r5n_child (
+  id uuid PRIMARY KEY,
+  district_id uuid NOT NULL REFERENCES public.districts (id),
+  school_id uuid,                                   -- nullable
+  par_code text,
+  FOREIGN KEY (school_id, district_id) REFERENCES public.schools (id, district_id),
+  FOREIGN KEY (par_code, school_id) REFERENCES public.r5n_par (code, school_id));
+SELECT pg_temp.expect_guard('5A.3-D tenant-keyed parent: rule (a) alone', ARRAY[
+  'public.r5n_child | par_code | public.r5n_par | school_id | nullable column in the binding key: MATCH SIMPLE skips the whole key when any of its columns is NULL']);
 ROLLBACK TO SAVEPOINT guard_probe;
 
 DO $done$ BEGIN RAISE NOTICE 'PASS: R4-01/R4-02 reference tenancy suite'; END $done$;
