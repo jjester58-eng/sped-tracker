@@ -258,22 +258,30 @@ ALTER TABLE public.district_invitations         VALIDATE CONSTRAINT district_inv
 --   the same child to the same parent that contains both the reference pair and
 --   the tenant pair. Column order in the key definition does not matter; the
 --   pairing does.
---   N1  A binding counts only if the satisfying key is actually enforced
---       whenever the reference identifies a parent row. Under MATCH SIMPLE
---       (the default) PostgreSQL skips the WHOLE key when ANY of its columns is
---       NULL. So for every unique index U of the parent that contains the
---       referenced parent column and is fully covered by the key (the primary
---       key `id` in the usual case), every key column mapped OUTSIDE U - the
---       tenant column and any extra column - must be NOT NULL; otherwise a row
---       can name a parent row through U while the key, and with it the tenant
---       binding, is skipped. Columns that do not identify a parent row on
---       their own (e.g. a consistency column mapped to a non-unique parent
---       column) are not references by themselves and are not flagged for
---       this. Unique indexes with expressions or predicates are treated the
---       same (conservatively). MATCH FULL is accepted as is: it rejects a row
---       unless all key columns are NULL or all are non-NULL, so a row with a
---       non-NULL reference carries every key column and the key is checked.
---       (MATCH PARTIAL is not implemented by PostgreSQL.)
+--   N1  A binding counts only if the satisfying key is enforced whenever the
+--       reference names a parent row. Under MATCH SIMPLE (the default)
+--       PostgreSQL skips the WHOLE key when ANY of its columns is NULL.
+--       MATCH FULL is accepted as is: it rejects a row unless all key columns
+--       are NULL or all are non-NULL, so a row with a non-NULL reference
+--       carries every key column and the key is checked. (MATCH PARTIAL is not
+--       implemented by PostgreSQL.) Under MATCH SIMPLE the binding is reported
+--       unless BOTH hold:
+--       (a) the child's binding tenant column is NOT NULL - always, whatever
+--           unique indexes the parent has (a NULL tenant column skips the key
+--           while the reference still names a row; e.g. a parent with
+--           PRIMARY KEY (id, school_id), as every campus-partitioned table has);
+--       (b) if the reference column maps to an IDENTITY column of the parent,
+--           every other column of the key is NOT NULL.
+--       Identity columns of a parent: the key attributes of its valid primary
+--       key, plus the key attributes of every other unique index that is not
+--       merely a superset of the primary key, minus the tenant columns. Only
+--       key attributes count (pg_index.indnkeyatts): INCLUDE columns never do.
+--       Partial, deferrable and not-yet-valid unique indexes still count
+--       (conservative: they can still single out a row). Fail closed: if the
+--       parent has no valid primary key, or any unique index on an expression,
+--       every column of the parent counts as identity. A column mapped to a
+--       non-identity parent column (e.g. a consistency column such as a period
+--       mapped alongside the class id) is held only to rule (a).
 --   T1  A uuid column whose name looks like a tenant reference (campus,
 --       school, district or tenant ... _id) but is not school_id/district_id
 --       and is in no foreign key is reported: an unrecognised tenant column
@@ -417,6 +425,33 @@ AS $fn$
            'child without district_id references a district-scoped table'
       FROM refs WHERE p_root IS NULL AND c_tenant IS NULL AND p_district AND NOT p_school AND NOT c_district AND (c_school)
   ),
+  -- Unique indexes of scanned tables, with KEY attributes only (no INCLUDE).
+  uidx AS (
+    SELECT i.indrelid AS rel, i.indisprimary AS is_pk, i.indisvalid AS is_valid,
+           (SELECT array_agg(u.att ORDER BY u.n)
+              FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS u(att, n)
+             WHERE u.n <= i.indnkeyatts) AS keyatts
+      FROM pg_catalog.pg_index i
+     WHERE i.indisunique
+       AND i.indrelid IN (SELECT oid FROM scanned_rel)
+  ),
+  -- Parents whose identity cannot be classified: no valid primary key, or a
+  -- unique index on an expression. Every column of these counts as identity.
+  unclassified AS (
+    SELECT r.oid AS rel FROM scanned_rel r
+     WHERE NOT EXISTS (SELECT 1 FROM uidx u WHERE u.rel = r.oid AND u.is_pk AND u.is_valid)
+        OR EXISTS (SELECT 1 FROM uidx u WHERE u.rel = r.oid AND 0 = ANY (u.keyatts))
+  ),
+  -- Identity columns: PK key attributes plus those of unique indexes that are
+  -- not supersets of the PK, minus tenant columns.
+  identity_cols AS (
+    SELECT DISTINCT u.rel, a.att
+      FROM uidx u
+      JOIN uidx pk ON pk.rel = u.rel AND pk.is_pk AND pk.is_valid
+      CROSS JOIN LATERAL unnest(u.keyatts) AS a(att)
+     WHERE (u.is_pk OR NOT (u.keyatts @> pk.keyatts))
+       AND NOT EXISTS (SELECT 1 FROM tcol t WHERE t.rel = u.rel AND t.attnum = a.att)
+  ),
   binding_checks AS (
     SELECT q.*,
            EXISTS (
@@ -434,24 +469,20 @@ AS $fn$
                JOIN tcol pta ON pta.rel = q.prel AND pta.tname = q.tname AND pta.attnum = r2.pk
               WHERE r1.crel = q.crel AND r1.prel = q.prel AND r1.valid
                 AND r1.ck = q.ck AND r1.pk = q.pk
-                -- N1: MATCH FULL, or no identifying unique index U of the parent
-                -- (containing the referenced column, fully covered by this key)
-                -- leaves a nullable key column outside U.
-                AND (r1.matchtype = 'f' OR NOT EXISTS (
-                       SELECT 1 FROM pg_catalog.pg_index ui
-                        WHERE ui.indrelid = q.prel
-                          AND ui.indisunique
-                          AND q.pk = ANY (ui.indkey::int2[])
-                          AND NOT EXISTS (   -- U fully covered by this key
-                                SELECT 1 FROM unnest(ui.indkey::int2[]) AS uk(att)
-                                 WHERE uk.att <> 0
-                                   AND NOT EXISTS (SELECT 1 FROM pairs r4 WHERE r4.con = r1.con AND r4.pk = uk.att))
-                          AND EXISTS (       -- a nullable key column outside U
-                                SELECT 1 FROM pairs r3
-                                  JOIN pg_catalog.pg_attribute a3 ON a3.attrelid = r3.crel AND a3.attnum = r3.ck
-                                 WHERE r3.con = r1.con
-                                   AND NOT (r3.pk = ANY (ui.indkey::int2[]))
-                                   AND NOT a3.attnotnull)))
+                -- N1: MATCH FULL, or (a) the binding tenant column is NOT NULL
+                -- and (b) when the reference maps to a parent identity column,
+                -- no other column of this key is nullable.
+                AND (r1.matchtype = 'f' OR (
+                       cta.attnotnull
+                       AND NOT (
+                         (   EXISTS (SELECT 1 FROM unclassified u WHERE u.rel = q.prel)
+                          OR EXISTS (SELECT 1 FROM identity_cols ic WHERE ic.rel = q.prel AND ic.att = q.pk))
+                         AND EXISTS (
+                               SELECT 1 FROM pairs r3
+                                 JOIN pg_catalog.pg_attribute a3 ON a3.attrelid = r3.crel AND a3.attnum = r3.ck
+                                WHERE r3.con = r1.con
+                                  AND r3.ck <> q.ck
+                                  AND NOT a3.attnotnull))))
            ) AS bound_not_null
       FROM requirements q
      WHERE q.problem IS NULL
