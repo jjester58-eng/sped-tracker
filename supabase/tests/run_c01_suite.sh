@@ -105,7 +105,7 @@ MUTATIONS=(
   # guard: drop rule M2 (non-tenant onto tenant)
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE c_tenant IS NULL AND p_tenant IS NOT NULL AND p_root IS NULL#WHERE false#"
   # guard: drop rule N1 (nullable MATCH SIMPLE)
-  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR NOT EXISTS (#AND (true OR NOT EXISTS (#"
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR (#AND (true OR (#"
   # guard: scan public only
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND n.nspname <> 'information_schema'#AND n.nspname = 'public'#"
   # guard: drop rule B2 (district child to campus parent)
@@ -122,8 +122,8 @@ MUTATIONS=(
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE p_tenanted#WHERE p_tenanted AND con IN (SELECT oid FROM pg_catalog.pg_constraint WHERE cardinality(conkey) = 1)#"
   # guard: treat NULL mapping as allowed (pre-fix bug)
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#OR (p_root IS NULL AND p_tenant IS NOT DISTINCT FROM c_tenant),#OR (p_root IS NULL AND p_tenant = c_tenant),#;s#          false)#          true)#"
-  # guard (5A.2): B-1 revert N1 to the tenant-column-only check
-  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR NOT EXISTS (#AND (r1.matchtype = 'f' OR cta.attnotnull OR NOT EXISTS (#"
+  # guard (5A.2): B-1 revert N1 to the tenant-column-only check (rule (a) alone)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND (r1.matchtype = 'f' OR (#AND (r1.matchtype = 'f' OR cta.attnotnull OR (#"
   # guard (5A.2): B-3 exceptions ignore the tenant column
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND e.tenant_col IS NOT DISTINCT FROM r.tenant_col##"
   # guard (5A.2): X01 drop B4 non-tenant column into a root
@@ -150,6 +150,20 @@ MUTATIONS=(
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#OR (p_root = 'districts' AND c_tenant = 'district_id' AND pname = 'id')#OR (p_root = 'districts')#"
   # guard (5A.2): X14 (adapted) exceptions ignore the problem text
   "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#AND e.problem = r.problem))#))#"
+  # guard (5A.3): 5A.3 drop rule (a): nullable binding tenant column allowed
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#^\( *\)cta.attnotnull\$#\1true#"
+  # guard (5A.3): 5A.3 no fail-closed fallback for unclassifiable parents
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#EXISTS (SELECT 1 FROM unclassified u WHERE u.rel = q.prel)#false#"
+  # guard (5A.3): 5A.3 INCLUDE columns counted as key attributes
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE u.n <= i.indnkeyatts#WHERE true#"
+  # guard (5A.3): 5A.3 expression unique indexes ignored
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#OR EXISTS (SELECT 1 FROM uidx u WHERE u.rel = r.oid AND 0 = ANY (u.keyatts))##"
+  # guard (5A.3): 5A.3 only the primary key is identity
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE (u.is_pk OR NOT (u.keyatts @> pk.keyatts))#WHERE u.is_pk#"
+  # guard (5A.3): 5A.3 partial unique indexes excluded
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#^\( *\)WHERE i.indisunique\$#\1WHERE i.indisunique AND i.indpred IS NULL#"
+  # guard (5A.3): 5A.3 every unique key is identity (superset filter removed)
+  "c01_reference_tenancy.sql|@sed private.unbound_tenant_references(boolean) :: s#WHERE (u.is_pk OR NOT (u.keyatts @> pk.keyatts))#WHERE true#"
 )
 
 echo "== Mutation checks (each protection removed in turn must make its suite fail)"
